@@ -121,6 +121,19 @@ pub fn set_key_item(save: &mut Save, index: usize, owned: bool) -> Result<(), St
     Ok(())
 }
 
+/// Every byte this module writes.
+pub(crate) const RANGES: [std::ops::Range<usize>; 9] = [
+    0x7980..0x7980 + 2 * 0x44,
+    0x7B80..0x7B80 + 0x44,
+    0x7CC0..0x7CC0 + 2 * 0x80,
+    0x7DC0..0x7DC0 + 0x80,
+    DRESSPHERES..DRESSPHERES + 30,
+    GARMENT_GRIDS..GARMENT_GRIDS + 8,
+    KEY_ITEMS..KEY_ITEMS + 9,
+    PRIMER_BITS..PRIMER_BITS + 4,
+    PRIMER_COUNT..PRIMER_COUNT + 1,
+];
+
 fn known(index: usize, names: &[&str]) -> Result<(), String> {
     if index < names.len() {
         Ok(())

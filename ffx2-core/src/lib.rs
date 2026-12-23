@@ -3,12 +3,14 @@
 //! Start with `format::SaveFile`, which opens and writes a file, and `save::Save`, the data in it. `docs/FORMAT.md`
 //! describes the save and how each part was checked.
 
+pub mod changes;
 pub mod crc;
 pub mod fields;
 pub mod format;
 pub mod inventory;
 pub mod names;
 pub mod save;
+pub mod saves_folder;
 pub mod story;
 pub mod text;
 

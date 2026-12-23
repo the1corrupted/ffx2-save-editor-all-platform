@@ -73,6 +73,11 @@ impl Event {
     }
 }
 
+/// Whether a change of this byte is one of a scene, an event or the percentage. Bits in it that have no name count too.
+pub(crate) fn uses(i: usize) -> bool {
+    i == HEADER_PERCENT || EVENTS.iter().any(|e| e.offset == i) || SCENES.iter().any(|s| FLAGS + s.offset == i)
+}
+
 /// How many of the 525 scenes have been seen.
 pub fn seen_count(save: &Save) -> Result<usize, String> {
     let mut n = 0;

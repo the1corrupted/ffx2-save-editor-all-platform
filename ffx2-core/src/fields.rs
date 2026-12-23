@@ -76,6 +76,20 @@ impl Field {
         Field { note, ..self }
     }
 
+    /// The name for people: "Yuna Max HP" for `yuna_max_hp`.
+    pub fn label(&self) -> String {
+        let word = |w: &str| match w {
+            "hp" | "mp" | "atb" | "sl" => w.to_uppercase(),
+            "ch2" => "(Chapter 2)".into(),
+            "ch5" => "(Chapter 5)".into(),
+            "oaka" => "O'aka".into(),
+            "exp" => "EXP".into(),
+            "seconds" => "(Seconds)".into(),
+            _ => w[..1].to_uppercase() + &w[1..],
+        };
+        self.name.split('_').map(word).collect::<Vec<_>>().join(" ")
+    }
+
     pub fn read(&self, save: &Save) -> Result<Value, String> {
         let raw = save.uint(self.offset, self.kind.size())?;
         Ok(if self.kind == Kind::F32 { Value::Float(f32::from_bits(raw)) } else { Value::Int(raw) })
@@ -171,8 +185,8 @@ static FIELDS: LazyLock<Vec<Field>> = LazyLock::new(|| {
         f("open_air_points", 0xDE4, U32),
         f("argent_points", 0xDE8, U32),
         f("marriage_points", 0xDEC, U32),
-        f("sphere_break_credits", 0xDF0, U32).note("called sl_credits in ffxx2-save-tool"),
-        f("sphere_break_credits_ch5", 0x4B4, U32),
+        f("sl_credits", 0xDF0, U32),
+        f("sl_credits_ch5", 0x4B4, U32),
         f("successful_digs", 0x340, U32),
         f("failed_digs", 0x344, U32),
         f("gunner_points", 0x3B0, U32),

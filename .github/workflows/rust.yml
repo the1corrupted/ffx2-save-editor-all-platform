@@ -1,0 +1,55 @@
+name: Rust
+
+# Tests every pull request and push to main or a build-* branch, then builds the app and the command-line tool for Windows and Linux.
+# They can be downloaded from the run's "Artifacts" section.
+on:
+  push:
+    branches: [ "main", "build-*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04 so the Linux binary runs on older distributions too (it needs glibc 2.35+).
+          - { os: ubuntu-22.04, name: linux-x86_64, exe: "", rustflags: "" }
+          # Link the C runtime statically, so the .exe runs without the Visual C++ Redistributable.
+          - { os: windows-latest, name: windows-x86_64, exe: ".exe", rustflags: "-C target-feature=+crt-static" }
+    runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+      - run: cargo build --release --workspace --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffx2-save-editor-${{ matrix.name }}
+          path: |
+            target/release/ffx2-gui${{ matrix.exe }}
+            target/release/ffx2-save-editor${{ matrix.exe }}
+            LICENSE
+            THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
