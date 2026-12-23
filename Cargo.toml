@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = ["ffx2-core"]
+
+[profile.release]
+opt-level = 3
