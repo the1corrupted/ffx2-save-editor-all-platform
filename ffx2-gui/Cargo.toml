@@ -1,0 +1,19 @@
+[package]
+name = "ffx2-gui"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Desktop front end (egui) for the FFX-2 save editor"
+
+[[bin]]
+name = "ffx2-gui"
+path = "src/main.rs"
+
+[dependencies]
+ffx2-core = { path = "../ffx2-core" }
+eframe = { version = "0.31", features = ["wgpu"] }
+rfd = "0.15"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Lets the app choose X11 over Wayland (`startup.rs`).
+winit = "0.30"

@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["ffx2-core", "ffx2-gui"]
+
+[profile.release]
+opt-level = 3
+
+# Debug builds draw slowly without this.
+[profile.dev.package]
+egui = { opt-level = 2 }
+epaint = { opt-level = 2 }
+emath = { opt-level = 2 }

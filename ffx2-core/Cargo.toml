@@ -1,0 +1,15 @@
+[package]
+name = "ffx2-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Final Fantasy X-2 HD Remaster save file core: container formats, checksum and typed field editing"
+
+[lib]
+name = "ffx2_core"
+path = "src/lib.rs"
+
+# Command-line front end.
+[[bin]]
+name = "ffx2-save-editor"
+path = "src/main.rs"
