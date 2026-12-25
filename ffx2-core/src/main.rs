@@ -1,5 +1,6 @@
 //! The command-line tool, `ffx2-save-editor`. Run it without arguments for its commands.
 
+use ffx2_core::compare::compare;
 use ffx2_core::fields::{self, character_name, CHARACTERS};
 use ffx2_core::format::{Platform, SaveFile};
 use ffx2_core::inventory::{self, Bag, ACCESSORIES, ITEMS};
@@ -21,6 +22,7 @@ look:
   dresspheres <file>               dresspheres and garment grids
   key-items <file>                 key items
   story <file> [seen|unseen]       the 525 scenes that count toward completion
+  compare <before> <after>         everything that differs, with the address of what is unknown
 
 change:
   set <file> <field> <value>       e.g. set ffx2_001 gil 50000
@@ -167,6 +169,10 @@ fn look(cmd: &str, args: &[&str], file: &SaveFile) -> Result<bool, String> {
                     println!("{:>3} [{mark}] ch{} {}: {}", i + 1, scene.chapter, scene.place, scene.text);
                 }
             }
+        }
+        ("compare", [other]) => {
+            let c = compare(s, &SaveFile::open(Path::new(other))?.save)?;
+            print!("{}", if c.is_empty() { "no differences\n".into() } else { c.text() });
         }
         _ => return Ok(false),
     }

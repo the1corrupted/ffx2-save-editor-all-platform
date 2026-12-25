@@ -14,6 +14,7 @@ loaded in the game yet. Keep a copy of your saves. The editor also keeps the fir
 ```
 cargo run --release -p ffx2-gui -- [save-file]
 cargo run --release -p ffx2-core -- info ffx2_001
+cargo run --release -p ffx2-core -- compare ffx2_001 ffx2_002
 cargo test
 ```
 
@@ -21,6 +22,16 @@ On Linux the app needs the usual X11 or Wayland libraries (for example `libxkbco
 
 [`docs/FORMAT.md`](docs/FORMAT.md) describes the save format and how each part was checked.
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) credits the projects this builds on.
+
+## Comparing two saves
+
+**Compare…** in the top bar lists what differs between the open file and another save, from the one with less play time to
+the one with more. Neither file is changed, and unsaved edits aren't counted.
+
+This is the way to find out what an unknown value does: save in the game, do one thing, save in another slot, and compare
+the two. **Unmapped values** are the parts of the save the editor has no field for, with their address. The names under
+"Someone has an idea" are leads from Fahrenheit that no pair of saves has confirmed yet. First compare two saves with nothing
+done in between: what differs there, such as play time, is noise in every other pair.
 
 ## Where are my saves?
 

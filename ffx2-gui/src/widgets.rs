@@ -6,6 +6,7 @@ use std::path::Path;
 pub const ACCENT: Color32 = Color32::from_rgb(86, 156, 214);
 pub const OK: Color32 = Color32::from_rgb(106, 190, 120);
 pub const WARN: Color32 = Color32::from_rgb(230, 180, 80);
+pub const RED: Color32 = Color32::from_rgb(224, 108, 108);
 pub const MUTED: Color32 = Color32::from_rgb(130, 136, 148);
 
 /// The editor's three font sizes: 8, 10 and 13 points. egui counts in pixels at 96 dpi, of which a point has 4/3.

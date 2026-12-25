@@ -12,7 +12,7 @@ const MAX_COUNT: u8 = 99;
 pub struct Bag {
     ids: usize,
     counts: usize,
-    slots: usize,
+    pub(crate) slots: usize,
     /// What the game adds to the index of a name.
     first_id: u16,
     pub names: &'static [&'static str],
@@ -44,6 +44,18 @@ impl Bag {
         Ok(out)
     }
 
+    /// Whether `list` tells everything about this slot: it has a known thing in it, or it is empty.
+    pub(crate) fn slot_is_known(&self, save: &Save, slot: usize) -> Result<bool, String> {
+        let id = self.id(save, slot)?;
+        let index = (id as usize).wrapping_sub(self.first_id as usize);
+        Ok(index < self.names.len() || (id == EMPTY && save.u8(self.counts + slot)? == 0))
+    }
+
+    /// Where the number and the count of a slot are, as (offset, length).
+    pub(crate) fn slot_bytes(&self, slot: usize) -> [(usize, usize); 2] {
+        [(self.ids + 2 * slot, 2), (self.counts + slot, 1)]
+    }
+
     /// Set how many the party has. A new entry goes into the first free slot, and 0 frees the slot.
     pub fn set(&self, save: &mut Save, index: usize, count: u8) -> Result<(), String> {
         if index >= self.names.len() {
@@ -66,7 +78,7 @@ impl Bag {
     }
 }
 
-const DRESSPHERES: usize = 0x784C;
+pub(crate) const DRESSPHERES: usize = 0x784C;
 
 /// How many of a dressphere the party has, by its index in `names::DRESSPHERES`.
 pub fn dressphere(save: &Save, index: usize) -> Result<u8, String> {
@@ -82,7 +94,7 @@ pub fn set_dressphere(save: &mut Save, index: usize, count: u8) -> Result<(), St
     save.set(DRESSPHERES + index, &[count])
 }
 
-const GARMENT_GRIDS: usize = 0x7844;
+pub(crate) const GARMENT_GRIDS: usize = 0x7844;
 
 pub fn garment_grid(save: &Save, index: usize) -> Result<bool, String> {
     known(index, &names::GARMENT_GRIDS)?;
@@ -94,12 +106,12 @@ pub fn set_garment_grid(save: &mut Save, index: usize, owned: bool) -> Result<()
     save.set_bit(GARMENT_GRIDS, index, owned)
 }
 
-const KEY_ITEMS: usize = 0x8160;
+pub(crate) const KEY_ITEMS: usize = 0x8160;
 /// The key items that are Al Bhed primers.
 const PRIMERS: std::ops::Range<usize> = 10..36;
 /// The primers again, one bit each from bit 0, for the translation.
-const PRIMER_BITS: usize = 0x7814;
-const PRIMER_COUNT: usize = 0x11A6;
+pub(crate) const PRIMER_BITS: usize = 0x7814;
+pub(crate) const PRIMER_COUNT: usize = 0x11A6;
 
 pub fn key_item(save: &Save, index: usize) -> Result<bool, String> {
     known(index, &names::KEY_ITEMS)?;
@@ -119,6 +131,15 @@ pub fn set_key_item(save: &mut Save, index: usize, owned: bool) -> Result<(), St
         save.set(PRIMER_COUNT, &[count])?;
     }
     Ok(())
+}
+
+/// Whether the three records of the primers say the same.
+pub(crate) fn primers_agree(save: &Save) -> Result<bool, String> {
+    let mut bits = 0;
+    for i in PRIMERS {
+        bits |= (save.bit(KEY_ITEMS, i)? as u32) << (i - PRIMERS.start);
+    }
+    Ok(save.uint(PRIMER_BITS, 4)? == bits && save.u8(PRIMER_COUNT)? as u32 == bits.count_ones())
 }
 
 /// Every byte this module writes.
