@@ -55,8 +55,8 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 The rest of the fields (minigames, factions, O'aka's debt and so on) come from ffxx2-save-tool alone and are 0 or at
 their starting value in both samples.
 
-`unmapped.rs` lists names for parts without a field, mostly from Fahrenheit alone. They are leads for comparing saves
-(`compare.rs`), not facts.
+`layout/data.rs` lists every part of the save once, and the editor works from that list. Its rows with a `place` that
+nothing else uses are names from Fahrenheit alone. They are leads for comparing saves (`compare.rs`), not facts.
 
 ## Still to find out
 

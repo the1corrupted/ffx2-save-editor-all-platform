@@ -16,13 +16,11 @@
 
 mod data;
 
+use crate::layout::{bit, set_bit, span};
 use crate::save::Save;
 pub use data::{EVENTS, SCENES};
 
-pub(crate) const FLAGS: usize = 0x222C;
-#[cfg(test)]
-const FLAGS_LEN: usize = 0x4000;
-pub(crate) const HEADER_PERCENT: usize = 0x0C;
+pub(crate) const FLAGS: usize = span!(scenes_unseen).start;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scene {
@@ -36,16 +34,15 @@ pub struct Scene {
 
 impl Scene {
     pub fn seen(&self, save: &Save) -> Result<bool, String> {
-        Ok(!save.bit(FLAGS + self.offset, self.bit as usize)?)
+        Ok(!bit(&save.scenes_unseen, 8 * self.offset + self.bit as usize))
     }
 
     /// Mark the scene as seen or not. The percentage in the header follows if it was right before.
     pub fn set_seen(&self, save: &mut Save, seen: bool) -> Result<(), String> {
-        let header_was_right = save.u8(HEADER_PERCENT)? == percent(save)?;
-        save.set_bit(FLAGS + self.offset, self.bit as usize, !seen)?;
+        let header_was_right = save.shown_completion == percent(save)?;
+        set_bit(&mut save.scenes_unseen, 8 * self.offset + self.bit as usize, !seen);
         if header_was_right {
-            let now = percent(save)?;
-            save.set(HEADER_PERCENT, &[now])?;
+            save.shown_completion = percent(save)?;
         }
         Ok(())
     }
@@ -75,7 +72,9 @@ impl Event {
 
 /// Whether a change of this byte is one of a scene, an event or the percentage. Bits in it that have no name count too.
 pub(crate) fn uses(i: usize) -> bool {
-    i == HEADER_PERCENT || EVENTS.iter().any(|e| e.offset == i) || SCENES.iter().any(|s| FLAGS + s.offset == i)
+    span!(shown_completion).contains(&i)
+        || EVENTS.iter().any(|e| e.offset == i)
+        || SCENES.iter().any(|s| FLAGS + s.offset == i)
 }
 
 /// How many of the 525 scenes have been seen.
@@ -104,7 +103,7 @@ mod tests {
         assert_eq!((SCENES.len(), known.len()), (525, 525));
         for save in [pc(), switch()] {
             assert_eq!(save.uint(0x178, 4), Ok(525), "the game's own total");
-            for i in 0..FLAGS_LEN {
+            for i in 0..save.scenes_unseen.len() {
                 for bit in 0..8 {
                     let set = save.bit(FLAGS + i, bit).unwrap();
                     assert!(!set || known.contains(&(i, bit as u8)), "{i:#x} bit {bit}");
@@ -117,7 +116,7 @@ mod tests {
     fn completion_matches_the_header() {
         for (save, seen) in [(pc(), 14), (switch(), 9)] {
             assert_eq!(seen_count(&save), Ok(seen));
-            assert_eq!(percent(&save), save.u8(HEADER_PERCENT));
+            assert_eq!(percent(&save), Ok(save.shown_completion));
         }
     }
 
@@ -136,7 +135,7 @@ mod tests {
         for x in &unseen {
             x.set_seen(&mut s, true).unwrap();
         }
-        assert_eq!((seen_count(&s), s.u8(HEADER_PERCENT)), (Ok(525), Ok(100)));
+        assert_eq!((seen_count(&s), s.shown_completion), (Ok(525), 100));
         for x in &unseen {
             x.set_seen(&mut s, false).unwrap();
         }

@@ -1,5 +1,6 @@
 //! What the party owns: items, accessories, dresspheres, garment grids, key items and Al Bhed primers.
 
+use crate::layout::{bit, set_bit, span};
 use crate::names;
 use crate::save::Save;
 
@@ -18,9 +19,20 @@ pub struct Bag {
     pub names: &'static [&'static str],
 }
 
-pub const ITEMS: Bag = Bag { ids: 0x7980, counts: 0x7B80, slots: 0x44, first_id: 0x2000, names: &names::ITEMS };
-pub const ACCESSORIES: Bag =
-    Bag { ids: 0x7CC0, counts: 0x7DC0, slots: 0x80, first_id: 0x9000, names: &names::ACCESSORIES };
+pub const ITEMS: Bag = Bag {
+    ids: span!(items).start,
+    counts: span!(item_counts).start,
+    slots: span!(item_counts).end - span!(item_counts).start,
+    first_id: 0x2000,
+    names: &names::ITEMS,
+};
+pub const ACCESSORIES: Bag = Bag {
+    ids: span!(accessories).start,
+    counts: span!(accessory_counts).start,
+    slots: span!(accessory_counts).end - span!(accessory_counts).start,
+    first_id: 0x9000,
+    names: &names::ACCESSORIES,
+};
 
 impl Bag {
     fn id(&self, save: &Save, slot: usize) -> Result<u32, String> {
@@ -78,12 +90,10 @@ impl Bag {
     }
 }
 
-pub(crate) const DRESSPHERES: usize = 0x784C;
-
 /// How many of a dressphere the party has, by its index in `names::DRESSPHERES`.
 pub fn dressphere(save: &Save, index: usize) -> Result<u8, String> {
     known(index, &names::DRESSPHERES)?;
-    save.u8(DRESSPHERES + index)
+    Ok(save.dresspheres[index])
 }
 
 pub fn set_dressphere(save: &mut Save, index: usize, count: u8) -> Result<(), String> {
@@ -91,68 +101,63 @@ pub fn set_dressphere(save: &mut Save, index: usize, count: u8) -> Result<(), St
     if index == 0 {
         return Err("dressphere 0 means none".into());
     }
-    save.set(DRESSPHERES + index, &[count])
+    save.dresspheres[index] = count;
+    Ok(())
 }
-
-pub(crate) const GARMENT_GRIDS: usize = 0x7844;
 
 pub fn garment_grid(save: &Save, index: usize) -> Result<bool, String> {
     known(index, &names::GARMENT_GRIDS)?;
-    save.bit(GARMENT_GRIDS, index)
+    Ok(bit(&save.garment_grids, index))
 }
 
 pub fn set_garment_grid(save: &mut Save, index: usize, owned: bool) -> Result<(), String> {
     known(index, &names::GARMENT_GRIDS)?;
-    save.set_bit(GARMENT_GRIDS, index, owned)
+    set_bit(&mut save.garment_grids, index, owned);
+    Ok(())
 }
 
-pub(crate) const KEY_ITEMS: usize = 0x8160;
 /// The key items that are Al Bhed primers.
 const PRIMERS: std::ops::Range<usize> = 10..36;
-/// The primers again, one bit each from bit 0, for the translation.
-pub(crate) const PRIMER_BITS: usize = 0x7814;
-pub(crate) const PRIMER_COUNT: usize = 0x11A6;
 
 pub fn key_item(save: &Save, index: usize) -> Result<bool, String> {
     known(index, &names::KEY_ITEMS)?;
-    save.bit(KEY_ITEMS, index)
+    Ok(bit(&save.key_items, index))
 }
 
-/// Give or take a key item. An Al Bhed primer is stored in three places, which all follow.
+/// The primers among the key items, one bit each from bit 0.
+fn primers(save: &Save) -> u32 {
+    PRIMERS.map(|i| (bit(&save.key_items, i) as u32) << (i - PRIMERS.start)).sum()
+}
+
+/// Give or take a key item. An Al Bhed primer is stored in three places, which all follow: the key items, a bit for the
+/// translation, and the count.
 pub fn set_key_item(save: &mut Save, index: usize, owned: bool) -> Result<(), String> {
     known(index, &names::KEY_ITEMS)?;
-    save.set_bit(KEY_ITEMS, index, owned)?;
+    set_bit(&mut save.key_items, index, owned);
     if PRIMERS.contains(&index) {
-        save.set_bit(PRIMER_BITS, index - PRIMERS.start, owned)?;
-        let mut count = 0;
-        for i in PRIMERS {
-            count += save.bit(KEY_ITEMS, i)? as u8;
-        }
-        save.set(PRIMER_COUNT, &[count])?;
+        set_bit(&mut save.primers, index - PRIMERS.start, owned);
+        save.primer_count = primers(save).count_ones() as u8;
     }
     Ok(())
 }
 
 /// Whether the three records of the primers say the same.
-pub(crate) fn primers_agree(save: &Save) -> Result<bool, String> {
-    let mut bits = 0;
-    for i in PRIMERS {
-        bits |= (save.bit(KEY_ITEMS, i)? as u32) << (i - PRIMERS.start);
-    }
-    Ok(save.uint(PRIMER_BITS, 4)? == bits && save.u8(PRIMER_COUNT)? as u32 == bits.count_ones())
+pub(crate) fn primers_agree(save: &Save) -> bool {
+    let bits = primers(save);
+    save.primers.get() == bits && save.primer_count as u32 == bits.count_ones()
 }
 
 /// Every byte this module writes.
 pub(crate) const RANGES: [std::ops::Range<usize>; 9] = [
-    0x7980..0x7980 + 2 * 0x44,
-    0x7B80..0x7B80 + 0x44,
-    0x7CC0..0x7CC0 + 2 * 0x80,
-    0x7DC0..0x7DC0 + 0x80,
-    DRESSPHERES..DRESSPHERES + 30,
-    GARMENT_GRIDS..GARMENT_GRIDS + 8,
-    KEY_ITEMS..KEY_ITEMS + 9,
-    PRIMER_BITS..PRIMER_BITS + 4,
-    PRIMER_COUNT..PRIMER_COUNT + 1,
+    span!(items),
+    span!(item_counts),
+    span!(accessories),
+    span!(accessory_counts),
+    span!(dresspheres),
+    span!(garment_grids),
+    span!(key_items).start..span!(key_items).start + names::KEY_ITEMS.len().div_ceil(8),
+    span!(primers),
+    span!(primer_count),
 ];
 
 fn known(index: usize, names: &[&str]) -> Result<(), String> {
@@ -193,13 +198,13 @@ mod tests {
         let had = owned(&s, &names::KEY_ITEMS, key_item);
         assert_eq!(had[..3], ["Al Bhed Primer III", "Al Bhed Primer XIX", "Al Bhed Primer XXI"]);
         for i in PRIMERS {
-            assert_eq!(key_item(&s, i), s.bit(PRIMER_BITS, i - PRIMERS.start));
+            assert_eq!(key_item(&s, i), Ok(bit(&s.primers, i - PRIMERS.start)));
         }
-        assert_eq!(s.u8(PRIMER_COUNT), Ok(3));
+        assert_eq!(s.primer_count, 3);
 
         let old = s.clone();
         set_key_item(&mut s, 10, true).unwrap();
-        assert_eq!((s.u8(PRIMER_COUNT), s.bit(PRIMER_BITS, 0)), (Ok(4), Ok(true)));
+        assert_eq!((s.primer_count, bit(&s.primers, 0)), (4, true));
         set_key_item(&mut s, 10, false).unwrap();
         assert!(s == old);
     }
