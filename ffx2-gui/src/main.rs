@@ -9,6 +9,7 @@
 
 mod about;
 mod characters;
+mod compare_window;
 mod dresspheres;
 mod files;
 mod history;
@@ -86,6 +87,7 @@ struct App {
     history: History,
     /// The unsaved changes in words, and the save they belong to.
     changes: Option<(Save, Vec<String>)>,
+    compare: compare_window::State,
     character: usize,
     items: items::State,
     story: story_tab::State,
@@ -121,6 +123,7 @@ impl App {
         egui::TopBottomPanel::bottom("status").exact_height(26.0).show(ctx, |ui| self.status_bar(ui));
         egui::CentralPanel::default().show(ctx, |ui| self.tab_contents(ui));
 
+        self.compare_window(ctx);
         self.about_window(ctx);
         self.questions(ctx);
         self.record(ctx);
@@ -317,6 +320,39 @@ mod tests {
         assert_eq!((app.ask.clone(), gil(&app)), (Some(Ask::Open(b.save())), 1));
         app.open(&b.save());
         assert_eq!(gil(&app), 1140);
+    }
+
+    #[test]
+    fn comparing_goes_from_the_earlier_save_to_the_later_one() {
+        use compare_window::tests::{choose, error, result, swap};
+        let (a, b) = (Folder::new("compare-a", PC), Folder::new("compare-b", SWITCH));
+        let mut app = App::default();
+        app.open(&a.save());
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        choose(&mut app.compare, &b.save());
+        let first = |app: &App| result(&app.compare).unwrap().known[0].lines[0].text.clone();
+        for _ in 0..3 {
+            draw(&mut app, &ctx, vec![egui::Event::PointerMoved(egui::pos2(400.0, 400.0))]);
+        }
+        assert_eq!(first(&app), "Gil: 1140 to 999999999", "the Switch save has less play time");
+        swap(&mut app.compare);
+        // What isn't saved doesn't count, and comparing changes nothing.
+        set_gil(&mut app, 7);
+        draw(&mut app, &ctx, vec![]);
+        assert_eq!(first(&app), "Gil: 999999999 to 1140");
+        assert_eq!(gil(&app), 7);
+        std::fs::write(b.save(), b"no save").unwrap();
+        choose(&mut app.compare, &b.save());
+        assert!(error(&app.compare).is_some() && result(&app.compare).is_some());
+        // A save compared with itself, then closing the window forgets it.
+        choose(&mut app.compare, &a.save());
+        draw(&mut app, &ctx, vec![]);
+        assert!(result(&app.compare).unwrap().is_empty());
+        app.compare.open = false;
+        draw(&mut app, &ctx, vec![]);
+        assert!(result(&app.compare).is_none());
+        assert!(std::fs::read(a.save()).unwrap() == PC);
     }
 
     #[test]

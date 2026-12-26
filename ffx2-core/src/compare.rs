@@ -1,0 +1,438 @@
+//! Everything that differs between two saves, to find out what an unknown value does: save, do one thing, save in
+//! another slot, and compare. `changes` is the short version of this, for unsaved edits.
+
+use crate::fields::{self, Kind, Value, CHARACTERS};
+use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
+use crate::save::{Save, SAVE_LEN};
+use crate::{crc, names, story, unmapped};
+
+/// Which way a value went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sign {
+    Up,
+    Down,
+    Other,
+}
+
+impl Sign {
+    pub fn mark(self) -> &'static str {
+        match self {
+            Sign::Up => "+",
+            Sign::Down => "−",
+            Sign::Other => "~",
+        }
+    }
+
+    fn of<T: PartialOrd>(old: T, new: T) -> Sign {
+        if new > old {
+            Sign::Up
+        } else if new < old {
+            Sign::Down
+        } else {
+            Sign::Other
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    pub sign: Sign,
+    pub text: String,
+}
+
+/// Changes to one part of the save that the editor knows, such as the items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Group {
+    pub title: &'static str,
+    pub lines: Vec<Line>,
+}
+
+/// A change of a value that the editor has no field for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawChange {
+    pub offset: usize,
+    /// 1, 2, 4 or 8 bytes.
+    pub size: usize,
+    pub old: u64,
+    pub new: u64,
+    /// The bits that differ, without those that a known value explains.
+    pub bits: u64,
+    /// What it might be. Empty if nobody knows.
+    pub name: String,
+}
+
+impl RawChange {
+    pub fn address(&self) -> String {
+        format!("0x{:05X}", self.offset)
+    }
+
+    /// "bit 3 on, bit 5 off"
+    pub fn switches(&self) -> String {
+        let bits = (0..8 * self.size).filter(|b| self.bits >> b & 1 == 1);
+        let text = |b: usize| format!("bit {b} {}", if self.new >> b & 1 == 1 { "on" } else { "off" });
+        bits.map(text).collect::<Vec<_>>().join(", ")
+    }
+
+    /// "8 (0x08)"
+    pub fn number(&self, v: u64) -> String {
+        format!("{v} (0x{v:0width$X})", width = 2 * self.size)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Comparison {
+    /// What the editor has a field for.
+    pub known: Vec<Group>,
+    /// All the rest, in order of address.
+    pub unmapped: Vec<RawChange>,
+}
+
+impl Comparison {
+    pub fn is_empty(&self) -> bool {
+        self.known.is_empty() && self.unmapped.is_empty()
+    }
+
+    /// The whole list as plain text, to keep or pass on.
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for g in &self.known {
+            out += &format!("{}:\n", g.title);
+            for l in &g.lines {
+                out += &format!("{} {}\n", l.sign.mark(), l.text);
+            }
+        }
+        if !self.unmapped.is_empty() {
+            out += "Unmapped values:\n";
+        }
+        for r in &self.unmapped {
+            let name = if r.name.is_empty() { "unknown" } else { &r.name };
+            let (old, new) = (r.number(r.old), r.number(r.new));
+            out += &format!("{}: {old} to {new}; {}; {name}\n", r.address(), r.switches());
+        }
+        out
+    }
+}
+
+/// Two saves, and which of their bits a line of the list explains.
+struct Diff<'a> {
+    old: &'a Save,
+    new: &'a Save,
+    seen: Vec<u8>,
+    known: Vec<Group>,
+}
+
+impl Diff<'_> {
+    fn add(&mut self, title: &'static str, sign: Sign, text: String) {
+        let line = Line { sign, text };
+        match self.known.iter_mut().find(|g| g.title == title) {
+            Some(g) => g.lines.push(line),
+            None => self.known.push(Group { title, lines: vec![line] }),
+        }
+    }
+
+    fn see(&mut self, offset: usize, len: usize) {
+        self.seen[offset..offset + len].fill(0xFF);
+    }
+
+    /// Explain one bit. Returns what it is now if it changed.
+    fn bit(&mut self, offset: usize, bit: usize) -> Result<Option<bool>, String> {
+        self.seen[offset + bit / 8] |= 1 << (bit % 8);
+        let new = self.new.bit(offset, bit)?;
+        Ok((self.old.bit(offset, bit)? != new).then_some(new))
+    }
+
+    /// Explain the copy of a value, if it has the value in both saves. If not, that is worth a line of its own.
+    fn copy(&mut self, copy: usize, of: usize, len: usize) -> Result<(), String> {
+        if self.old.get(copy, len)? == self.old.get(of, len)? && self.new.get(copy, len)? == self.new.get(of, len)? {
+            self.see(copy, len);
+        }
+        Ok(())
+    }
+
+    fn fields(&mut self) -> Result<(), String> {
+        for f in fields::all() {
+            let size = f.kind.size();
+            self.see(f.offset, size);
+            if let Some(copy) = f.header_copy {
+                self.copy(copy, f.offset, if f.kind == Kind::U16 { 1 } else { size })?;
+            }
+            if self.old.get(f.offset, size)? == self.new.get(f.offset, size)? {
+                continue;
+            }
+            let sign = match (f.read(self.old)?, f.read(self.new)?) {
+                (Value::Int(a), Value::Int(b)) => Sign::of(a, b),
+                (Value::Float(a), Value::Float(b)) => Sign::of(a, b),
+                _ => Sign::Other,
+            };
+            let title = CHARACTERS.into_iter().find(|c| f.name.starts_with(&c.to_lowercase())).unwrap_or("General");
+            let show = |v: Value| match v {
+                Value::Int(id @ 0x5000..=0x501D) if f.name.ends_with("_dressphere") => {
+                    names::DRESSPHERES[id as usize - 0x5000].to_string()
+                }
+                v => v.to_string(),
+            };
+            let (a, b) = (show(f.read(self.old)?), show(f.read(self.new)?));
+            self.add(title, sign, format!("{}: {a} to {b}", f.label()));
+        }
+        for i in 0..fields::NAME_COUNT {
+            let (a, b) = (fields::character_name(self.old, i)?, fields::character_name(self.new, i)?);
+            if a != b {
+                self.see(fields::NAMES + i * fields::NAME_LEN, fields::NAME_LEN);
+                self.add("Names", Sign::Other, format!("Character {}: {a} to {b}", i + 1));
+            }
+        }
+        Ok(())
+    }
+
+    /// By content, because the place of an item in the list means nothing.
+    fn bag(&mut self, bag: &Bag, title: &'static str) -> Result<(), String> {
+        let mut moved = false;
+        for slot in 0..bag.slots {
+            if bag.slot_is_known(self.old, slot)? && bag.slot_is_known(self.new, slot)? {
+                for (at, len) in bag.slot_bytes(slot) {
+                    moved |= self.old.get(at, len)? != self.new.get(at, len)?;
+                    self.see(at, len);
+                }
+            }
+        }
+        let count = |save| -> Result<Vec<u32>, String> {
+            let mut n = vec![0; bag.names.len()];
+            for (i, count) in bag.list(save)? {
+                n[i] += count as u32;
+            }
+            Ok(n)
+        };
+        let (a, b) = (count(self.old)?, count(self.new)?);
+        for i in (0..a.len()).filter(|&i| a[i] != b[i]) {
+            moved = false;
+            self.add(title, Sign::of(a[i], b[i]), format!("{}: {} to {}", bag.names[i], a[i], b[i]));
+        }
+        if moved {
+            self.add(title, Sign::Other, "The same things in another order".into());
+        }
+        Ok(())
+    }
+
+    fn switches(&mut self, title: &'static str, offset: usize, names: &[&str]) -> Result<(), String> {
+        for (i, name) in names.iter().enumerate() {
+            if let Some(on) = self.bit(offset, i)? {
+                self.add(title, Sign::of(!on, on), name.to_string());
+            }
+        }
+        Ok(())
+    }
+
+    fn inventory(&mut self) -> Result<(), String> {
+        self.bag(&ITEMS, "Items")?;
+        self.bag(&ACCESSORIES, "Accessories")?;
+        self.see(inventory::DRESSPHERES, names::DRESSPHERES.len());
+        for (i, name) in names::DRESSPHERES.iter().enumerate() {
+            let (a, b) = (inventory::dressphere(self.old, i)?, inventory::dressphere(self.new, i)?);
+            if a != b {
+                self.add("Dresspheres", Sign::of(a, b), format!("{name}: {a} to {b}"));
+            }
+        }
+        self.switches("Garment Grids", inventory::GARMENT_GRIDS, &names::GARMENT_GRIDS)?;
+        self.switches("Key items", inventory::KEY_ITEMS, &names::KEY_ITEMS)?;
+        // The primers' other two records.
+        if inventory::primers_agree(self.old)? && inventory::primers_agree(self.new)? {
+            self.see(inventory::PRIMER_BITS, 4);
+            self.see(inventory::PRIMER_COUNT, 1);
+        }
+        Ok(())
+    }
+
+    fn story(&mut self) -> Result<(), String> {
+        let (a, b) = (story::percent(self.old)?, story::percent(self.new)?);
+        if (self.old.u8(story::HEADER_PERCENT)?, self.new.u8(story::HEADER_PERCENT)?) == (a, b) {
+            self.see(story::HEADER_PERCENT, 1);
+        }
+        if a != b {
+            self.add("General", Sign::of(a, b), format!("Story completion: {a}% to {b}%"));
+        }
+        for s in story::SCENES {
+            // The bit is set until the scene has been seen.
+            if let Some(unseen) = self.bit(story::FLAGS + s.offset, s.bit as usize)? {
+                self.add("Scenes seen", Sign::of(unseen, !unseen), format!("{} {}: {}", s.chapter, s.place, s.text));
+            }
+        }
+        for (i, e) in story::EVENTS.iter().enumerate() {
+            let same = |o: &&story::Event| (o.offset, o.bit) == (e.offset, e.bit);
+            // Two events are listed with the same bit, so at least one is wrong. They share a line that says so.
+            if story::EVENTS[..i].iter().any(|o| same(&o)) {
+                continue;
+            }
+            if let Some(on) = self.bit(e.offset, e.bit as usize)? {
+                let all: Vec<_> =
+                    story::EVENTS.iter().filter(same).map(|e| format!("{}: {}", e.place, e.text)).collect();
+                self.add("Events (untested)", Sign::of(!on, on), all.join(", or "));
+            }
+        }
+        Ok(())
+    }
+
+    fn unmapped(&self) -> Result<Vec<RawChange>, String> {
+        let number = |save: &Save, at, len| -> Result<u64, String> {
+            Ok(save.get(at, len)?.iter().rev().fold(0, |n, &b| n << 8 | b as u64))
+        };
+        let mut out: Vec<RawChange> = Vec::new();
+        // Most of two saves is the same, so look closer only where a row of bytes differs.
+        const ROW: usize = 64;
+        let rows = self.old.bytes().chunks(ROW).zip(self.new.bytes().chunks(ROW)).enumerate();
+        let differ = rows.filter(|(_, (a, b))| a != b).map(|(n, _)| n * ROW);
+        for i in differ.flat_map(|start| start..(start + ROW).min(SAVE_LEN)) {
+            let bits = (self.old.bytes()[i] ^ self.new.bytes()[i]) & !self.seen[i];
+            if bits == 0 {
+                continue;
+            }
+            let p = unmapped::at(i);
+            let bits = (bits as u64) << (8 * (i - p.offset));
+            match out.last_mut() {
+                Some(last) if last.offset == p.offset => last.bits |= bits,
+                _ => out.push(RawChange {
+                    offset: p.offset,
+                    size: p.size,
+                    old: number(self.old, p.offset, p.size)?,
+                    new: number(self.new, p.offset, p.size)?,
+                    bits,
+                    name: p.name,
+                }),
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// Everything that differs, however much it is. Only the checksum is left out, and copies of a value that agree with it.
+pub fn compare(old: &Save, new: &Save) -> Result<Comparison, String> {
+    let mut d = Diff { old, new, seen: vec![0; SAVE_LEN], known: Vec::new() };
+    for slot in crc::SLOTS {
+        d.see(slot, 2);
+    }
+    d.fields()?;
+    d.inventory()?;
+    d.story()?;
+    Ok(Comparison { unmapped: d.unmapped()?, known: d.known })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::{pc, switch};
+
+    fn lines(c: &Comparison) -> Vec<String> {
+        c.known
+            .iter()
+            .flat_map(|g| g.lines.iter().map(move |l| format!("{} {} {}", g.title, l.sign.mark(), l.text)))
+            .collect()
+    }
+
+    #[test]
+    fn known_changes_are_named() {
+        let old = switch();
+        let mut new = old.clone();
+        assert!(compare(&old, &new).unwrap().is_empty());
+        fields::find("gil").unwrap().write(&mut new, Value::Int(900)).unwrap();
+        fields::find("yuna_level").unwrap().write(&mut new, Value::Int(3)).unwrap();
+        ITEMS.set(&mut new, 0, 20).unwrap();
+        inventory::set_garment_grid(&mut new, 1, true).unwrap();
+        inventory::set_key_item(&mut new, 10, true).unwrap();
+        story::SCENES[20].set_seen(&mut new, true).unwrap();
+        story::EVENTS[0].set_happened(&mut new, true).unwrap();
+        new.update_crc();
+        let c = compare(&old, &new).unwrap();
+        assert_eq!(c.unmapped, [], "the copies and the checksum follow");
+        let scene = &story::SCENES[20];
+        assert_eq!(
+            lines(&c),
+            [
+                "General − Gil: 1140 to 900",
+                "General + Story completion: 1% to 2%",
+                "Yuna + Yuna Level: 2 to 3",
+                "Items + Potion: 14 to 20",
+                "Garment Grids + Vanguard",
+                "Key items + Al Bhed Primer I",
+                &format!("Scenes seen + {} {}: {}", scene.chapter, scene.place, scene.text),
+                "Events (untested) + Airship: Slept in airship cabin Chapter 1",
+            ]
+        );
+        let back = compare(&new, &old).unwrap();
+        assert_eq!(lines(&back)[0], "General + Gil: 900 to 1140");
+        assert!(lines(&back)[6].starts_with("Scenes seen − "));
+    }
+
+    #[test]
+    fn unmapped_values_have_an_address_and_a_name_if_there_is_one() {
+        let old = switch();
+        let mut new = old.clone();
+        new.set(0x3, &[0x28]).unwrap();
+        // Two bytes of one value make one line.
+        let at = fields::ability_points_offset(0, 0x3100).unwrap();
+        new.set_uint(at, 2, 0x0102).unwrap();
+        let c = compare(&old, &new).unwrap();
+        assert!(c.known.is_empty() && c.unmapped.len() == 2);
+        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x00003", ""));
+        assert_eq!((c.unmapped[1].new, c.unmapped[1].size), (0x0102, 2));
+        let text = c.text();
+        assert!(text.starts_with("Unmapped values:\n0x00003: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
+        assert!(text.contains("Ability points: Yuna, ability 0x3100"), "{text}");
+    }
+
+    /// Whatever byte differs, the list isn't empty. The checksum is the one exception.
+    #[test]
+    fn no_changed_byte_is_missed() {
+        // One thread for each part of the save, because this makes thousands of comparisons.
+        let check = |old: &Save, part: usize| {
+            let mapped = |i: usize| (0x7800..0x8370).contains(&i) || i < 0x1200;
+            for i in (part..SAVE_LEN).step_by(4).filter(|&i| mapped(i) || i % 61 == 0) {
+                let mut new = old.clone();
+                new.set(i, &[old.u8(i).unwrap() ^ (1 << (i % 8))]).unwrap();
+                let checksum = crc::SLOTS.iter().any(|&s| i == s || i == s + 1);
+                assert_eq!(compare(old, &new).unwrap().is_empty(), checksum, "{i:#x}");
+            }
+        };
+        let saves = [pc(), switch()];
+        std::thread::scope(|s| {
+            for (n, old) in saves.iter().enumerate() {
+                for part in 0..4 {
+                    let check = &check;
+                    s.spawn(move || check(old, (part + n) % 4));
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn a_copy_that_disagrees_is_listed() {
+        let old = switch();
+        let mut new = old.clone();
+        new.set_uint(0x7818, 4, 5).unwrap();
+        let c = compare(&old, &new).unwrap();
+        assert_eq!(lines(&c), ["General − Gil: 1140 to 5"]);
+        assert!(c.unmapped.is_empty() || c.unmapped[0].name == "Load screen: gil");
+        new.set_uint(0x14, 4, 6).unwrap();
+        assert_eq!(compare(&old, &new).unwrap().unmapped[0].name, "Load screen: gil");
+    }
+
+    #[test]
+    fn a_moved_item_is_no_new_item() {
+        let old = switch();
+        let mut new = old.clone();
+        for (at, len) in [(0x7980, 2), (0x7B80, 1)] {
+            let (a, b) = (old.get(at, len).unwrap(), old.get(at + len, len).unwrap());
+            new.set(at, b).unwrap();
+            new.set(at + len, a).unwrap();
+        }
+        assert_eq!(lines(&compare(&old, &new).unwrap()), ["Items ~ The same things in another order"]);
+    }
+
+    #[test]
+    fn two_events_with_one_bit_share_a_line() {
+        let old = switch();
+        let mut new = old.clone();
+        new.set_bit(0xCA2, 0, true).unwrap();
+        let c = compare(&old, &new).unwrap();
+        assert_eq!((lines(&c).len(), c.unmapped.len()), (1, 0));
+        assert!(lines(&c)[0].contains("Thunder Plains") && lines(&c)[0].contains("Gagazet"));
+    }
+}

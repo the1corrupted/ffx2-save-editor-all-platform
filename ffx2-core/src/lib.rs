@@ -4,6 +4,7 @@
 //! describes the save and how each part was checked.
 
 pub mod changes;
+pub mod compare;
 pub mod crc;
 pub mod fields;
 pub mod format;
@@ -13,6 +14,7 @@ pub mod save;
 pub mod saves_folder;
 pub mod story;
 pub mod text;
+pub mod unmapped;
 
 #[cfg(test)]
 mod fixtures;

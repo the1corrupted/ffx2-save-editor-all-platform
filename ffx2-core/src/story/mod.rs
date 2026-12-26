@@ -19,10 +19,10 @@ mod data;
 use crate::save::Save;
 pub use data::{EVENTS, SCENES};
 
-const FLAGS: usize = 0x222C;
+pub(crate) const FLAGS: usize = 0x222C;
 #[cfg(test)]
 const FLAGS_LEN: usize = 0x4000;
-const HEADER_PERCENT: usize = 0x0C;
+pub(crate) const HEADER_PERCENT: usize = 0x0C;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scene {

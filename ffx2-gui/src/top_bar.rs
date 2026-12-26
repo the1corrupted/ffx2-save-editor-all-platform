@@ -73,6 +73,10 @@ impl App {
                 }
             });
         });
+        let compare = ui.add_enabled(has, egui::Button::new("Compare…"));
+        if compare.on_hover_text("See what differs between this file and another save").clicked() {
+            self.compare.open = !self.compare.open;
+        }
     }
 
     /// The right end of the top row, from right to left. Files stay on the left, so nothing that takes edits back is

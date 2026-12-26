@@ -10,8 +10,9 @@ use std::sync::LazyLock;
 pub const CHARACTERS: [&str; 3] = ["Yuna", "Rikku", "Paine"];
 const CHARACTER: usize = 0x81F0;
 const CHARACTER_LEN: usize = 0x80;
-const NAMES: usize = 0xCB2C;
-const NAME_LEN: usize = 40;
+pub(crate) const NAMES: usize = 0xCB2C;
+pub(crate) const NAME_LEN: usize = 40;
+pub(crate) const NAME_COUNT: usize = 23;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -141,7 +142,7 @@ pub fn find(name: &str) -> Result<&'static Field, String> {
 
 /// The name of character 0 to 22 as the save has it. The first three are Yuna, Rikku and Paine.
 pub fn character_name(save: &Save, index: usize) -> Result<String, String> {
-    if index >= 23 {
+    if index >= NAME_COUNT {
         return Err(format!("no character {index}"));
     }
     Ok(text::decode(save.get(NAMES + index * NAME_LEN, NAME_LEN)?, 0))
