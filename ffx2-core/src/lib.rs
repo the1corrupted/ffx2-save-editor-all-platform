@@ -1,6 +1,7 @@
 //! Everything the editor knows about Final Fantasy X-2 HD Remaster saves, without any user interface.
 //!
-//! Start with `format::SaveFile`, which opens and writes a file, and `save::Save`, the data in it. `docs/FORMAT.md`
+//! Start with `format::SaveFile`, which opens and writes a file, and `save::Save`, the data in it. `layout`
+//! lists every part of that data. `docs/FORMAT.md`
 //! describes the save and how each part was checked.
 
 pub mod changes;
@@ -9,12 +10,12 @@ pub mod crc;
 pub mod fields;
 pub mod format;
 pub mod inventory;
+pub mod layout;
 pub mod names;
 pub mod save;
 pub mod saves_folder;
 pub mod story;
 pub mod text;
-pub mod unmapped;
 
 #[cfg(test)]
 mod fixtures;

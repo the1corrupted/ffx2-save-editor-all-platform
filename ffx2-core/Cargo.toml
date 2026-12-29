@@ -13,3 +13,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "ffx2-save-editor"
 path = "src/main.rs"
+
+[dependencies]
+# Checks at compile time that the bytes of a save can be used as a struct and back.
+zerocopy = { version = "0.8", features = ["alloc", "derive"] }

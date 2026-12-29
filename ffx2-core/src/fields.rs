@@ -1,36 +1,16 @@
 //! Named numbers in the save: gil, play time, party stats, minigame points and so on.
 //!
-//! The offsets come from ffxx2-save-tool. Where Fahrenheit's structure has the same value, the two agree.
+//! `layout` lists them. The offsets come from ffxx2-save-tool. Where Fahrenheit's structure has the same value, the two
+//! agree.
 
+pub use crate::layout::Kind;
+use crate::layout::{self, Entry};
 use crate::save::Save;
 use crate::text;
 use std::fmt;
 use std::sync::LazyLock;
 
 pub const CHARACTERS: [&str; 3] = ["Yuna", "Rikku", "Paine"];
-const CHARACTER: usize = 0x81F0;
-const CHARACTER_LEN: usize = 0x80;
-pub(crate) const NAMES: usize = 0xCB2C;
-pub(crate) const NAME_LEN: usize = 40;
-pub(crate) const NAME_COUNT: usize = 23;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    U8,
-    U16,
-    U32,
-    F32,
-}
-
-impl Kind {
-    pub fn size(self) -> usize {
-        match self {
-            Kind::U8 => 1,
-            Kind::U16 => 2,
-            Kind::U32 | Kind::F32 => 4,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Value {
@@ -60,21 +40,18 @@ pub struct Field {
 }
 
 impl Field {
-    fn new(name: impl Into<String>, offset: usize, kind: Kind) -> Field {
-        let max = if kind.size() < 4 { (1 << (8 * kind.size())) - 1 } else { u32::MAX };
-        Field { name: name.into(), offset, kind, max, header_copy: None, note: "" }
-    }
-
-    fn max(self, max: u32) -> Field {
-        Field { max, ..self }
-    }
-
-    fn copy_at(self, offset: usize) -> Field {
-        Field { header_copy: Some(offset), ..self }
-    }
-
-    fn note(self, note: &'static str) -> Field {
-        Field { note, ..self }
+    /// The fields in a row of the layout: one, or one for each value.
+    fn of(e: &Entry) -> impl Iterator<Item = Field> + '_ {
+        let size = e.kind.size();
+        let fits = if size < 4 { (1 << (8 * size)) - 1 } else { u32::MAX };
+        (0..e.count).map(move |i| Field {
+            name: if e.count == 1 { e.name.clone() } else { format!("{}_{i}", e.name) },
+            offset: e.offset + i * size,
+            kind: e.kind,
+            max: e.notes.max.unwrap_or(fits),
+            header_copy: e.notes.copy,
+            note: e.notes.note,
+        })
     }
 
     /// The name for people: "Yuna Max HP" for `yuna_max_hp`.
@@ -142,105 +119,14 @@ pub fn find(name: &str) -> Result<&'static Field, String> {
 
 /// The name of character 0 to 22 as the save has it. The first three are Yuna, Rikku and Paine.
 pub fn character_name(save: &Save, index: usize) -> Result<String, String> {
-    if index >= NAME_COUNT {
-        return Err(format!("no character {index}"));
-    }
-    Ok(text::decode(save.get(NAMES + index * NAME_LEN, NAME_LEN)?, 0))
-}
-
-/// Where the ability points of Yuna, Rikku or Paine (0 to 2) for a command (`0x3000..0x3250`) or an automatic ability
-/// (`0x8000..0x8100`) are stored, as a u16.
-pub fn ability_points_offset(character: usize, ability: u16) -> Option<usize> {
-    let base = 0x8D70 + 0x6A0 * character;
-    match ability {
-        _ if character >= CHARACTERS.len() => None,
-        0x3000..=0x324F => Some(base + 2 * (ability as usize - 0x3000)),
-        0x8000..=0x80FF => Some(base + 0x4A0 + 2 * (ability as usize - 0x8000)),
-        _ => None,
-    }
+    let name = save.names.get(index).ok_or_else(|| format!("no character {index}"))?;
+    Ok(text::decode(name, 0))
 }
 
 static FIELDS: LazyLock<Vec<Field>> = LazyLock::new(|| {
-    use Kind::*;
-    let f = |name: &str, offset, kind| Field::new(name, offset, kind);
-    let mut all = vec![
-        f("gil", 0x7818, U32).max(999_999_999).copy_at(0x14),
-        f("play_time_seconds", 0xFC, U32).copy_at(0x10),
-        f("battles", 0x7824, U32),
-        f("room", 0x40, U16),
-        f("last_room", 0x42, U16),
-        f("spawn_point", 0x4C, U8),
-        f("last_spawn_point", 0x4D, U8),
-        f("story_progress", 0xC2C, U16),
-        f("chapter", 0x118C, U8).note("0 in both sample saves, which are in chapter 1"),
-        f("party_1", 0x7828, U8).note("0 Yuna, 1 Rikku, 2 Paine"),
-        f("party_2", 0x7829, U8),
-        f("party_3", 0x782A, U8),
-        f("atb_speed", 0x782B, U8).max(2).note("0 slow, 1 normal, 2 fast"),
-        f("config", 0x7810, U32).note("settings, one bit each"),
-        f("faction", 0xC55, U8).note("Youth League or New Yevon"),
-        f("oaka_debt", 0x1194, F32),
-        f("al_bhed_master", 0x11A7, U8),
-        f("open_air_credits", 0x2EC, U32),
-        f("argent_credits", 0x2F0, U32),
-        f("open_air_points", 0xDE4, U32),
-        f("argent_points", 0xDE8, U32),
-        f("marriage_points", 0xDEC, U32),
-        f("sl_credits", 0xDF0, U32),
-        f("sl_credits_ch5", 0x4B4, U32),
-        f("successful_digs", 0x340, U32),
-        f("failed_digs", 0x344, U32),
-        f("gunner_points", 0x3B0, U32),
-        f("hover_rides", 0x4C1, U32),
-        f("pahsana_greens", 0xD0C, U32),
-        f("mimett_greens", 0xD10, U32),
-        f("sylkis_greens", 0xD14, U32),
-        f("gysahl_greens", 0xD18, U32),
-        f("kimahri_self_esteem_ch2", 0xDB8, U32),
-        f("kimahri_self_esteem", 0xDBC, U32),
-    ];
-    for i in 0..5 {
-        all.push(Field::new(format!("chocobo_success_{i}"), 0x4C7 + i, U8));
-    }
-    for (i, who) in CHARACTERS.iter().enumerate() {
-        let base = CHARACTER + CHARACTER_LEN * i;
-        let c = |name: &str, offset, kind| Field::new(format!("{}_{name}", who.to_lowercase()), base + offset, kind);
-        all.extend([
-            c("level", 0x35, U8).max(99).copy_at(0x08 + i),
-            c("experience", 0x14, U32),
-            c("next_level_exp", 0x18, U32),
-            c("hp", 0x1C, U32),
-            c("mp", 0x20, U32),
-            c("max_hp", 0x24, U32),
-            c("max_mp", 0x28, U32),
-            c("strength", 0x2D, U8),
-            c("defense", 0x2E, U8),
-            c("magic", 0x2F, U8),
-            c("magic_defense", 0x30, U8),
-            c("agility", 0x31, U8),
-            c("accuracy", 0x32, U8),
-            c("evasion", 0x33, U8),
-            c("luck", 0x34, U8),
-            c("hp_bonus", 0x04, U32),
-            c("mp_bonus", 0x08, U32),
-            c("strength_bonus", 0x0C, U8),
-            c("defense_bonus", 0x0D, U8),
-            c("magic_bonus", 0x0E, U8),
-            c("magic_defense_bonus", 0x0F, U8),
-            c("agility_bonus", 0x10, U8),
-            c("luck_bonus", 0x11, U8),
-            c("evasion_bonus", 0x12, U8),
-            c("accuracy_bonus", 0x13, U8),
-            c("dressphere", 0x36, U16).copy_at(0x0D + i).note("0x5000 + its number, see `dresspheres`"),
-            c("garment_grid", 0x38, U16),
-            c("accessory_1", 0x3A, U16),
-            c("accessory_2", 0x3C, U16),
-            c("escapes", 0x40, U32),
-            c("kills", 0x44, U32),
-            c("deaths", 0x48, U32),
-        ]);
-    }
-    all
+    let mut fields: Vec<_> = layout::entries().iter().filter(|e| e.field).collect();
+    fields.sort_by_key(|e| e.notes.rank);
+    fields.into_iter().flat_map(Field::of).collect()
 });
 
 #[cfg(test)]
@@ -337,15 +223,5 @@ mod tests {
                 assert!(bytes.insert(i), "{} overlaps at {i:#x}", f.name);
             }
         }
-    }
-
-    #[test]
-    fn ability_points() {
-        assert_eq!(ability_points_offset(0, 0x3000), Some(0x8D70));
-        assert_eq!(ability_points_offset(1, 0x8000), Some(0x98B0));
-        assert_eq!(
-            [(3, 0x3000), (0, 0x3250), (0, 0x8100), (0, 0)].map(|(c, a)| ability_points_offset(c, a)),
-            [None; 4]
-        );
     }
 }

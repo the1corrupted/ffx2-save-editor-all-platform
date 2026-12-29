@@ -1065,6 +1065,9 @@ dependencies = [
 [[package]]
 name = "ffx2-core"
 version = "0.1.0"
+dependencies = [
+ "zerocopy",
+]
 
 [[package]]
 name = "ffx2-gui"

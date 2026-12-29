@@ -3,8 +3,10 @@
 
 use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
+use crate::layout::{self, span};
 use crate::save::{Save, SAVE_LEN};
-use crate::{crc, names, story, unmapped};
+use crate::{crc, names, story};
+use std::ops::Range;
 
 /// Which way a value went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,8 +132,8 @@ impl Diff<'_> {
         }
     }
 
-    fn see(&mut self, offset: usize, len: usize) {
-        self.seen[offset..offset + len].fill(0xFF);
+    fn see(&mut self, bytes: Range<usize>) {
+        self.seen[bytes].fill(0xFF);
     }
 
     /// Explain one bit. Returns what it is now if it changed.
@@ -144,7 +146,7 @@ impl Diff<'_> {
     /// Explain the copy of a value, if it has the value in both saves. If not, that is worth a line of its own.
     fn copy(&mut self, copy: usize, of: usize, len: usize) -> Result<(), String> {
         if self.old.get(copy, len)? == self.old.get(of, len)? && self.new.get(copy, len)? == self.new.get(of, len)? {
-            self.see(copy, len);
+            self.see(copy..copy + len);
         }
         Ok(())
     }
@@ -152,7 +154,7 @@ impl Diff<'_> {
     fn fields(&mut self) -> Result<(), String> {
         for f in fields::all() {
             let size = f.kind.size();
-            self.see(f.offset, size);
+            self.see(f.offset..f.offset + size);
             if let Some(copy) = f.header_copy {
                 self.copy(copy, f.offset, if f.kind == Kind::U16 { 1 } else { size })?;
             }
@@ -174,10 +176,11 @@ impl Diff<'_> {
             let (a, b) = (show(f.read(self.old)?), show(f.read(self.new)?));
             self.add(title, sign, format!("{}: {a} to {b}", f.label()));
         }
-        for i in 0..fields::NAME_COUNT {
+        for i in 0..self.old.names.len() {
             let (a, b) = (fields::character_name(self.old, i)?, fields::character_name(self.new, i)?);
             if a != b {
-                self.see(fields::NAMES + i * fields::NAME_LEN, fields::NAME_LEN);
+                let (at, len) = (span!(names).start, self.old.names[i].len());
+                self.see(at + i * len..at + (i + 1) * len);
                 self.add("Names", Sign::Other, format!("Character {}: {a} to {b}", i + 1));
             }
         }
@@ -191,7 +194,7 @@ impl Diff<'_> {
             if bag.slot_is_known(self.old, slot)? && bag.slot_is_known(self.new, slot)? {
                 for (at, len) in bag.slot_bytes(slot) {
                     moved |= self.old.get(at, len)? != self.new.get(at, len)?;
-                    self.see(at, len);
+                    self.see(at..at + len);
                 }
             }
         }
@@ -225,27 +228,27 @@ impl Diff<'_> {
     fn inventory(&mut self) -> Result<(), String> {
         self.bag(&ITEMS, "Items")?;
         self.bag(&ACCESSORIES, "Accessories")?;
-        self.see(inventory::DRESSPHERES, names::DRESSPHERES.len());
+        self.see(span!(dresspheres));
         for (i, name) in names::DRESSPHERES.iter().enumerate() {
             let (a, b) = (inventory::dressphere(self.old, i)?, inventory::dressphere(self.new, i)?);
             if a != b {
                 self.add("Dresspheres", Sign::of(a, b), format!("{name}: {a} to {b}"));
             }
         }
-        self.switches("Garment Grids", inventory::GARMENT_GRIDS, &names::GARMENT_GRIDS)?;
-        self.switches("Key items", inventory::KEY_ITEMS, &names::KEY_ITEMS)?;
+        self.switches("Garment Grids", span!(garment_grids).start, &names::GARMENT_GRIDS)?;
+        self.switches("Key items", span!(key_items).start, &names::KEY_ITEMS)?;
         // The primers' other two records.
-        if inventory::primers_agree(self.old)? && inventory::primers_agree(self.new)? {
-            self.see(inventory::PRIMER_BITS, 4);
-            self.see(inventory::PRIMER_COUNT, 1);
+        if inventory::primers_agree(self.old) && inventory::primers_agree(self.new) {
+            self.see(span!(primers));
+            self.see(span!(primer_count));
         }
         Ok(())
     }
 
     fn story(&mut self) -> Result<(), String> {
         let (a, b) = (story::percent(self.old)?, story::percent(self.new)?);
-        if (self.old.u8(story::HEADER_PERCENT)?, self.new.u8(story::HEADER_PERCENT)?) == (a, b) {
-            self.see(story::HEADER_PERCENT, 1);
+        if (self.old.shown_completion, self.new.shown_completion) == (a, b) {
+            self.see(span!(shown_completion));
         }
         if a != b {
             self.add("General", Sign::of(a, b), format!("Story completion: {a}% to {b}%"));
@@ -285,7 +288,7 @@ impl Diff<'_> {
             if bits == 0 {
                 continue;
             }
-            let p = unmapped::at(i);
+            let p = layout::place(i);
             let bits = (bits as u64) << (8 * (i - p.offset));
             match out.last_mut() {
                 Some(last) if last.offset == p.offset => last.bits |= bits,
@@ -307,7 +310,7 @@ impl Diff<'_> {
 pub fn compare(old: &Save, new: &Save) -> Result<Comparison, String> {
     let mut d = Diff { old, new, seen: vec![0; SAVE_LEN], known: Vec::new() };
     for slot in crc::SLOTS {
-        d.see(slot, 2);
+        d.see(slot..slot + 2);
     }
     d.fields()?;
     d.inventory()?;
@@ -367,8 +370,7 @@ mod tests {
         let mut new = old.clone();
         new.set(0x3, &[0x28]).unwrap();
         // Two bytes of one value make one line.
-        let at = fields::ability_points_offset(0, 0x3100).unwrap();
-        new.set_uint(at, 2, 0x0102).unwrap();
+        new.ability_points[0].commands[0x100].set(0x0102);
         let c = compare(&old, &new).unwrap();
         assert!(c.known.is_empty() && c.unmapped.len() == 2);
         assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x00003", ""));

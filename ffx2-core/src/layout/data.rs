@@ -1,0 +1,255 @@
+//! Every part of the save, once. The addresses count from the start of the save data.
+//!
+//! To add a value, put a row in the middle of a gap: its address, name and type. If bytes are left behind it, add a row
+//! for the rest of the gap, `0x01238 gap_01238,`. The lengths of gaps are worked out, and the compiler checks the rest.
+//!
+//! The plain numbers come from ffxx2-save-tool. The rows with a `place` that nothing else in the editor uses are leads
+//! from Fahrenheit's `savedata.cs` (plus 0x40), **not facts**: no pair of saves has shown yet that a change does what the
+//! name says. Without its `place`, such a row becomes a field that people can edit.
+
+use super::layout;
+use crate::fields::CHARACTERS;
+use std::mem::offset_of;
+use zerocopy::little_endian::{F32, U16, U32, U64};
+
+layout! {
+    /// The 91,808 bytes of save data: the header for the load screen, then the game's own `SaveData` structure.
+    struct SaveData, 0x166a0 bytes {
+        0x00000 gap_00000,
+        0x00008 shown_level: [u8; 3] { place: "Load screen: level" },
+        0x0000b gap_0000b,
+        0x0000c shown_completion: u8 { place: "Load screen: completion" },
+        0x0000d shown_dressphere: [u8; 3] { place: "Load screen: dressphere" },
+        0x00010 shown_play_time: U32 { place: "Load screen: play time" },
+        0x00014 shown_gil: U32 { place: "Load screen: gil" },
+        0x00018 gap_00018,
+        0x0001a shown_checksum: U16 { place: "Load screen: checksum" },
+        0x0001c gap_0001c,
+        0x00040 room: U16,
+        0x00042 last_room: U16,
+        0x00044 event_jump_map_number: [U16; 2] { place: "Event jump: map number" },
+        0x00048 event_jump_map: [U16; 2] { place: "Event jump: map" },
+        0x0004c spawn_point: u8,
+        0x0004d last_spawn_point: u8,
+        0x0004e script_save_index: U16 { place: "Script save index" },
+        0x00050 battle_scene_group: u8 { place: "Battle scene group" },
+        0x00051 screen_fade: [u8; 2] { place: "Screen fade" },
+        0x00053 battle_status: u8 { place: "Battle status" },
+        0x00054 gap_00054,
+        0x00058 airship_position: [U32; 2] { place: "Airship position" },
+        0x00060 party_set_aside: [u8; 5] { place: "Party set aside by a script" },
+        0x00065 gap_00065,
+        0x00068 under_water: [u8; 2] { place: "Under water" },
+        0x0006a gap_0006a,
+        0x0006b new_game_event: u8 { place: "New game event" },
+        0x0006c affection: [U32; 8] { place: "Affection" },
+        0x0008c affection_by_room: [U32; 20] { place: "Affection by room" },
+        0x000dc gap_000dc,
+        0x000f4 item_map_position: [U16; 2] { place: "Item map position" },
+        0x000f8 gap_000f8,
+        0x000fc play_time_seconds: U32 { copy: Some(offset_of!(SaveData, shown_play_time)), rank: 1 },
+        0x00100 gap_00100,
+        0x00111 al_bhed_rikku: u8 { place: "Al Bhed, Rikku" },
+        0x00112 shadow_setting: u8 { place: "Shadow setting" },
+        0x00113 gap_00113,
+        0x00114 forced_place_name: U16 { place: "Place name forced by a script" },
+        0x00116 place_name_is_forced: u8 { place: "Place name forced by a script" },
+        0x00117 battle_water_effect: u8 { place: "Battle water effect" },
+        0x00118 movie: [U32; 3] { place: "Movie" },
+        0x00124 random_encounter_changes: U32 { place: "Random encounter changes" },
+        0x00128 battle_end_tag: U16 { place: "Battle end tag" },
+        0x0012a sphere_monitor: U16 { place: "Sphere monitor" },
+        0x0012c gap_0012c,
+        0x0015c event_skip_place: [U16; 2] { place: "Event skip: place" },
+        0x00160 gap_00160,
+        0x00164 event_skip: [U16; 2] { place: "Event skip" },
+        0x00168 light: U32 { place: "Light" },
+        0x0016c timer: [U32; 3] { place: "Timer" },
+        0x00178 scene_counts: [U32; 3] { place: "Scene counts" },
+        0x00184 gap_00184,
+        0x00188 times_finished: U32 { place: "Times the game was finished" },
+        0x0018c gap_0018c,
+        0x0022c scenario_list: u8 { place: "Scenario list" },
+        0x0022d gap_0022d,
+        0x002ec open_air_credits: U32,
+        0x002f0 argent_credits: U32,
+        0x002f4 gap_002f4,
+        0x00340 successful_digs: U32,
+        0x00344 failed_digs: U32,
+        0x00348 gap_00348,
+        0x003b0 gunner_points: U32,
+        0x003b4 gap_003b4,
+        0x004b4 sl_credits_ch5: U32,
+        0x004b8 gap_004b8,
+        0x004c1 hover_rides: U32,
+        0x004c5 gap_004c5,
+        0x004c7 chocobo_success: [u8; 5],
+        0x004cc gap_004cc,
+        0x00c2c story_progress: U16,
+        0x00c2e gap_00c2e,
+        0x00c55 faction: u8 { note: "Youth League or New Yevon" },
+        0x00c56 gap_00c56,
+        0x00d0c pahsana_greens: U32,
+        0x00d10 mimett_greens: U32,
+        0x00d14 sylkis_greens: U32,
+        0x00d18 gysahl_greens: U32,
+        0x00d1c gap_00d1c,
+        0x00db8 kimahri_self_esteem_ch2: U32,
+        0x00dbc kimahri_self_esteem: U32,
+        0x00dc0 gap_00dc0,
+        0x00de4 open_air_points: U32,
+        0x00de8 argent_points: U32,
+        0x00dec marriage_points: U32,
+        0x00df0 sl_credits: U32,
+        0x00df4 gap_00df4,
+        0x0113c capture_pod: U64 { place: "Capture pod" },
+        0x01144 capture_pod_2: u8 { place: "Capture pod" },
+        0x01145 gap_01145,
+        0x0118c chapter: u8 { note: "0 in both sample saves, which are in chapter 1" },
+        0x0118d gap_0118d,
+        0x01194 oaka_debt: F32,
+        0x01198 gap_01198,
+        0x011a6 primer_count: u8 { place: "Al Bhed primer count" },
+        0x011a7 al_bhed_master: u8,
+        0x011a8 gap_011a8,
+        0x0222c scenes_unseen: [u8; 0x4000] { place: "Voice line or scene" },
+        0x0622c gap_0622c,
+        0x06230 result_card: U32 { place: "Result card" },
+        0x06234 gap_06234,
+        0x07010 walk_map: U32 { place: "Walk map" },
+        0x07014 gap_07014,
+        0x07810 config: U32 { note: "settings, one bit each" },
+        0x07814 primers: U32 { place: "Al Bhed primers, second copy" },
+        0x07818 gil: U32 { max: Some(999_999_999), copy: Some(offset_of!(SaveData, shown_gil)), rank: 0 },
+        0x0781c play_time_2: U32 { place: "Play time, second copy" },
+        0x07820 battle_time: U32 { place: "Battle time" },
+        0x07824 battles: U32 { rank: 2 },
+        0x07828 party_1: u8 { note: "0 Yuna, 1 Rikku, 2 Paine" },
+        0x07829 party_2: u8,
+        0x0782a party_3: u8,
+        0x0782b atb_speed: u8 { max: Some(2), note: "0 slow, 1 normal, 2 fast" },
+        0x0782c battle_items: [U16; 8] { place: "Battle item" },
+        0x0783c battle_item_counts: [u8; 8] { place: "Battle item count" },
+        0x07844 garment_grids: [u8; 8] { place: "Garment grids" },
+        0x0784c dresspheres: [u8; 30] { place: "Dressphere count" },
+        0x0786a gap_0786a,
+        0x0786c reserve: U32 { place: "Reserve" },
+        0x07870 gap_07870,
+        0x07880 event_flags: [u8; 0x80] { place: "Event flags" },
+        0x07900 gap_07900,
+        0x07980 items: [U16; 0x44] { place: "Item slot" },
+        0x07a08 gap_07a08,
+        0x07b80 item_counts: [u8; 0x44] { place: "Item slot count" },
+        0x07bc4 gap_07bc4,
+        0x07c80 item_check: U16 { place: "Item check" },
+        0x07c82 gap_07c82,
+        0x07ca0 item_use: u8 { place: "Item use" },
+        0x07ca1 gap_07ca1,
+        0x07cc0 accessories: [U16; 0x80] { place: "Accessory slot" },
+        0x07dc0 accessory_counts: [u8; 0x80] { place: "Accessory slot count" },
+        0x07e40 accessory_check: u8 { place: "Accessory check" },
+        0x07e41 gap_07e41,
+        0x07e50 accessory_use: u8 { place: "Accessory use" },
+        0x07e51 gap_07e51,
+        0x08060 monsters_met: [u8; 0x40] { place: "Monsters met" },
+        0x080a0 monsters_defeated: [u8; 0x40] { place: "Monsters defeated" },
+        0x080e0 monsters_defeated_oversoul: [u8; 0x40] { place: "Monsters defeated in Oversoul" },
+        0x08120 gap_08120,
+        0x08160 key_items: [U16; 8] { place: "Key items" },
+        0x08170 gap_08170,
+        0x081f0 party: [Character; 3] { place: "Character record", each: Some(each::character), owners: &CHARACTERS },
+        0x08370 guests: [Character; 20] { place: "Character record", each: Some(each::guest) },
+        0x08d70 ability_points: [AbilityPoints; 9] { place: "Ability points", each: Some(each::character) },
+        0x0c910 learning: [U16; 9 * 30] { place: "Now learning", each: Some(each::learning) },
+        0x0cb2c names: [[u8; 40]; 23] { place: "Character name" },
+        0x0cec4 default_names: [[u8; 40]; 23] { place: "Default character name" },
+        0x0d25c dress_ups: [u8; 270] { place: "Dressphere uses", each: Some(each::dress_ups) },
+        0x0d36a gap_0d36a,
+        0x0d588 extended_party: [u8; 14] { place: "Extended party" },
+        0x0d596 gap_0d596,
+        0x0d5b0 captured: [[u8; 0xE38]; 8] { place: "Captured monster", each: Some(each::captured) },
+        0x14770 gap_14770,
+        0x16268 checksum: U16 { place: "Checksum" },
+        0x1626a gap_1626a,
+    }
+}
+
+layout! {
+    /// One of the 23 characters.
+    struct Character, 0x80 bytes {
+        0x00 gap_00,
+        0x04 hp_bonus: U32,
+        0x08 mp_bonus: U32,
+        0x0c strength_bonus: u8,
+        0x0d defense_bonus: u8,
+        0x0e magic_bonus: u8,
+        0x0f magic_defense_bonus: u8,
+        0x10 agility_bonus: u8,
+        0x11 luck_bonus: u8,
+        0x12 evasion_bonus: u8,
+        0x13 accuracy_bonus: u8,
+        0x14 experience: U32,
+        0x18 next_level_exp: U32,
+        0x1c hp: U32,
+        0x20 mp: U32,
+        0x24 max_hp: U32,
+        0x28 max_mp: U32,
+        0x2c gap_2c,
+        0x2d strength: u8,
+        0x2e defense: u8,
+        0x2f magic: u8,
+        0x30 magic_defense: u8,
+        0x31 agility: u8,
+        0x32 accuracy: u8,
+        0x33 evasion: u8,
+        0x34 luck: u8,
+        0x35 level: u8 { max: Some(99), copy: Some(offset_of!(SaveData, shown_level)) },
+        0x36 dressphere: U16 { copy: Some(offset_of!(SaveData, shown_dressphere)), note: "0x5000 + its number, see `dresspheres`" },
+        0x38 garment_grid: U16,
+        0x3a accessory_1: U16,
+        0x3c accessory_2: U16,
+        0x3e gap_3e,
+        0x40 escapes: U32,
+        0x44 kills: U32,
+        0x48 deaths: U32,
+        0x4c gap_4c,
+    }
+}
+
+layout! {
+    /// The ability points of one character.
+    struct AbilityPoints, 0x6a0 bytes {
+        0x000 commands: [U16; 0x250] { place: "ability", each: Some(|n| format!(" {:#06X}", 0x3000 + n)) },
+        0x4a0 automatic: [U16; 0x100] { place: "ability", each: Some(|n| format!(" {:#06X}", 0x8000 + n)) },
+    }
+}
+
+/// Names for the values in a row.
+mod each {
+    use crate::fields::CHARACTERS;
+    use crate::names::DRESSPHERES;
+
+    fn who(n: usize) -> String {
+        CHARACTERS.get(n).map_or_else(|| format!("character {}", n + 1), |c| c.to_string())
+    }
+
+    pub fn character(n: usize) -> String {
+        format!(": {}", who(n))
+    }
+
+    pub fn guest(n: usize) -> String {
+        character(n + CHARACTERS.len())
+    }
+
+    pub fn learning(n: usize) -> String {
+        format!(": {}, {}", who(n / 30), DRESSPHERES[n % 30])
+    }
+
+    pub fn dress_ups(n: usize) -> String {
+        format!(": {}, {}", who(n / 90), DRESSPHERES[n % 30])
+    }
+
+    pub fn captured(n: usize) -> String {
+        format!(" {}, +{:#05X}", n / 0xE38 + 1, n % 0xE38)
+    }
+}

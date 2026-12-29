@@ -3,9 +3,13 @@
 //! The first 0x40 bytes are a header with what the load screen shows, and the rest is a copy of the game's own
 //! `SaveData` structure. So an offset in Fahrenheit's `savedata.cs` plus 0x40 is the offset here.
 
-use crate::crc::{ffx2_crc16, SLOTS};
+use crate::crc::ffx2_crc16;
+use crate::layout::SaveData;
+use std::fmt;
+use std::ops::{Deref, DerefMut};
+use zerocopy::{FromZeros, IntoBytes};
 
-pub const SAVE_LEN: usize = 91808;
+pub const SAVE_LEN: usize = size_of::<SaveData>();
 
 /// Result of checking the two stored checksums against a fresh one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,9 +18,41 @@ pub enum CrcStatus {
     Mismatch { stored: (u16, u16), computed: u16 },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The data as a struct, `layout::SaveData`. The code of this crate uses its parts directly, as in `save.dresspheres[6]`.
+/// The rest of the program can't: a value with a copy elsewhere must be written by the function that knows of the copy.
+///
+/// The functions below take an address instead, for tables such as `fields` and for values without a name.
+#[derive(Clone)]
 pub struct Save {
-    buf: Vec<u8>,
+    data: Box<SaveData>,
+}
+
+impl PartialEq for Save {
+    fn eq(&self, other: &Save) -> bool {
+        self.bytes() == other.bytes()
+    }
+}
+
+impl Eq for Save {}
+
+impl fmt::Debug for Save {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "Save({:?})", self.crc_status())
+    }
+}
+
+impl Deref for Save {
+    type Target = SaveData;
+
+    fn deref(&self) -> &SaveData {
+        &self.data
+    }
+}
+
+impl DerefMut for Save {
+    fn deref_mut(&mut self) -> &mut SaveData {
+        &mut self.data
+    }
 }
 
 impl Save {
@@ -24,28 +60,30 @@ impl Save {
         if b.len() != SAVE_LEN {
             return Err(format!("save data must be {SAVE_LEN} bytes, got {}", b.len()));
         }
-        Ok(Save { buf: b.to_vec() })
+        let mut data = SaveData::new_box_zeroed().map_err(|_| "out of memory")?;
+        data.as_mut_bytes().copy_from_slice(b);
+        Ok(Save { data })
     }
 
     pub fn bytes(&self) -> &[u8] {
-        &self.buf
+        self.data.as_bytes()
     }
 
     fn check(&self, off: usize, len: usize) -> Result<(), String> {
-        if off.checked_add(len).is_none_or(|end| end > self.buf.len()) {
-            return Err(format!("range {off:#x}+{len} is outside the save ({} bytes)", self.buf.len()));
+        if off.checked_add(len).is_none_or(|end| end > SAVE_LEN) {
+            return Err(format!("range {off:#x}+{len} is outside the save ({} bytes)", SAVE_LEN));
         }
         Ok(())
     }
 
     pub fn get(&self, off: usize, len: usize) -> Result<&[u8], String> {
         self.check(off, len)?;
-        Ok(&self.buf[off..off + len])
+        Ok(&self.bytes()[off..off + len])
     }
 
     pub fn set(&mut self, off: usize, data: &[u8]) -> Result<(), String> {
         self.check(off, data.len())?;
-        self.buf[off..off + data.len()].copy_from_slice(data);
+        self.data.as_mut_bytes()[off..off + data.len()].copy_from_slice(data);
         Ok(())
     }
 
@@ -85,12 +123,11 @@ impl Save {
     }
 
     pub fn stored_crc(&self) -> (u16, u16) {
-        let r = |o: usize| u16::from_le_bytes([self.buf[o], self.buf[o + 1]]);
-        (r(SLOTS[0]), r(SLOTS[1]))
+        (self.shown_checksum.get(), self.checksum.get())
     }
 
     pub fn crc_status(&self) -> CrcStatus {
-        let (stored, computed) = (self.stored_crc(), ffx2_crc16(&self.buf));
+        let (stored, computed) = (self.stored_crc(), ffx2_crc16(self.bytes()));
         if stored == (computed, computed) {
             CrcStatus::Valid(computed)
         } else {
@@ -100,10 +137,9 @@ impl Save {
 
     /// Store a fresh checksum in both places. `SaveFile::to_bytes` does this for every file it writes.
     pub fn update_crc(&mut self) {
-        let crc = ffx2_crc16(&self.buf).to_le_bytes();
-        for o in SLOTS {
-            self.buf[o..o + 2].copy_from_slice(&crc);
-        }
+        let crc = ffx2_crc16(self.bytes());
+        self.shown_checksum.set(crc);
+        self.checksum.set(crc);
     }
 }
 
@@ -132,5 +168,27 @@ mod tests {
         assert!(matches!(s.crc_status(), CrcStatus::Mismatch { .. }));
         s.update_crc();
         assert!(matches!(s.crc_status(), CrcStatus::Valid(_)));
+    }
+
+    /// The struct is the bytes, so undo can keep the changed bytes instead of a copy of the save.
+    #[test]
+    fn a_log_of_changed_bytes_undoes_edits_of_the_struct() {
+        let old = pc();
+        let mut s = old.clone();
+        s.gil.set(5);
+        s.party[1].level = 42;
+        s.dresspheres[6] = 1;
+        let new = s.clone();
+        let changed = |i: &usize| old.bytes()[*i] != new.bytes()[*i];
+        let log: Vec<_> = (0..SAVE_LEN).filter(changed).map(|i| (i, old.bytes()[i], new.bytes()[i])).collect();
+        assert_eq!(log.len(), 6);
+        for &(at, before, _) in &log {
+            s.set(at, &[before]).unwrap();
+        }
+        assert!(s == old && s.gil.get() == 999_999_999);
+        for &(at, _, after) in &log {
+            s.set(at, &[after]).unwrap();
+        }
+        assert!(s == new && s.party[1].level == 42);
     }
 }

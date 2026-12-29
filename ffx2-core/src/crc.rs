@@ -7,12 +7,13 @@
 //! The quirk also makes this a weak checksum. Saves end in about 36 KB of zeros early in the game, and those bring one
 //! state in 15 to 0. So a stored checksum of 0xFFFF is common and no sign of a fault.
 
+use crate::layout::span;
 use std::ops::Range;
 
 /// The checksummed bytes, counted from the start of the save data. The 64-byte header before it isn't covered.
 pub const RANGE: Range<usize> = 0x40..0x1626C;
 /// Where the checksum is stored, twice, as a little-endian u16.
-pub const SLOTS: [usize; 2] = [0x1A, 0x16268];
+pub const SLOTS: [usize; 2] = [span!(shown_checksum).start, span!(checksum).start];
 
 const fn make_table() -> [u16; 256] {
     let mut t = [0u16; 256];
