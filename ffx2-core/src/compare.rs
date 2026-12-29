@@ -168,8 +168,8 @@ impl Diff<'_> {
             };
             let title = CHARACTERS.into_iter().find(|c| f.name.starts_with(&c.to_lowercase())).unwrap_or("General");
             let show = |v: Value| match v {
-                Value::Int(id @ 0x5000..=0x501D) if f.name.ends_with("_dressphere") => {
-                    names::DRESSPHERES[id as usize - 0x5000].to_string()
+                Value::Int(id) if f.name.ends_with("_dressphere") => {
+                    names::worn_dressphere(id).map_or(v.to_string(), str::to_string)
                 }
                 v => v.to_string(),
             };
@@ -259,16 +259,9 @@ impl Diff<'_> {
                 self.add("Scenes seen", Sign::of(unseen, !unseen), format!("{} {}: {}", s.chapter, s.place, s.text));
             }
         }
-        for (i, e) in story::EVENTS.iter().enumerate() {
-            let same = |o: &&story::Event| (o.offset, o.bit) == (e.offset, e.bit);
-            // Two events are listed with the same bit, so at least one is wrong. They share a line that says so.
-            if story::EVENTS[..i].iter().any(|o| same(&o)) {
-                continue;
-            }
+        for e in story::EVENTS {
             if let Some(on) = self.bit(e.offset, e.bit as usize)? {
-                let all: Vec<_> =
-                    story::EVENTS.iter().filter(same).map(|e| format!("{}: {}", e.place, e.text)).collect();
-                self.add("Events (untested)", Sign::of(!on, on), all.join(", or "));
+                self.add("Events (untested)", Sign::of(!on, on), format!("{}: {}", e.place, e.text));
             }
         }
         Ok(())
@@ -429,12 +422,23 @@ mod tests {
     }
 
     #[test]
-    fn two_events_with_one_bit_share_a_line() {
+    fn a_comm_sphere_has_its_own_place() {
+        for (at, bit, place) in [(0xCA2, 0, "Thunder Plains"), (0xCA2, 4, "Calm Lands"), (0xCA1, 1, "Kilika")] {
+            let old = switch();
+            let mut new = old.clone();
+            new.set_bit(at, bit, true).unwrap();
+            let c = compare(&old, &new).unwrap();
+            assert_eq!((lines(&c).len(), c.unmapped.len()), (1, 0));
+            assert!(lines(&c)[0].contains(place));
+        }
+    }
+
+    #[test]
+    fn a_worn_dressphere_has_a_name() {
         let old = switch();
         let mut new = old.clone();
-        new.set_bit(0xCA2, 0, true).unwrap();
-        let c = compare(&old, &new).unwrap();
-        assert_eq!((lines(&c).len(), c.unmapped.len()), (1, 0));
-        assert!(lines(&c)[0].contains("Thunder Plains") && lines(&c)[0].contains("Gagazet"));
+        let worn = fields::find("rikku_dressphere").unwrap();
+        worn.write(&mut new, crate::fields::Value::Int(0x501E)).unwrap();
+        assert!(lines(&compare(&old, &new).unwrap())[0].ends_with("Thief to Festivalist (Rikku)"));
     }
 }

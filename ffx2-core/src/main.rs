@@ -94,12 +94,12 @@ fn info(file: &SaveFile) -> Result<(), String> {
     println!("completion {}% ({} of {} scenes)", story::percent(s)?, story::seen_count(s)?, story::SCENES.len());
     for (i, who) in CHARACTERS.iter().enumerate() {
         let get = |name: &str| get(&format!("{}_{name}", who.to_lowercase()));
-        let job = s.u8(fields::find(&format!("{}_dressphere", who.to_lowercase()))?.offset)? as usize;
+        let job = s.u8(fields::find(&format!("{}_dressphere", who.to_lowercase()))?.offset)? as u32;
         println!(
             "{:<10} level {}, {}, HP {}/{}, MP {}/{}",
             character_name(s, i)?,
             get("level")?,
-            names::DRESSPHERES.get(job).unwrap_or(&"unknown dressphere"),
+            names::worn_dressphere(0x5000 + job).unwrap_or("unknown dressphere"),
             get("hp")?,
             get("max_hp")?,
             get("mp")?,

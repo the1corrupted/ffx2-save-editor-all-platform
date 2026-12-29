@@ -52,6 +52,13 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0x8D70 | ability points, 0x6A0 bytes per character | agrees with Fahrenheit |
 | 0xCB2C | names, 40 bytes each, in FFX's text encoding | they read correctly |
 
+The names of items, accessories, garment grids, dresspheres and key items were compared with the game's own English
+tables. Rikku and Paine wear Trainer, Mascot and Festivalist under numbers of their own: 0x5018 and 0x5019, 0x501A and
+0x501B, 0x501E and 0x501F. The party owns them, and garment grids hold them, under Yuna's number.
+
+The game's event scripts declare the hover rides (0x4C1) as one byte and the Gunner's Gauntlet score (0x3B0) as two, and
+they cap the score at 9,999.
+
 The rest of the fields (minigames, factions, O'aka's debt and so on) come from ffxx2-save-tool alone and are 0 or at
 their starting value in both samples.
 
@@ -63,5 +70,4 @@ nothing else uses are names from Fahrenheit alone. They are leads for comparing 
 * Both samples are from the start of the game. A late save would check accessories, equipment, events and most minigames.
 * Nothing has been loaded in the game yet.
 * The game may work out a character's stats again from level and dressphere, which would undo edits to them.
-* The order of accessory and garment grid names comes from one source.
 * Which part of the save, if any, records that an ending was seen or that this is a New Game Plus.

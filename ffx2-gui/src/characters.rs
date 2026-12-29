@@ -4,10 +4,8 @@ use crate::misc_tab::field_rows;
 use crate::widgets::{self, card, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, character_name, Value, CHARACTERS};
-use ffx2_core::names::DRESSPHERES;
+use ffx2_core::names::{wearable_dresspheres, worn_dressphere};
 use ffx2_core::save::Save;
-
-const FIRST_DRESSPHERE: u32 = 0x5000;
 
 const PROGRESS: &[&str] = &["level", "experience", "next_level_exp"];
 const STATS: &[&str] = &[
@@ -136,14 +134,14 @@ fn party_order(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
 fn dressphere(ui: &mut Ui, save: &mut Save, who: &str) -> Result<(), String> {
     let field = fields::find(&format!("{who}_dressphere"))?;
     let now = int(save, &field.name)?;
-    let name = |id: u32| DRESSPHERES.get(id.wrapping_sub(FIRST_DRESSPHERE) as usize).copied();
+    let character = CHARACTERS.iter().position(|c| c.eq_ignore_ascii_case(who)).unwrap_or_default();
     let mut pick = None;
-    let shown = name(now).map_or(format!("{now:#06X}"), str::to_string);
+    let shown = worn_dressphere(now).map_or(format!("{now:#06X}"), str::to_string);
     let list = egui::ComboBox::from_id_salt("dressphere").selected_text(shown).width(140.0).height(400.0);
     let r = list.show_ui(ui, |ui| {
         // The others are special dresspheres and their parts, which are only worn in battle, or belong to one character.
-        for id in (1..=14).chain(28..=29).map(|i| FIRST_DRESSPHERE + i) {
-            if ui.selectable_label(id == now, name(id).unwrap_or("?")).clicked() {
+        for id in wearable_dresspheres(character) {
+            if ui.selectable_label(id == now, worn_dressphere(id).unwrap_or("?")).clicked() {
                 pick = Some(id);
             }
         }
