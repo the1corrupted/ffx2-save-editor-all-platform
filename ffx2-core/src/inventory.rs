@@ -189,7 +189,7 @@ mod tests {
             ["Gunner", "Warrior", "Songstress", "Thief"]
         );
         assert_eq!(owned(&s, &names::GARMENT_GRIDS, garment_grid), ["First Steps"]);
-        assert_eq!(owned(&s, &names::KEY_ITEMS, key_item), ["Treasure Sphere 1"]);
+        assert_eq!(owned(&s, &names::KEY_ITEMS, key_item), ["New Beginnings Sphere"]);
     }
 
     #[test]

@@ -159,6 +159,19 @@ mod tests {
         assert_eq!([0, 1, 2, 3].map(|i| character_name(&s, i).unwrap()), ["Yuna", "Rikku", "Paine", "Right Pistil"]);
     }
 
+    /// The game's scripts declare one byte for the rides and two for the score. What follows belongs to other values.
+    #[test]
+    fn small_counters_leave_their_neighbours_alone() {
+        let mut s = switch();
+        s.set(0x4C1, &[10, 1, 1, 0]).unwrap();
+        s.set(0x3B0, &[0x9A, 0x0B, 0x85, 0x26]).unwrap();
+        assert_eq!((int(&s, "hover_rides"), int(&s, "gunner_points")), (10, 2970));
+        find("hover_rides").unwrap().write(&mut s, Value::Int(3)).unwrap();
+        find("gunner_points").unwrap().write(&mut s, Value::Int(500)).unwrap();
+        assert_eq!(s.get(0x4C1, 4).unwrap(), [3, 1, 1, 0]);
+        assert_eq!(s.get(0x3B0, 4).unwrap(), [0xF4, 0x01, 0x85, 0x26]);
+    }
+
     #[test]
     fn the_header_has_the_same_values() {
         for save in [pc(), switch()] {

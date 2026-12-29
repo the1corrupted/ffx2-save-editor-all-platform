@@ -143,6 +143,12 @@ mod tests {
     }
 
     #[test]
+    fn no_two_events_share_a_bit() {
+        let bits: HashSet<_> = EVENTS.iter().map(|e| (e.offset, e.bit)).collect();
+        assert_eq!(bits.len(), EVENTS.len());
+    }
+
+    #[test]
     fn events_can_be_set() {
         let mut s = pc();
         let e = &EVENTS[0];

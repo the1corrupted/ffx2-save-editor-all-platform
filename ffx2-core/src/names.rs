@@ -1,7 +1,6 @@
 //! Names of the game's items, accessories, dresspheres, garment grids and key items, in the order of their numbers.
 //!
-//! Fahrenheit's developer names (`Ids/ItemId.cs`, `Ids/JobId.cs`) give the same order for items and dresspheres. The
-//! accessory and garment grid order comes from Meth962/FFX2SaveEditor alone and still needs a check in the game.
+//! All of them were compared with the game's own English tables (`new_uspc/battle/kernel`) on 2026-12-29.
 
 /// Item `0x2000 + index`.
 pub const ITEMS: [&str; 68] = [
@@ -269,13 +268,14 @@ pub const GARMENT_GRIDS: [&str; 64] = [
     "Font of Power",
     "Higher Power",
     "The End",
-    "Circle",
-    "Triangle",
-    "Maximum",
-    "Infinity",
+    "Intrepid",
+    "Abominable",
+    "Peerless",
+    "Last Resort",
 ];
 
-/// Dressphere `0x5000 + index`. 15 to 23 are the special dresspheres with their two side parts.
+/// Dressphere `0x5000 + index`. 15 to 23 are the special dresspheres with their two side parts. Rikku and Paine wear
+/// versions of their own of three others, see `OWN_VERSIONS`.
 pub const DRESSPHERES: [&str; 30] = [
     "None",
     "Gunner",
@@ -309,8 +309,29 @@ pub const DRESSPHERES: [&str; 30] = [
     "Festivalist",
 ];
 
-/// Key item `0x7000 + index`. From "Uniform 1" on, these are translated developer names (Fahrenheit's
-/// `Ids/ImportantId.cs`), not what the game shows.
+/// The dresspheres that each character wears under a number of her own: for Yuna, Rikku and Paine. The party owns them,
+/// and garment grids hold them, under Yuna's number.
+const OWN_VERSIONS: [[u32; 3]; 3] = [[12, 24, 25], [14, 26, 27], [29, 30, 31]];
+
+/// The name of the dressphere a character wears, by its number (`0x5000` and up). This knows two more than
+/// `DRESSPHERES`, which the party can't own.
+pub fn worn_dressphere(id: u32) -> Option<&'static str> {
+    match id.checked_sub(0x5000)? {
+        30 => Some("Festivalist (Rikku)"),
+        31 => Some("Festivalist (Paine)"),
+        i => DRESSPHERES.get(i as usize).copied(),
+    }
+}
+
+/// The numbers of the dresspheres that Yuna, Rikku or Paine (0 to 2) can wear outside of battle.
+pub fn wearable_dresspheres(character: usize) -> impl Iterator<Item = u32> {
+    (1..=14).chain(28..=29).map(move |i| {
+        let own = OWN_VERSIONS.iter().find(|v| v[0] == i).and_then(|v| v.get(character));
+        0x5000 + own.copied().unwrap_or(i)
+    })
+}
+
+/// Key item `0x7000 + index`, as the game's English table names them.
 pub const KEY_ITEMS: [&str; 72] = [
     "Crimson Sphere 1",
     "Crimson Sphere 2",
@@ -348,40 +369,55 @@ pub const KEY_ITEMS: [&str; 72] = [
     "Al Bhed Primer XXIV",
     "Al Bhed Primer XXV",
     "Al Bhed Primer XXVI",
-    "Treasure Sphere 1",
-    "Treasure Sphere 2",
-    "Treasure Sphere 3",
-    "Treasure Sphere 4",
-    "Treasure Sphere 5",
-    "Treasure Sphere 6",
-    "Treasure Sphere 7",
-    "Treasure Sphere 8",
-    "Treasure Sphere 9",
-    "Treasure Sphere 10",
-    "Treasure Sphere 11",
-    "Treasure Sphere 12",
-    "Treasure Sphere 13",
-    "Treasure Sphere 14",
-    "Treasure Sphere 15",
-    "Uniform 1",
-    "Uniform 2",
-    "Uniform 3",
-    "Letter",
-    "Repair: Soul",
-    "Repair: Mind",
-    "Repair: Heart",
-    "Repair: Skill",
-    "Repair: Spirit",
+    "New Beginnings Sphere",
+    "Gagazet Sphere",
+    "Sphere Fragment",
+    "Awesome Sphere",
+    "Leblanc's Sphere",
+    "Reassembled Sphere",
+    "Logos's Sphere",
+    "Ormi's Sphere",
+    "Gaol Sphere",
+    "Nooj's Sphere",
+    "Gippal's Sphere",
+    "Baralai's Sphere",
+    "Paine's Sphere",
+    "War Buddy Sphere",
+    "Besaid Sphere",
+    "Syndicate Uniform (S)",
+    "Syndicate Uniform (M)",
+    "Syndicate Uniform (L)",
+    "Letter of Introduction",
+    "How to Repair with Soul",
+    "The Spirit of Recycling",
+    "The ABCs of Repair",
+    "Repairing for Dummies",
+    "Everyman's Repair Manual",
     "Besaid Key",
-    "Bikanel Key",
-    "Yuna Special: Attack",
-    "Yuna Special: HP",
-    "Rikku Special: Attack",
-    "Rikku Special: HP",
-    "Paine Special: Attack",
-    "Paine Special: HP",
-    "Hover: Economy",
-    "Hover: Free",
-    "Songstress Dance 1",
-    "Songstress Dance 2",
+    "Desert Key",
+    "Twilight Rain",
+    "Aurora Rain",
+    "Machina Booster",
+    "Machina Reactor",
+    "Victor Primoris",
+    "Corpus Invictus",
+    "Calm Lands Discount Pass",
+    "Calm Lands Free Pass",
+    "Magical Dances, Vol. I",
+    "Magical Dances, Vol. II",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_character_wears_her_own_versions() {
+        let worn = |c| wearable_dresspheres(c).map(|id| worn_dressphere(id).unwrap()).collect::<Vec<_>>();
+        assert!(worn(0).contains(&"Festivalist") && worn(0).contains(&"Trainer"));
+        assert!(worn(1).contains(&"Festivalist (Rikku)") && !worn(1).contains(&"Trainer"));
+        assert!(worn(2).contains(&"Festivalist (Paine)") && worn(2).contains(&"Mascot (Paine)"));
+        assert_eq!((worn_dressphere(0x501F), worn_dressphere(0x5020)), (Some("Festivalist (Paine)"), None));
+        assert_eq!(worn_dressphere(0), None);
+    }
+}

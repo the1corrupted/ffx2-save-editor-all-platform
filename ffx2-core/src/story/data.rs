@@ -2,6 +2,9 @@
 //!
 //! From ffxx2-save-tool's `fields_ffx2_story.py`, which took them from Meth962/FFX2SaveEditor, with the three
 //! corrections explained in `story`.
+//!
+//! The game's event scripts showed three wrong events, now corrected: 0xCA2 bit 0 was listed twice, but the bridge to
+//! Gagazet is bit 4, and 0xCA1 bit 1 is Kilika, not Djose Temple, which is bit 5.
 
 use super::{Event, Scene};
 
@@ -557,13 +560,14 @@ pub const EVENTS: &[Event] = &[
     Event { offset: 0x0ca2, bit: 1, chapter: 3, place: "Macalania", text: "Shinra seen placing a comm sphere at macalania" },
     Event { offset: 0x0ca2, bit: 7, chapter: 3, place: "Macalania", text: "Shinra seen placing a comm sphere at macalania agency" },
     Event { offset: 0x0ca3, bit: 1, chapter: 3, place: "Bikanel", text: "Automatic install on scene of hover driving to cactuar nation" },
-    Event { offset: 0x0ca2, bit: 0, chapter: 3, place: "Gagazet", text: "Automatic install when visiting bridge to Gagazet" },
+    Event { offset: 0x0ca2, bit: 4, chapter: 3, place: "Calm Lands", text: "Automatic install when visiting bridge to Gagazet" },
     Event { offset: 0x0ca2, bit: 2, chapter: 3, place: "Bevelle", text: "Shinra seen placing a comm sphere at bevelle" },
     Event { offset: 0x0317, bit: 3, chapter: 3, place: "Calm Lands", text: "Shinra seen placing a comm sphere at Calm Land Agency" },
     Event { offset: 0x0318, bit: 7, chapter: 3, place: "Calm Lands", text: "Shinra seen placing a comm sphere in chocobo ranch" },
     Event { offset: 0x0ca2, bit: 5, chapter: 3, place: "Gagazet", text: "Shinra seen placing a comm sphere in Gagazet" },
     Event { offset: 0x0ca2, bit: 6, chapter: 3, place: "Zanarkand", text: "Shinra seen placing a comm sphere in Zanarkand" },
     Event { offset: 0x0ca1, bit: 0, chapter: 3, place: "Besaid", text: "Shinra scene placing a comm sphere in Besaid" },
-    Event { offset: 0x0ca1, bit: 1, chapter: 3, place: "Djose Temple", text: "Shinra seen placing a comm sphere in Djose Temple" },
+    Event { offset: 0x0ca1, bit: 1, chapter: 3, place: "Kilika", text: "Comm sphere placed in Kilika" },
+    Event { offset: 0x0ca1, bit: 5, chapter: 3, place: "Djose Temple", text: "Shinra seen placing a comm sphere in Djose Temple" },
     Event { offset: 0x0f88, bit: 1, chapter: 5, place: "Farplane", text: "Four whistles heard in Farplane" },
 ];
