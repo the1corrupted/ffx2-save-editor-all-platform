@@ -94,21 +94,43 @@ const FLAGS: &[(usize, usize, Thing)] = &[
     (CRIMSON_8.offset, CRIMSON_8.bit as usize, Thing::KeyItem(7)),
     (CRIMSON_9.offset, CRIMSON_9.bit as usize, Thing::KeyItem(8)),
     (CRIMSON_10.offset, CRIMSON_10.bit as usize, Thing::KeyItem(9)),
-    (0x2bd, 5, Thing::KeyItem(42)), // Logos's Sphere
-    (0x2bd, 5, Thing::KeyItem(43)), // Ormi's Sphere
-    (0x2bd, 7, Thing::KeyItem(44)), // Gaol Sphere
-    (0x238, 2, Thing::KeyItem(45)), // Nooj's Sphere
-    (0x2e7, 5, Thing::KeyItem(47)), // Baralai's Sphere
-    (0x2db, 7, Thing::KeyItem(48)), // Paine's Sphere
-    (0xc33, 1, Thing::KeyItem(50)), // Besaid Sphere
-    (0x2f9, 3, Thing::KeyItem(54)), // Letter of Introduction
-    (0xd91, 0, Thing::KeyItem(60)), // Besaid Key
-    (0x36a, 4, Thing::KeyItem(61)), // Desert Key
-    (0x3bd, 5, Thing::KeyItem(62)), // Twilight Rain
-    (0x257, 4, Thing::KeyItem(64)), // Machina Booster
+    (0x2bd, 5, Thing::KeyItem(42)),     // Logos's Sphere
+    (0x2bd, 5, Thing::KeyItem(43)),     // Ormi's Sphere
+    (0x2bd, 7, Thing::KeyItem(44)),     // Gaol Sphere
+    (0x238, 2, Thing::KeyItem(45)),     // Nooj's Sphere
+    (0x2e7, 5, Thing::KeyItem(47)),     // Baralai's Sphere
+    (0x2db, 7, Thing::KeyItem(48)),     // Paine's Sphere
+    (0xc33, 1, Thing::KeyItem(50)),     // Besaid Sphere
+    (0x2f9, 3, Thing::KeyItem(54)),     // Letter of Introduction
+    (0xd91, 0, Thing::KeyItem(60)),     // Besaid Key
+    (0x36a, 4, Thing::KeyItem(61)),     // Desert Key
+    (0x3bd, 5, Thing::KeyItem(62)),     // Twilight Rain
+    (0x257, 4, Thing::KeyItem(64)),     // Machina Booster
+    (0xc4b, 3, Thing::Dressphere(3)),   // Alchemist
+    (0xc47, 3, Thing::GarmentGrid(6)),  // Hour of Need
+    (0xc3d, 1, Thing::GarmentGrid(7)),  // Unwavering Guard
+    (0xc43, 3, Thing::GarmentGrid(8)),  // Valiant Lustre
+    (0xc4b, 3, Thing::GarmentGrid(9)),  // Highroad Winds
+    (0xc4b, 1, Thing::GarmentGrid(17)), // Tetra Master
+    (0x438, 1, Thing::GarmentGrid(23)), // Selene Guard
+    (0xc4d, 5, Thing::GarmentGrid(33)), // Wishbringer
+    (0xc4d, 3, Thing::GarmentGrid(36)), // Stonehewn
+    (0xc45, 5, Thing::GarmentGrid(40)), // Pride of the Sword
+    (0x269, 5, Thing::GarmentGrid(54)), // Supreme Light
+    (0x4af, 1, Thing::GarmentGrid(57)), // Font of Power
+    (0x57c, 1, Thing::GarmentGrid(60)), // Intrepid
+    (0x57c, 4, Thing::GarmentGrid(61)), // Abominable
+    (0x4b9, 2, Thing::GarmentGrid(10)), // Mounted Assault
+    (0x4b9, 1, Thing::GarmentGrid(34)), // Strength of One
+    (0xc3d, 5, Thing::KeyItem(71)),     // Magical Dances, Vol. II
 ];
 
 /// What the game has given, going by the flags, and the party doesn't have.
+/// Whether a flag stands for one of these things.
+pub(crate) fn is_flag(offset: usize, bit: usize) -> bool {
+    FLAGS.iter().any(|f| (f.0, f.1) == (offset, bit))
+}
+
 pub fn missing(save: &Save) -> Result<Vec<Thing>, String> {
     let mut out = Vec::new();
     for &(offset, bit, thing) in FLAGS {

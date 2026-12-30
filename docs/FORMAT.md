@@ -131,11 +131,16 @@ What goes together:
 
 | the prizes for counting something | see `story/goals.rs` | scripts, and the guides agree but for one number |
 | the clues against each culprit on the Mi'ihen Highroad (0x447 to 0x453, 0x439, 0x444) | see `CULPRITS` in `story/chains.rs` | scripts |
+| treasure chests | a flag for each chest and chapter, see `story/chests.rs` | scripts. In 181 saves none was opened before its chapter |
 | the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
 | the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |
 
 The guide that differs says that matchmaking gives the better prize from 70 points. The script says 30. The prizes of the
 Gunner's Gauntlet go by the score at 0x11A8, and 0x11C5 counts how many were given.
+
+Four chests in Zanarkand are missing from the list. In chapter 5 the game looks at a flag of their own to see whether they
+are empty, but sets the one of another chest (0x285 bit 4 or 0x286 bit 4) when they are opened. So by the scripts they are
+never empty, and opening one empties that other chest near the entrance if it is still full. Nobody has tried it yet.
 
 The good ending of Bevelle is in none of the saves. The ending clears 0xC2C to 0x118B, so a finished save has no results.
 
@@ -156,6 +161,7 @@ scripts (0x22C to 0x118B) changes in one playthrough of the developers, which si
 gives the same values there as their 152 saves, byte for byte, except for what belongs to the player. It leaves alone:
 
 * levels, gil, items, abilities, clothes and garment grids,
+* treasure chests that were not opened, so that their contents can still be taken,
 * credits, publicity and matchmaking points, greens, digs, the best scores of the towers and of the Gunner's Gauntlet,
 * O'aka's debt, Al Bhed primers, captured creatures, Sphere Break and blitzball (0x1194 to 0x222B).
 

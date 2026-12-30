@@ -547,6 +547,10 @@ mod tests {
         click_text(&mut app, &ctx, "Goals");
         let shown = texts(&mut app, &ctx);
         assert!(shown.contains("Gunner's Gauntlet") && !shown.contains("Enigma Plate"), "{shown}");
+        click_text(&mut app, &ctx, "Chests");
+        let shown = texts(&mut app, &ctx);
+        assert!(shown.contains("Besaid, chest 1") && !shown.contains("Hi-Potion"), "{shown}");
+        assert!(!shown.contains("missed"), "{shown}");
         click_text(&mut app, &ctx, "People");
         let shown = texts(&mut app, &ctx);
         assert!(shown.contains("Person 1") && shown.contains("Brother") && !shown.contains("Trema"), "{shown}");

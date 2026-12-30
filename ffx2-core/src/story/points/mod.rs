@@ -7,6 +7,7 @@
 mod data;
 
 use super::chains::CHAINS;
+use super::chests::CHESTS;
 use super::{percent, SCENES};
 use crate::fields::{self, Value};
 use crate::names::SAVE_PLACES;
@@ -62,7 +63,7 @@ impl Point {
     /// Move the story of the save here.
     ///
     /// Scenes that were seen stay seen. Going forward, what the party did apart from this playthrough stays done, and a
-    /// result that is recorded follows the choices of the save. Going back, or coming from the Youth League, that is
+    /// result that is recorded follows the choices of the save. Treasure chests stay as they are. Going back, or coming from the Youth League, that is
     /// cleared, since it can't have happened yet. Then the party gets what the game remembers to have given.
     pub fn apply(&self, save: &mut Save) -> Result<(), String> {
         let mut new = save.clone();
@@ -71,6 +72,10 @@ impl Point {
             let used = changes.iter().fold(0, |all, c| all | c.1);
             let kept = if forward { save.u8(offset)? & !used } else { 0 };
             new.set(offset, &[at(changes, self.number).unwrap_or(0) | kept])?;
+        }
+        // What is in a chest can still be taken. Going back, those of later chapters can't have been opened.
+        for c in CHESTS.iter().filter(|c| !received::is_flag(c.offset, c.bit)) {
+            c.set_opened(&mut new, c.opened(save)? && (forward || (1..=self.chapter).contains(&c.chapter)))?;
         }
         for &(offset, size, changes) in NUMBERS {
             match at(changes, self.number) {
@@ -215,6 +220,23 @@ mod tests {
             assert_eq!(crate::inventory::dressphere(&s, 7), Ok(3));
             assert!(story::seen_count(&s).unwrap() > seen + 300);
         }
+    }
+
+    #[test]
+    fn chests_stay_closed_going_forward_and_close_going_back() {
+        let mut s = switch();
+        let mine = || CHESTS.iter().filter(|c| !received::is_flag(c.offset, c.bit));
+        let opened = |s: &Save| mine().filter(|c| c.opened(s) == Ok(true)).count();
+        let before = opened(&s);
+        all()[151].apply(&mut s).unwrap();
+        assert_eq!(opened(&s), before);
+        mine().for_each(|c| c.set_opened(&mut s, true).unwrap());
+        all()[151].apply(&mut s).unwrap();
+        assert_eq!(opened(&s), mine().count());
+        all().iter().find(|p| p.chapter == 2).unwrap().apply(&mut s).unwrap();
+        assert!(mine().all(|c| c.opened(&s) == Ok(c.chapter == 1 || c.chapter == 2)));
+        new_game_plus(&mut s).unwrap();
+        assert_eq!(opened(&s), 0);
     }
 
     /// A choice made before a skip decides the result, not the one of the playthrough.
