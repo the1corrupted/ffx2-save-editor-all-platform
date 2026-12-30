@@ -237,10 +237,13 @@ impl Diff<'_> {
         }
         self.switches("Garment Grids", span!(garment_grids).start, &names::GARMENT_GRIDS)?;
         self.switches("Key items", span!(key_items).start, &names::KEY_ITEMS)?;
-        // The primers' other two records.
+        // The primers' other two records without a name of their own.
         if inventory::primers_agree(self.old) && inventory::primers_agree(self.new) {
             self.see(span!(primers));
             self.see(span!(primer_count));
+        }
+        if inventory::wrong_passes(self.old).is_empty() && inventory::wrong_passes(self.new).is_empty() {
+            self.seen[span!(hover_passes).start] |= inventory::HOVER_PASS_BITS;
         }
         Ok(())
     }

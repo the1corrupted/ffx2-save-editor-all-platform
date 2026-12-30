@@ -90,6 +90,64 @@ impl Bag {
     }
 }
 
+/// What is wrong with a list of items or accessories.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BagFault {
+    /// The same thing in two slots.
+    Repeated,
+    /// A number that is no item.
+    Unknown,
+    /// An item with a count of 0 or over 99, or a count without an item.
+    Count,
+}
+
+impl Bag {
+    /// The slots with this fault.
+    pub fn faulty(&self, save: &Save, fault: BagFault) -> Result<Vec<usize>, String> {
+        let mut out = Vec::new();
+        for slot in 0..self.slots {
+            let (id, count) = (self.id(save, slot)?, save.u8(self.counts + slot)?);
+            let known = (id as usize).wrapping_sub(self.first_id as usize) < self.names.len();
+            let bad = match fault {
+                BagFault::Repeated => known && (0..slot).any(|s| self.id(save, s) == Ok(id)),
+                BagFault::Unknown => !known && id != EMPTY,
+                BagFault::Count if known => !(1..=MAX_COUNT).contains(&count),
+                BagFault::Count => id == EMPTY && count != 0,
+            };
+            if bad {
+                out.push(slot);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Put this fault right: join repeated entries, empty the slots of unknown ones, and correct the counts.
+    pub fn fix(&self, save: &mut Save, fault: BagFault) -> Result<(), String> {
+        for slot in self.faulty(save, fault)? {
+            let (id, count) = (self.id(save, slot)?, save.u8(self.counts + slot)?);
+            match fault {
+                BagFault::Repeated => {
+                    if let Some(first) = (0..slot).find(|&s| self.id(save, s) == Ok(id)) {
+                        let sum = save.u8(self.counts + first)?.saturating_add(count).min(MAX_COUNT);
+                        self.put(save, first, id, sum)?;
+                    }
+                    self.put(save, slot, EMPTY, 0)?;
+                }
+                BagFault::Count if count > MAX_COUNT && id != EMPTY => self.put(save, slot, id, MAX_COUNT)?,
+                _ => self.put(save, slot, EMPTY, 0)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// What is in a slot, for people.
+    pub fn slot_name(&self, save: &Save, slot: usize) -> String {
+        let id = self.id(save, slot).unwrap_or(EMPTY);
+        let name = (id as usize).checked_sub(self.first_id as usize).and_then(|i| self.names.get(i));
+        name.map_or_else(|| format!("{id:#06X}"), |n| n.to_string())
+    }
+}
+
 /// How many of a dressphere the party has, by its index in `names::DRESSPHERES`.
 pub fn dressphere(save: &Save, index: usize) -> Result<u8, String> {
     known(index, &names::DRESSPHERES)?;
@@ -129,26 +187,90 @@ fn primers(save: &Save) -> u32 {
     PRIMERS.map(|i| (bit(&save.key_items, i) as u32) << (i - PRIMERS.start)).sum()
 }
 
-/// Give or take a key item. An Al Bhed primer is stored in three places, which all follow: the key items, a bit for the
-/// translation, and the count.
+/// The key items that let the party ride hovers for less or for free, and their bits in `hover_passes`. The game's script only
+/// looks at the bits, so the key item alone does nothing.
+const HOVER_PASSES: [(usize, usize); 2] = [(68, 0), (69, 1)];
+pub(crate) const HOVER_PASS_BITS: u8 = 0b11;
+
+/// Give or take a key item, with everything the game keeps about it elsewhere. An Al Bhed primer is stored in three more
+/// places: a bit for the translation, the count, and whether all are found. A hover pass has a bit that the rides go by.
 pub fn set_key_item(save: &mut Save, index: usize, owned: bool) -> Result<(), String> {
     known(index, &names::KEY_ITEMS)?;
     set_bit(&mut save.key_items, index, owned);
     if PRIMERS.contains(&index) {
-        set_bit(&mut save.primers, index - PRIMERS.start, owned);
-        save.primer_count = primers(save).count_ones() as u8;
+        sync_primers(save);
+    }
+    if let Some(&(_, bit)) = HOVER_PASSES.iter().find(|p| p.0 == index) {
+        set_bit(&mut save.hover_passes, bit, owned);
     }
     Ok(())
 }
 
-/// Whether the three records of the primers say the same.
-pub(crate) fn primers_agree(save: &Save) -> bool {
-    let bits = primers(save);
-    save.primers.get() == bits && save.primer_count as u32 == bits.count_ones()
+/// The hover passes whose key item and bit don't agree.
+pub fn wrong_passes(save: &Save) -> Vec<usize> {
+    let differ = |&&(item, b): &&(usize, usize)| bit(&save.key_items, item) != bit(&save.hover_passes, b);
+    HOVER_PASSES.iter().filter(differ).map(|p| p.0).collect()
 }
 
+/// Whether the four records of the primers say the same.
+pub fn primers_agree(save: &Save) -> bool {
+    let bits = primers(save);
+    save.primers.get() == bits
+        && u32::from(save.primer_count) == bits.count_ones()
+        && save.al_bhed_master == u8::from(bits.count_ones() as usize == PRIMERS.len())
+}
+
+/// Make the other records follow the key items.
+pub fn sync_primers(save: &mut Save) {
+    let bits = primers(save);
+    save.primers.set(bits);
+    save.primer_count = bits.count_ones() as u8;
+    save.al_bhed_master = u8::from(bits.count_ones() as usize == PRIMERS.len());
+}
+
+/// The order in which the game gives the primers, counted from 0. Wherever one is found, 88 places in the scripts all
+/// give the one that comes next by the number the party has. So any other set gives some twice and others never.
+const PRIMER_ORDER: [u8; 26] =
+    [20, 18, 2, 16, 21, 3, 15, 22, 8, 14, 0, 13, 10, 1, 6, 25, 7, 24, 4, 17, 11, 9, 5, 23, 12, 19];
+
+/// The first primers in the game's order, as many as the party has.
+fn primers_in_order(save: &Save) -> u32 {
+    PRIMER_ORDER.iter().take(primers(save).count_ones() as usize).map(|&p| 1 << p).sum()
+}
+
+pub fn primers_are_in_order(save: &Save) -> bool {
+    primers(save) == primers_in_order(save)
+}
+
+/// Exchange the primers for as many of those that the game would have given.
+pub fn put_primers_in_order(save: &mut Save) {
+    let bits = primers_in_order(save);
+    for i in PRIMERS {
+        set_bit(&mut save.key_items, i, bits >> (i - PRIMERS.start) & 1 == 1);
+    }
+    sync_primers(save);
+}
+
+/// The dresspheres the party has under a number that the game never gives: a part of a special one, or Rikku's or Paine's
+/// version of one.
+pub fn wrong_dresspheres(save: &Save) -> Vec<usize> {
+    (1..names::DRESSPHERES.len()).filter(|&i| save.dresspheres[i] > 0 && names::party_number(i) != i).collect()
+}
+
+/// Exchange those for the dressphere they belong to.
+pub fn fix_wrong_dresspheres(save: &mut Save) {
+    for i in wrong_dresspheres(save) {
+        let main = names::party_number(i);
+        save.dresspheres[main] = save.dresspheres[main].max(1);
+        save.dresspheres[i] = 0;
+    }
+}
+
+/// The highest number of a dressphere before the game, which counts them in a signed byte, reads it as negative.
+pub const MAX_DRESSPHERES: u8 = 127;
+
 /// Every byte this module writes.
-pub(crate) const RANGES: [std::ops::Range<usize>; 9] = [
+pub(crate) const RANGES: [std::ops::Range<usize>; 10] = [
     span!(items),
     span!(item_counts),
     span!(accessories),
@@ -158,6 +280,7 @@ pub(crate) const RANGES: [std::ops::Range<usize>; 9] = [
     span!(key_items).start..span!(key_items).start + names::KEY_ITEMS.len().div_ceil(8),
     span!(primers),
     span!(primer_count),
+    span!(hover_passes),
 ];
 
 fn known(index: usize, names: &[&str]) -> Result<(), String> {

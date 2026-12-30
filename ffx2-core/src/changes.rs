@@ -2,7 +2,7 @@
 
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::save::{Save, SAVE_LEN};
-use crate::{crc, fields, names, story};
+use crate::{abilities, crc, fields, garment_grids, names, story};
 
 /// One line for each changed value, such as "Gil: 100 to 5000". Bytes that no line explains are summed up in the last.
 pub fn between(old: &Save, new: &Save) -> Vec<String> {
@@ -28,6 +28,32 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
             if a != b {
                 out.push(format!("{name} dressphere: {a} to {b}"));
             }
+        }
+    }
+    for (grid, name) in names::GARMENT_GRIDS.iter().enumerate() {
+        if old.grid_spheres[grid] != new.grid_spheres[grid] {
+            let on: Vec<_> =
+                garment_grids::spheres(new, grid).map(|s| *names::DRESSPHERES.get(s).unwrap_or(&"?")).collect();
+            out.push(format!("On {name}: {}", if on.is_empty() { "nothing".into() } else { on.join(", ") }));
+            known.grid_spheres[grid] = new.grid_spheres[grid];
+        }
+    }
+    for (who, name) in fields::CHARACTERS.iter().enumerate() {
+        let points = |save, id| abilities::points(save, who, id);
+        let changed: Vec<_> = abilities::ABILITIES.iter().filter(|a| points(old, a.id) != points(new, a.id)).collect();
+        if changed.len() > 3 {
+            out.push(format!("{name}: points of {} abilities", changed.len()));
+        } else {
+            let line = |a: &&abilities::Ability| (a.name, points(old, a.id), points(new, a.id));
+            out.extend(changed.iter().map(line).map(|(a, from, to)| format!("{name}, {a}: {from} to {to} points")));
+        }
+        for a in changed {
+            let _ = abilities::set_points(&mut known, who, a.id, points(new, a.id));
+        }
+        // This follows the dressphere, which has a line already.
+        let (c, worn) = (&new.party[who], &mut known.party[who]);
+        if c.previous_dressphere == c.dressphere {
+            worn.previous_dressphere = c.previous_dressphere;
         }
     }
     let mut switch = |name: &str, a: Result<bool, String>, b: Result<bool, String>| {
@@ -108,5 +134,21 @@ mod tests {
         );
         assert!(lines[6].starts_with("Scene seen: "));
         assert_eq!((lines.len(), lines[7].as_str()), (8, "1 other byte"));
+    }
+
+    #[test]
+    fn grids_and_abilities_are_named() {
+        let old = switch();
+        let mut new = old.clone();
+        new.grid_spheres[1][..2].copy_from_slice(&[1, 2]);
+        abilities::set_points(&mut new, 2, 0x306E, 7).unwrap();
+        assert_eq!(between(&old, &new), ["On Vanguard: Gunner, Gun Mage", "Paine, Excalibur: 0 to 7 points"]);
+        for a in &abilities::ABILITIES[..30] {
+            abilities::set_points(&mut new, 2, a.id, 1).unwrap();
+        }
+        crate::stats::set_dressphere(&mut new, 0, 0x5002).unwrap();
+        let lines = between(&old, &new);
+        assert!(lines.contains(&"Paine: points of 31 abilities".into()), "{lines:?}");
+        assert!(!lines.iter().any(|l| l.contains("other byte")), "{lines:?}");
     }
 }

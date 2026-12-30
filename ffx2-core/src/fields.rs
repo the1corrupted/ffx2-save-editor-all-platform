@@ -37,6 +37,13 @@ pub struct Field {
     /// The copy of this value in the header, which the load screen shows.
     pub header_copy: Option<usize>,
     pub note: &'static str,
+    /// What the game itself can store: lowest and highest. See `layout::Notes`.
+    pub valid: (i64, i64),
+    /// What a normal game stays within.
+    pub usual: (i64, i64),
+    /// How these limits are known.
+    pub why: &'static str,
+    signed: bool,
 }
 
 impl Field {
@@ -44,6 +51,8 @@ impl Field {
     fn of(e: &Entry) -> impl Iterator<Item = Field> + '_ {
         let size = e.kind.size();
         let fits = if size < 4 { (1 << (8 * size)) - 1 } else { u32::MAX };
+        let highest = if e.notes.signed { i64::from(i32::MAX) } else { i64::from(e.notes.max.unwrap_or(fits)) };
+        let valid = e.notes.valid.unwrap_or((0, highest));
         (0..e.count).map(move |i| Field {
             name: if e.count == 1 { e.name.clone() } else { format!("{}_{i}", e.name) },
             offset: e.offset + i * size,
@@ -51,6 +60,16 @@ impl Field {
             max: e.notes.max.unwrap_or(fits),
             header_copy: e.notes.copy,
             note: e.notes.note,
+            valid,
+            usual: e.notes.usual.unwrap_or(valid),
+            why: match e.notes.why {
+                "" if e.notes.signed => {
+                    "The game reads this as a signed number, so more than 2,147,483,647 is negative."
+                }
+                "" if e.notes.max.is_some() => "The game's own limit.",
+                why => why,
+            },
+            signed: e.notes.signed,
         })
     }
 
@@ -73,6 +92,32 @@ impl Field {
         Ok(if self.kind == Kind::F32 { Value::Float(f32::from_bits(raw)) } else { Value::Int(raw) })
     }
 
+    /// The number as the game reads it, without a fraction.
+    pub fn as_game_reads(&self, save: &Save) -> Result<i64, String> {
+        Ok(match self.read(save)? {
+            Value::Int(v) if self.signed => i64::from(v.cast_signed()),
+            Value::Int(v) => v.into(),
+            // One that is no number counts as out of every range.
+            Value::Float(v) if v.is_nan() => i64::MAX,
+            Value::Float(v) => v as i64,
+        })
+    }
+
+    /// Bring the value into this range, if it isn't.
+    pub fn clamp(&self, save: &mut Save, (low, high): (i64, i64)) -> Result<(), String> {
+        let now = self.as_game_reads(save)?;
+        let new = now.clamp(low, high);
+        if new == now {
+            return Ok(());
+        }
+        let value = match self.kind {
+            Kind::F32 => Value::Float(new as f32),
+            // The low 32 bits, which are the two's complement of a negative number.
+            _ => Value::Int(new as u32),
+        };
+        self.write(save, value)
+    }
+
     /// Change the value. The copy in the header follows if it held the same value before.
     pub fn write(&self, save: &mut Save, value: Value) -> Result<(), String> {
         let raw = match (self.kind, value) {
@@ -82,15 +127,33 @@ impl Field {
             (_, Value::Int(v)) => return Err(format!("{} can be at most {}, not {v}", self.name, self.max)),
             _ => return Err(format!("{} takes a whole number", self.name)),
         };
-        let size = self.kind.size();
-        if let Some(copy) = self.header_copy {
-            // The header has room for the low byte of a dressphere only.
-            let len = if self.kind == Kind::U16 { 1 } else { size };
-            if save.get(copy, len)? == save.get(self.offset, len)? {
-                save.set(copy, &raw.to_le_bytes()[..len])?;
-            }
+        let copy_was_right = self.header_copy_agrees(save)?;
+        save.set_uint(self.offset, self.kind.size(), raw)?;
+        if copy_was_right {
+            self.update_header_copy(save)?;
         }
-        save.set_uint(self.offset, size, raw)
+        Ok(())
+    }
+
+    /// The bytes that the header has a copy of. It has room for the low byte of a dressphere only.
+    fn copied(&self) -> usize {
+        if self.kind == Kind::U16 {
+            1
+        } else {
+            self.kind.size()
+        }
+    }
+
+    /// Whether the header has the same, if it has a copy at all.
+    pub fn header_copy_agrees(&self, save: &Save) -> Result<bool, String> {
+        let Some(copy) = self.header_copy else { return Ok(true) };
+        Ok(save.get(copy, self.copied())? == save.get(self.offset, self.copied())?)
+    }
+
+    pub fn update_header_copy(&self, save: &mut Save) -> Result<(), String> {
+        let Some(copy) = self.header_copy else { return Ok(()) };
+        let new = save.get(self.offset, self.copied())?.to_vec();
+        save.set(copy, &new)
     }
 
     /// Read what a person typed: decimal, `0x` hexadecimal, or a decimal fraction for a float.

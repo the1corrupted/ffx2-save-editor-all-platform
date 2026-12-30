@@ -4,14 +4,18 @@
 //! lists every part of that data. `docs/FORMAT.md`
 //! describes the save and how each part was checked.
 
+pub mod abilities;
 pub mod changes;
+pub mod checks;
 pub mod compare;
 pub mod crc;
 pub mod fields;
 pub mod format;
+pub mod garment_grids;
 pub mod inventory;
 pub mod layout;
 pub mod names;
+pub mod received;
 pub mod save;
 pub mod saves_folder;
 pub mod stats;

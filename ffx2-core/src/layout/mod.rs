@@ -38,6 +38,15 @@ impl Kind {
 pub struct Notes {
     /// The highest value the editor accepts, if that is less than fits.
     pub max: Option<u32>,
+    /// What the game itself can store here: lowest and highest. Anything else is likely to break something. Without it,
+    /// that is 0 to `max`.
+    pub valid: Option<(i64, i64)>,
+    /// What a normal game stays within, if that is less than what is valid.
+    pub usual: Option<(i64, i64)>,
+    /// How the limits are known, for the warning about a value outside of them.
+    pub why: &'static str,
+    /// The game reads the number as signed, so the highest bit makes it negative.
+    pub signed: bool,
     /// Where the header has a copy of the value. Copies for Yuna, Rikku and Paine are next to each other.
     pub copy: Option<usize>,
     pub note: &'static str,
@@ -53,7 +62,19 @@ pub struct Notes {
 }
 
 impl Notes {
-    const NONE: Notes = Notes { max: None, copy: None, note: "", rank: u8::MAX, place: "", each: None, owners: &[] };
+    const NONE: Notes = Notes {
+        max: None,
+        valid: None,
+        usual: None,
+        why: "",
+        signed: false,
+        copy: None,
+        note: "",
+        rank: u8::MAX,
+        place: "",
+        each: None,
+        owners: &[],
+    };
 }
 
 /// One row of the list.

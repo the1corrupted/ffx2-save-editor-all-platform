@@ -313,6 +313,28 @@ pub const DRESSPHERES: [&str; 30] = [
 /// and garment grids hold them, under Yuna's number.
 const OWN_VERSIONS: [[u32; 3]; 3] = [[12, 24, 25], [14, 26, 27], [29, 30, 31]];
 
+/// The special dresspheres with their parts, for Yuna, Rikku and Paine. The party owns only the first of each.
+const SPECIAL: [[usize; 3]; 3] = [[15, 16, 17], [18, 19, 20], [21, 22, 23]];
+
+/// The number that the party has a dressphere under, for any that is worn. Both count from 0x5000.
+pub fn party_number(worn: usize) -> usize {
+    let own = OWN_VERSIONS.iter().find(|v| v.contains(&(worn as u32))).map(|v| v[0] as usize);
+    own.or(SPECIAL.iter().find(|v| v.contains(&worn)).map(|v| v[0])).unwrap_or(worn)
+}
+
+/// Whether this is a special dressphere or a part of one. They are only worn in battle, and never put on a grid.
+pub fn is_special(sphere: usize) -> bool {
+    SPECIAL.as_flattened().contains(&sphere)
+}
+
+/// The row for a dressphere in the list of what a girl is learning. All three have theirs under Yuna's numbers there.
+pub(crate) fn learning_row(worn: usize) -> usize {
+    match SPECIAL.iter().find_map(|v| v.iter().position(|&s| s == worn)) {
+        Some(part) => SPECIAL[0][part],
+        None => party_number(worn),
+    }
+}
+
 /// The name of the dressphere a character wears, by its number (`0x5000` and up). This knows two more than
 /// `DRESSPHERES`, which the party can't own.
 pub fn worn_dressphere(id: u32) -> Option<&'static str> {
