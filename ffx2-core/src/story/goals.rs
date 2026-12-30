@@ -7,6 +7,7 @@ use super::Event;
 use crate::bestiary::{self, Known};
 use crate::fields;
 use crate::save::Save;
+use crate::tales;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Measure {
@@ -15,6 +16,8 @@ enum Measure {
     /// How many of the lightning towers have a best run of at least this.
     Towers(i64),
     Oversouls,
+    /// Fiend tales.
+    Tales,
     /// How many places ended with Episode Complete.
     Complete,
     Completion,
@@ -93,6 +96,7 @@ impl Goal {
             Measure::Field(f) => read(save, f),
             Measure::Towers(run) => count((0..10).map(|i| Ok(read(save, &format!("tower_runs_{i}"))? >= run))),
             Measure::Oversouls => Ok(bestiary::count(save, Known::Oversoul)? as i64),
+            Measure::Tales => Ok(tales::count(save)? as i64),
             Measure::Complete => count(PLACES.iter().map(|e| e.happened(save))),
             Measure::Completion => Ok(super::percent(save)?.into()),
         }
@@ -394,6 +398,14 @@ pub const GOALS: &[Goal] = &[
             Tier { need: 80, reward: "Another scene", taken: Some(AIRSHIP_80) },
             Tier { need: 95, reward: "A third scene, after the other two", taken: Some(AIRSHIP_95) },
         ],
+    },
+    Goal {
+        name: "Fiend tales told",
+        place: "Creature Creator",
+        until: 0,
+        measure: Measure::Tales,
+        taken: Taken::Unknown,
+        tiers: &[Tier { need: 184, reward: "The last ending of the Creature Creator", taken: None }],
     },
     Goal {
         name: "Standard Cup: wins",

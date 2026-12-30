@@ -297,9 +297,10 @@ pub const CHAINS: &[Chain] = &[
     Chain {
         part: Part::Side,
         name: "Maechen in Zanarkand",
-        lost: "His last scene in Chapter 5",
+        lost: "His last scene in Chapter 5, or the part of it that looks back at the first handshake",
         order: Order::Fixed,
         steps: &[
+            event(5, "Mushroom Rock", "Shake his hand on the road, after his tale there", MAECHEN_ROAD),
             event(3, "Guadosalam", "Shake Maechen's hand after his tale", MAECHEN_HAND),
             count(5, "Zanarkand", "Talk to him before leaving", "maechen_seen_in_zanarkand", 1),
         ],

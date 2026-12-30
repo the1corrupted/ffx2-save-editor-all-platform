@@ -139,6 +139,7 @@ What goes together:
 | assemblies for the Experiment (0xDC4, nine numbers) | A, S and Z count 1, 3 and 5, and 4, 10, 20 and 38 make a level, see `experiment.rs` | scripts and 181 saves |
 | digger rank (0x46E) | up at 15, 30, 60, 90, 120, 150 and 180 finds, at most 3 | scripts and 181 saves |
 | guardians of Via Infinito beaten (0x39C bits 3, 5, 7, 0x39D bits 1, 4) | the lifts in the first room ask for them | scripts and 181 saves |
+| fiend tales (0x11F4 one bit each from bit 1, 0x120D how many) | 184 tales, see `tales.rs`; the count is always that of the bits | scripts and 181 saves |
 | wins in the ten cups of the Fiend Arena (0x48D to 0x496) | prizes for each win, see `story/goals.rs` | scripts and a guide |
 | the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
 | the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |

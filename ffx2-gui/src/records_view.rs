@@ -1,12 +1,13 @@
 //! Counts and what they give, the monster list, and the people whose profiles can be read.
 
-use crate::widgets::{card, cell, MUTED, OK, WARN};
+use crate::widgets::{card, cell, columns, MUTED, OK, WARN};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::bestiary::{self, Known, MONSTERS, PEOPLE};
 use ffx2_core::fields;
 use ffx2_core::save::Save;
 use ffx2_core::story::chests::CHESTS;
 use ffx2_core::story::goals::{Goal, TierState, GOALS};
+use ffx2_core::tales::{self, TALES};
 
 pub fn goals(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
     let mut result = Ok(());
@@ -185,6 +186,35 @@ pub fn people(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Res
                     if ui[at % 3].checkbox(&mut on, name).changed() {
                         result = bestiary::set_person(save, i, on);
                     }
+                }
+            });
+        });
+    });
+    result
+}
+
+pub fn tales(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
+    let mut result = Ok(());
+    let shown: Vec<_> = TALES.iter().filter(|t| t.name.to_lowercase().contains(search)).collect();
+    let note = format!("{} of {} complete, in the Creature Creator", tales::count(save)?, TALES.len());
+    card(ui, "Fiend tales", &note, |ui| {
+        ui.horizontal(|ui| {
+            for (name, on) in [("Mark listed as complete", true), ("Mark listed as not complete", false)] {
+                if ui.add_enabled(!shown.is_empty(), egui::Button::new(name)).clicked() {
+                    result = shown.iter().try_for_each(|t| t.set_complete(save, on));
+                }
+            }
+        });
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+            columns(ui, "tales", shown.len(), 300.0, |ui, i| {
+                let t = shown[i];
+                let mut on = t.complete(save) == Ok(true);
+                if ui.checkbox(&mut on, t.name).changed() {
+                    result = t.set_complete(save, on);
+                }
+                if let (true, Some(prize)) = (spoilers, t.prize) {
+                    ui.label(RichText::new(prize).small().color(MUTED));
                 }
             });
         });

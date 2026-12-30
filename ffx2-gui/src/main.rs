@@ -650,7 +650,12 @@ mod tests {
         click_text(&mut app, &ctx, "Goals");
         click_text(&mut app, &ctx, "Show spoilers");
         assert!(texts(&mut app, &ctx).contains("131: The End garment grid, reached"));
+        click_text(&mut app, &ctx, "Fiend tales");
+        assert!(texts(&mut app, &ctx).contains("0 of 184 complete"));
+        click_text(&mut app, &ctx, "Mark listed as complete");
+        assert!(texts(&mut app, &ctx).contains("184 of 184 complete"));
         assert_eq!(app.status, "");
+        app.undo();
         app.undo();
         app.undo();
         assert!(!app.unsaved());

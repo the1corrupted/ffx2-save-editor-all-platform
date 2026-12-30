@@ -611,6 +611,7 @@ mod linked {
     pub const INFINITO_60: Event = Event { offset: 0x039c, bit: 7, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 60" };
     pub const INFINITO_80: Event = Event { offset: 0x039d, bit: 1, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 80" };
     pub const INFINITO_100: Event = Event { offset: 0x039d, bit: 4, chapter: 5, place: "Via Infinito", text: "Beat the last guardian of Via Infinito" };
+    pub const MAECHEN_ROAD: Event = Event { offset: 0x0c95, bit: 0, chapter: 1, place: "Mushroom Rock", text: "Shook Maechen's hand on the road" };
     pub const RUIN_DEPTHS: Event = Event { offset: 0x0327, bit: 4, chapter: 5, place: "Calm Lands", text: "The Ruin Depths are open" };
     pub const CHAOS_MAELSTROM: Event = Event { offset: 0x0470, bit: 6, chapter: 5, place: "Kilika", text: "Got the prize for all the monkeys" };
     pub const TOWERS_PRIZE: Event = Event { offset: 0x0300, bit: 2, chapter: 3, place: "Thunder Plains", text: "Got the prize for five towers" };
@@ -716,6 +717,7 @@ pub const EVENTS: &[Event] = &[
     CRIMSON_6,
     CRIMSON_7,
     CRIMSON_8,
+    MAECHEN_ROAD,
     INFINITO_20,
     INFINITO_40,
     INFINITO_60,
