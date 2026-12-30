@@ -4,16 +4,21 @@
 //! `story::points` supplies the story. The rest is here: what each of the 23 characters starts with, from the game's own table
 //! of starting characters (`ply_save`), and what the party has by then. Stats, abilities and what each girl learns next are
 //! worked out, as everywhere else in the editor. The values nobody can explain are in `UNEXPLAINED`.
+//!
+//! `plus` makes a New Game Plus from a save instead.
 
 use crate::abilities::{self, LESSONS};
-use crate::fields::{self, CHARACTERS};
+use crate::fields::{self, Value, CHARACTERS};
+use crate::format::SaveFile;
 use crate::garment_grids;
 use crate::inventory::{self, ACCESSORIES, ITEMS};
-use crate::names::DRESSPHERES;
+use crate::names::{self, DRESSPHERES};
 use crate::save::{Save, SAVE_LEN};
 use crate::stats;
 use crate::story::points;
 use crate::text;
+use std::io::Write;
+use std::path::Path;
 
 /// What a girl has when the game first lets the player save.
 struct Girl {
@@ -152,6 +157,70 @@ pub fn create() -> Result<Save, String> {
     }
     save.update_crc();
     Ok(save)
+}
+
+/// A New Game Plus from a save, at the same point. This follows what [guides] say about it: levels, greens and key items go,
+/// apart from the key items that abilities need, and so does the way the first garment grid was laid out. Everything else that the
+/// party has stays. No save shows how the game itself does it.
+///
+/// [guides]: https://finalfantasy.fandom.com/wiki/New_Game_Plus
+pub fn plus(old: &Save) -> Result<Save, String> {
+    let mut save = old.clone();
+    let needed = |item: usize| LESSONS.iter().flat_map(|l| l.iter()).any(|l| l.needs.contains(&(0x7000 + item as u16)));
+    for item in (0..names::KEY_ITEMS.len()).filter(|&i| i != KEY_ITEM && !needed(i)) {
+        inventory::set_key_item(&mut save, item, false)?;
+    }
+    inventory::set_key_item(&mut save, KEY_ITEM, true)?;
+    points::new_game_plus(&mut save)?;
+    for name in ["pahsana_greens", "mimett_greens", "sylkis_greens", "gysahl_greens"] {
+        fields::find(name)?.write(&mut save, Value::Int(0))?;
+    }
+    save.grid_spheres[0].fill(0);
+    inventory::set_garment_grid(&mut save, 0, true)?;
+    for (place, sphere) in FIRST_STEPS {
+        if inventory::dressphere(&save, sphere.into())? == 0 {
+            inventory::set_dressphere(&mut save, sphere.into(), 1)?;
+        }
+        save.grid_spheres[0][place] = sphere;
+    }
+    for (who, girl) in GIRLS.iter().enumerate() {
+        for slot in 0..2 {
+            stats::set_accessory(&mut save, who, slot, None)?;
+        }
+        stats::set_garment_grid(&mut save, who, 0)?;
+        stats::set_dressphere(&mut save, who, 0x5000 + girl.dressphere as u32)?;
+        stats::set_experience(&mut save, who, girl.experience)?;
+        stats::recalculate(&mut save, who)?;
+        let c = &mut save.party[who];
+        (c.hp, c.mp) = (c.max_hp, c.max_mp);
+    }
+    let finished = save.times_finished.get().saturating_add(1).min(99);
+    save.times_finished.set(finished);
+    save.shown_times_finished.set(finished);
+    for f in fields::all().iter().filter(|f| f.header_copy.is_some()) {
+        f.update_header_copy(&mut save)?;
+    }
+    save.update_crc();
+    Ok(save)
+}
+
+/// The most saves that the game lists, going by FFX, which is the same on disk.
+const LAST: u16 = 199;
+
+/// The lowest number that no save in the folder has, as a file name. `ffx2_000` is left out, as FFX has its autosave there.
+pub fn free_name(folder: &Path) -> Option<String> {
+    (1..=LAST).map(|n| format!("ffx2_{n:03}")).find(|name| std::fs::symlink_metadata(folder.join(name)).is_err())
+}
+
+/// Write a new file. One that is there already stays as it is, and this fails.
+pub fn write_new(path: &Path, file: &SaveFile) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(failed)?;
+    out.write_all(&file.to_bytes()).and_then(|()| out.sync_all()).map_err(|e| {
+        // This one is new, and only half written.
+        let _ = std::fs::remove_file(path);
+        failed(e)
+    })
 }
 
 /// Yuna, Rikku and Paine, and what they own.
@@ -293,6 +362,36 @@ mod tests {
         assert!(risks.is_empty(), "{risks:?}");
         assert!((0..3).all(|who| stats::agree(&save, who) && stats::level_agrees(&save, who)));
         assert_eq!(fields::character_name(&save, 0).unwrap(), "Yuna");
+    }
+
+    #[test]
+    fn a_new_game_plus_keeps_what_guides_say_it_keeps() {
+        for old in [fixtures::pc(), fixtures::switch()] {
+            let mut old = old;
+            points::all()[151].apply(&mut old).unwrap();
+            stats::set_level(&mut old, 0, 70).unwrap();
+            let new = plus(&old).unwrap();
+            assert_eq!((points::closest(&new), stats::level(&new, 0)), (Some(0), 2));
+            assert!(new.gil == old.gil && new.dresspheres == old.dresspheres && new.scenes_unseen == old.scenes_unseen);
+            assert!(new.ability_points[0].commands == old.ability_points[0].commands);
+            assert!(new.items == old.items && new.grid_spheres[1..] == old.grid_spheres[1..]);
+            let risks = |s: &Save| checks::list(s).unwrap().into_iter().filter(|p| p.level == Level::Risk).count();
+            assert!(risks(&new) <= risks(&old), "{:?}", checks::list(&new).unwrap());
+        }
+    }
+
+    #[test]
+    fn new_files_never_replace_one() {
+        let dir = fixtures::Folder::new("new-save");
+        std::fs::write(dir.join("ffx2_001"), "mine").unwrap();
+        let name = free_name(&dir).unwrap();
+        assert_eq!(name, "ffx2_002");
+        let file = SaveFile::for_pc(create().unwrap());
+        write_new(&dir.join(&name), &file).unwrap();
+        assert!(SaveFile::open(&dir.join(&name)).unwrap() == file);
+        assert!(write_new(&dir.join("ffx2_001"), &file).is_err());
+        assert_eq!(std::fs::read(dir.join("ffx2_001")).unwrap(), b"mine");
+        assert_eq!(free_name(&dir).unwrap(), "ffx2_003");
     }
 
     /// A real save from the start of a game on Steam. What the game sets up itself is the same there.

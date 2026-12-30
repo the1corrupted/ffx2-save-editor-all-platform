@@ -5,10 +5,18 @@ use crate::widgets::{self, MUTED, WARN};
 use crate::{App, Ask, Leave, Session, Write};
 use eframe::egui::{self, RichText};
 use ffx2_core::format::{Platform, SaveFile};
+use ffx2_core::new_save;
 use std::path::{Path, PathBuf};
 
 /// How many yellow warnings the question before saving names.
 const RISKS_NAMED: usize = 5;
+
+const NEW_TIP: &str =
+    "A new Steam save at the first point where the game lets you save, put together from known values. No file \
+    is replaced. No generated save has been loaded in the game yet.";
+const PLUS_TIP: &str =
+    "A new file, back at the start. Dresspheres, garment grids, abilities, gil, items and completion stay. \
+    Levels, key items and greens go, as guides say. The open file stays as it is.";
 
 impl App {
     pub fn request_open(&mut self, p: PathBuf) {
@@ -136,7 +144,8 @@ impl App {
     pub fn first_screen(&mut self, ui: &mut egui::Ui) {
         const GAP: f32 = 16.0;
         let button = egui::vec2(260.0, 32.0);
-        let high = widgets::BIG + if self.saves_folder.is_some() { GAP + button.y } else { 0.0 };
+        let buttons = if self.saves_folder.is_some() { 2.0 } else { 1.0 };
+        let high = widgets::BIG + buttons * (GAP + button.y);
         ui.add_space(((ui.available_height() - high) / 2.0).max(0.0));
         ui.vertical_centered(|ui| {
             ui.label(RichText::new("Drop a Final Fantasy X-2 save here, or use Open…").heading().color(MUTED));
@@ -147,7 +156,77 @@ impl App {
                     self.pick_file(Some(&folder));
                 }
             }
+            ui.add_space(GAP);
+            let b = egui::Button::new("Generate me a save").min_size(button);
+            if ui.add(b).on_hover_text(NEW_TIP).clicked() {
+                self.request_new(Leave::New);
+            }
         });
+    }
+
+    /// The menu of New in the top bar.
+    pub fn new_menu(&mut self, ui: &mut egui::Ui) {
+        for (text, tip, new) in
+            [("New game", NEW_TIP, Leave::New), ("New Game Plus from this save", PLUS_TIP, Leave::Plus)]
+        {
+            let can = new == Leave::New || self.session.is_some();
+            if ui.add_enabled(can, egui::Button::new(text)).on_hover_text(tip).clicked() {
+                ui.close();
+                self.request_new(new);
+            }
+        }
+    }
+
+    /// Make a new save, but ask first if that would drop edits.
+    pub fn request_new(&mut self, new: Leave) {
+        if self.unsaved() {
+            self.ask = Some(Ask::Leave(new));
+        } else if new == Leave::Plus {
+            self.create(true);
+        } else {
+            self.create(false);
+        }
+    }
+
+    /// Write a new save under a free name in the saves folder, or where the user says if that wasn't found, and open it.
+    fn create(&mut self, plus: bool) {
+        let made = match (&self.session, plus) {
+            (Some(s), true) => new_save::plus(&s.saved).map(|save| {
+                let mut file = s.file.clone();
+                file.save = save;
+                file
+            }),
+            _ => new_save::create().map(SaveFile::for_pc),
+        };
+        let file = match made {
+            Ok(file) => file,
+            Err(e) => {
+                self.status = format!("Could not make a save: {e}");
+                return;
+            }
+        };
+        let folder = self.saves_folder.clone().filter(|_| file.platform() == Platform::Pc);
+        let path = match &folder {
+            Some(folder) => match new_save::free_name(folder) {
+                Some(name) => folder.join(name),
+                None => {
+                    self.status =
+                        "Every save from ffx2_001 to ffx2_199 is taken. Move one to another folder first.".into();
+                    return;
+                }
+            },
+            None => match widgets::file_dialog("New save", None).set_file_name("ffx2_001").save_file() {
+                Some(path) => path,
+                None => return,
+            },
+        };
+        match new_save::write_new(&path, &file) {
+            Ok(()) => {
+                self.open(&path);
+                self.status = format!("Created {}", path.display());
+            }
+            Err(e) => self.status = format!("Could not make a save: {e}"),
+        }
     }
 
     /// Keep the window open if closing it would lose edits, and ask.
@@ -170,6 +249,9 @@ impl App {
         widgets::dialog(ctx, "Unsaved edits", |ui| {
             ui.label(match &leave {
                 Leave::Open(p) => format!("Opening {} drops the edits you haven't saved.", p.display()),
+                Leave::New | Leave::Plus => {
+                    "The new save opens in place of this one, which drops the edits you haven't saved.".into()
+                }
                 Leave::Close => "Closing the app drops the edits you haven't saved.".into(),
             });
             ui.horizontal(|ui| {
@@ -240,9 +322,11 @@ impl App {
         }
     }
 
-    fn leave(&mut self, ctx: &egui::Context, leave: &Leave) {
+    pub fn leave(&mut self, ctx: &egui::Context, leave: &Leave) {
         match leave {
             Leave::Open(p) => self.open(p),
+            Leave::New => self.create(false),
+            Leave::Plus => self.create(true),
             Leave::Close => {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);

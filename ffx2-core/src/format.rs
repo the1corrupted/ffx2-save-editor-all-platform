@@ -61,6 +61,11 @@ impl SaveFile {
         Ok(SaveFile { save: Save::from_bytes(data)?, platform, header: header.to_vec() })
     }
 
+    /// A file for the PC version.
+    pub fn for_pc(save: Save) -> SaveFile {
+        SaveFile { save, platform: Platform::Pc, header: Vec::new() }
+    }
+
     pub fn open(path: &Path) -> Result<SaveFile, String> {
         let raw = std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
         SaveFile::parse(&raw)

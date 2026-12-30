@@ -54,6 +54,7 @@ impl App {
             let folder = self.saves_folder.clone();
             self.pick_file(folder.as_deref());
         }
+        widgets::drop_menu(ui, "New", |ui| self.new_menu(ui));
         let has = self.session.is_some();
         let save = ui.add_enabled(self.unsaved(), egui::Button::new("Save"));
         if save.on_hover_text("Ctrl+S. A .bak of the original is kept the first time.").clicked() {

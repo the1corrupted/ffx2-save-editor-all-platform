@@ -74,6 +74,10 @@ impl Session {
 #[derive(Clone, PartialEq, Debug)]
 enum Leave {
     Open(PathBuf),
+    /// A new game.
+    New,
+    /// A New Game Plus from the save that is open, as it is in the file.
+    Plus,
     Close,
 }
 
@@ -419,6 +423,23 @@ mod tests {
         assert_eq!(gil(&app), 100);
         app.undo();
         assert_eq!(gil(&app), 1140);
+    }
+
+    #[test]
+    fn a_new_save_goes_beside_the_others_and_opens() {
+        let folder = Folder::new("new", SWITCH);
+        std::fs::write(folder.0.join("ffx2_001"), PC).unwrap();
+        let mut app = App { saves_folder: Some(folder.0.clone()), ..App::default() };
+        app.request_new(Leave::New);
+        assert_eq!(app.session.as_ref().unwrap().path, folder.0.join("ffx2_002"), "{}", app.status);
+        assert!(!app.unsaved() && app.risks().is_empty());
+        // With edits, it asks first.
+        app.session.as_mut().unwrap().file.save.set(0x7818, &[77]).unwrap();
+        app.request_new(Leave::Plus);
+        assert_eq!(app.ask, Some(Ask::Leave(Leave::Plus)));
+        app.leave(&egui::Context::default(), &Leave::Plus);
+        assert_eq!(app.session.as_ref().unwrap().path, folder.0.join("ffx2_003"), "{}", app.status);
+        assert_eq!(std::fs::read(folder.0.join("ffx2_001")).unwrap(), PC);
     }
 
     #[test]
