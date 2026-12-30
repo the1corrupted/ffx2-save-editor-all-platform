@@ -124,6 +124,15 @@ This is also how to find out what an unknown value does: save in the game, do on
 - **Wins** decide the team level, the scout level and how many command points you can have.
 - **Sign** takes on a player without a team, and **Release** lets one go. A team has 8 to 12 players.
 
+# Creatures
+
+**Creatures…** on the Misc tab opens a window for the creatures that you caught.
+
+- **Level** and **Experience** go together, and the stats follow, as the game's tables say.
+- **Added** is what a stat has gained for good. In the game that comes from feeding.
+- **In use** has the four commands and four auto-abilities that a creature fights with. It has to know them first.
+- **Add** puts a new creature in an empty place, like one that was just caught. There is room for eight.
+
 # Unmapped values
 
 For experiments. **Show Them…** on the Misc tab lists the parts of the save that have no field of their own.

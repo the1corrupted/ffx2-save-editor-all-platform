@@ -311,7 +311,7 @@ layout! {
         0x0d36a gap_0d36a,
         0x0d588 extended_party: [u8; 14] { place: "Extended party" },
         0x0d596 gap_0d596,
-        0x0d5b0 captured: [[u8; 0xE38]; 8] { place: "Captured monster", each: Some(each::captured) },
+        0x0d5b0 creatures: [Creature; 8] { place: "Creature", each: Some(each::creature) },
         0x14770 gap_14770,
         0x16268 checksum: U16 { place: "Checksum" },
         0x1626a gap_1626a,
@@ -360,7 +360,10 @@ layout! {
         0x4c status: U32 { place: "status" },
         0x50 ability_type: [U16; 3] { place: "ability type" },
         0x56 previous_dressphere: U16 { place: "previous dressphere" },
-        0x58 gap_58,
+        0x58 affinities: [U16; 16] { place: "affinity", each: Some(|n| format!(" {}", n + 1)) },
+        0x78 species: U16 { place: "species" },
+        0x7a size: u8 { place: "size" },
+        0x7b gap_7b,
     }
 }
 
@@ -369,6 +372,20 @@ layout! {
     struct AbilityPoints, 0x6a0 bytes {
         0x000 commands: [U16; 0x250] { place: "ability", each: Some(|n| format!(" {:#06X}", 0x3000 + n)) },
         0x4a0 automatic: [U16; 0x100] { place: "ability", each: Some(|n| format!(" {:#06X}", 0x8000 + n)) },
+    }
+}
+
+layout! {
+    /// What a creature knows and does. The rest of it is in its `Character`.
+    struct Creature, 0xe38 bytes {
+        0x000 commands: [U16; 4] { place: "chosen command", each: Some(|n| format!(" {}", n + 1)) },
+        0x008 automatic: [U16; 4] { place: "chosen auto-ability", each: Some(|n| format!(" {}", n + 1)) },
+        0x010 knows_commands: [u8; 0x4a] { place: "known commands" },
+        0x05a knows_monster_commands: [u8; 0x4a] { place: "known monster commands" },
+        0x0a4 knows_automatic: [u8; 0x20] { place: "known auto-abilities" },
+        0x0c4 habits: [[u8; 0x180]; 8] { place: "habits", each: Some(|n| format!(" {}, +{:#05X}", n / 0x180 + 1, n % 0x180)) },
+        0xcc4 experiences: [u8; 0x172] { place: "about monster", each: Some(|n| format!(" {n}")) },
+        0xe36 gap_e36,
     }
 }
 
@@ -446,7 +463,7 @@ mod each {
         format!(": {}, {}", who(n / 90), DRESSPHERES[n % 30])
     }
 
-    pub fn captured(n: usize) -> String {
-        format!(" {}, +{:#05X}", n / 0xE38 + 1, n % 0xE38)
+    pub fn creature(n: usize) -> String {
+        format!(" {}", n + 1)
     }
 }

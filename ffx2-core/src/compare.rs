@@ -7,7 +7,7 @@ use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, blitzball, crc, garment_grids, names, settings, stats, story, tales};
+use crate::{abilities, blitzball, crc, creatures, garment_grids, names, settings, stats, story, tales};
 use std::mem::offset_of;
 use std::ops::Range;
 
@@ -401,6 +401,13 @@ impl Diff<'_> {
         }
     }
 
+    fn creatures(&mut self) {
+        creatures::explained(self.old, self.new).into_iter().for_each(|bytes| self.see(bytes));
+        for (way, text, slot) in creatures::lines(self.old, self.new) {
+            self.add("Creatures", Sign::from(way), text, slot.map(What::Creature));
+        }
+    }
+
     fn settings(&mut self) {
         let at = span!(config).start;
         for (i, bits) in settings::known_bits().to_le_bytes().into_iter().enumerate() {
@@ -468,6 +475,7 @@ fn diff<'a>(old: &'a Save, new: &'a Save) -> Result<Diff<'a>, String> {
     d.story()?;
     d.computer()?;
     d.blitzball();
+    d.creatures();
     d.settings();
     Ok(d)
 }

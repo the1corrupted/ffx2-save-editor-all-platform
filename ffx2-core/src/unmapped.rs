@@ -29,7 +29,7 @@ pub const GROUPS: [(&str, usize); 8] = [
     ("Garment grids", 0x622C),
     ("Party and items", 0x7010),
     ("Characters", 0x81F0),
-    ("Captured monsters", 0xD5B0),
+    ("Creatures", 0xD5B0),
     ("The rest", 0x14770),
 ];
 

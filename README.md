@@ -54,7 +54,8 @@ lists that Shinra's computer on the airship keeps, and **Fiend tales** the 184 s
 Some counts have pages of their own: Sphere Break coins and trap pods on the Items tab, the chocobo ranch and the machina
 assemblies on the Misc tab. **Blitzball…** there opens a window for the party's team, once the game has set blitzball up:
 attributes with the limit of each player, contracts, special shots, teamwork, command points, wins and prizes. Players
-without a team can be signed, and others released.
+without a team can be signed, and others released. **Creatures…** opens one for the eight creatures the party can have:
+level, stats, abilities, and adding a new one.
 
 What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
 plays on is untested.

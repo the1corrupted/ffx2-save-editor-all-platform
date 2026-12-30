@@ -15,6 +15,7 @@ pub mod coins;
 pub mod compare;
 pub mod copying;
 pub mod crc;
+pub mod creatures;
 pub mod experiment;
 pub mod fields;
 pub mod format;

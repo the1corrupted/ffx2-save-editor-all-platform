@@ -8,7 +8,7 @@ use crate::inventory::{self, ACCESSORIES, ITEMS};
 use crate::layout::span;
 use crate::save::Save;
 use crate::settings::SETTINGS;
-use crate::{abilities, blitzball, coins, garment_grids, stats, tales};
+use crate::{abilities, blitzball, coins, creatures, garment_grids, stats, tales};
 
 /// The numbers of the General group that mean the same at any point of the story.
 const NUMBERS: [&str; 8] = [
@@ -49,6 +49,8 @@ pub enum What {
     Tale(usize),
     /// All of blitzball: the players, the teams and what was won.
     Blitzball,
+    /// All about the creature in one of the eight places.
+    Creature(usize),
 }
 
 impl What {
@@ -109,6 +111,7 @@ impl What {
             }
             What::Tale(i) => tales::TALES[i].set_complete(to, tales::TALES[i].complete(from)?),
             What::Blitzball => blitzball::copy(from, to),
+            What::Creature(slot) => creatures::copy(from, to, slot),
             What::Person(i) => bestiary::set_person(to, i, bestiary::person(from, i)?),
         }
     }

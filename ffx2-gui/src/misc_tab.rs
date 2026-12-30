@@ -1,6 +1,7 @@
 //! Misc tab: whole-save numbers, and the points of minigames and sidequests.
 
 use crate::blitzball_window;
+use crate::creatures_window;
 use crate::side_views;
 use crate::unmapped_window;
 use crate::widgets::{card, chips, number, offset_tip, MUTED};
@@ -140,20 +141,22 @@ pub enum Page {
     Machina,
 }
 
-pub fn show(
-    ui: &mut Ui,
-    page: &mut Page,
-    save: &mut Save,
-    unmapped: &mut unmapped_window::State,
-    blitzball: &mut blitzball_window::State,
-) -> Result<(), String> {
+/// The windows that open from this tab.
+pub struct Windows<'a> {
+    pub unmapped: &'a mut unmapped_window::State,
+    pub blitzball: &'a mut blitzball_window::State,
+    pub creatures: &'a mut creatures_window::State,
+}
+
+pub fn show(ui: &mut Ui, page: &mut Page, save: &mut Save, windows: Windows) -> Result<(), String> {
     let mut result = Ok(());
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let pages =
             [(Page::Numbers, "Numbers"), (Page::Chocobos, "Chocobo ranch"), (Page::Machina, "Machina assemblies")];
         chips(ui, page, &pages.map(|(p, name)| (p, name.to_string())));
-        blitzball_window::button(ui, blitzball);
+        blitzball_window::button(ui, windows.blitzball);
+        creatures_window::button(ui, windows.creatures);
     });
     ui.add_space(6.0);
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
@@ -172,7 +175,7 @@ pub fn show(
                 }
             }
             if let [_, ui, _] = ui {
-                unmapped_window::button(ui, unmapped);
+                unmapped_window::button(ui, windows.unmapped);
             }
             if let Some(ui) = ui.last_mut() {
                 if let Err(e) = card(ui, "Settings", "the game's Config menu", |ui| settings(ui, save)) {

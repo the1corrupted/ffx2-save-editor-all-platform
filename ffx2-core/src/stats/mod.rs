@@ -33,15 +33,16 @@ pub const BONUSES: [&str; 10] = [
 pub const MAX_LEVEL: u32 = 99;
 
 /// One dressphere's numbers for `Growth::at`.
+#[derive(Debug)]
 pub struct Growth {
-    hp: [u8; 3],
-    mp: [u8; 3],
-    rest: [[u8; 5]; 8],
+    pub(crate) hp: [u8; 3],
+    pub(crate) mp: [u8; 3],
+    pub(crate) rest: [[u8; 5]; 8],
 }
 
 impl Growth {
     /// The stats at a level, before anything is added.
-    fn at(&self, level: i64) -> [i64; 10] {
+    pub(crate) fn at(&self, level: i64) -> [i64; 10] {
         // The tables have a 0 where a term is left out.
         let div = |a: i64, b: i64| if b == 0 { 0 } else { a / b };
         let square = level * level;
@@ -153,7 +154,10 @@ fn accessory_index(id: u16) -> Option<usize> {
 
 /// The accessories and the garment grid, if they change any stat.
 pub fn gear(save: &Save, who: usize) -> Vec<Gear> {
-    let c = &save.party[who];
+    gear_of(&save.party[who])
+}
+
+pub(crate) fn gear_of(c: &Character) -> Vec<Gear> {
     let worn = [c.accessory_1.get(), c.accessory_2.get()].into_iter().filter_map(accessory_index);
     let mut out: Vec<_> = worn.map(|i| Gear { name: names::ACCESSORIES[i], adds: data::ACCESSORIES[i] }).collect();
     let grid = data::GARMENT_GRIDS.iter().find(|(i, _)| *i == c.garment_grid.get() as usize);
@@ -162,7 +166,7 @@ pub fn gear(save: &Save, who: usize) -> Vec<Gear> {
     out
 }
 
-fn stored(c: &Character) -> [u32; 10] {
+pub(crate) fn stored(c: &Character) -> [u32; 10] {
     let small =
         [c.strength, c.defense, c.magic, c.magic_defense, c.agility, c.accuracy, c.evasion, c.luck].map(u32::from);
     std::array::from_fn(|i| match i {
@@ -172,7 +176,7 @@ fn stored(c: &Character) -> [u32; 10] {
     })
 }
 
-fn bonuses(c: &Character) -> [u32; 10] {
+pub(crate) fn bonuses(c: &Character) -> [u32; 10] {
     let small = [
         c.strength_bonus,
         c.defense_bonus,
@@ -191,7 +195,7 @@ fn bonuses(c: &Character) -> [u32; 10] {
 }
 
 /// The highest maximum HP the game allows with what the character wears.
-fn hp_limit(c: &Character) -> i64 {
+pub(crate) fn hp_limit(c: &Character) -> i64 {
     let worn = [c.accessory_1.get(), c.accessory_2.get()].map(accessory_index);
     let grid = data::BREAK_HP_GRIDS.contains(&(c.garment_grid.get() as usize));
     if grid || worn.contains(&Some(data::BREAK_HP_ACCESSORY)) {
@@ -259,7 +263,11 @@ fn change(save: &mut Save, who: usize, f: impl FnOnce(&mut Save) -> Result<(), S
 
 /// The experience at which a level ends. Checked against the game's own saves, as the stats are.
 fn level_end(who: usize, level: u32) -> u32 {
-    let (a, b) = [(14, 20), (13, 14), (12, 30)][who];
+    level_curve([[14, 20], [13, 14], [12, 30]][who], level)
+}
+
+/// The same for anyone, by two numbers from the game's tables.
+pub(crate) fn level_curve([a, b]: [u32; 2], level: u32) -> u32 {
     level * level * (a * (level + 1) + b) / 10
 }
 

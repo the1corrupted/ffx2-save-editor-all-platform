@@ -209,6 +209,25 @@ training raises and lowers, which prize sets which bit at +0x10, and the menu's 
 * Whether the bonuses for HP and MP are added before or after the percentages of accessories. The editor adds them after.
 * Which part of the save, if any, records that an ending was seen or that this is a New Game Plus.
 
+## Creatures
+
+The party's creatures are characters 15 to 22, with the same records of 128 bytes as the girls, from 0x8970. Bit 0x10 at 0x2C
+says that one is there. The tables `mon_get.bin`, `monster.bin` and `job.bin` give the rest:
+
+* 0x58 has 16 affinities, 16 times the numbers of the table for a new creature. Fights raise them. 0x78 is the species, 0x1000
+  and up, and 0x7A its size.
+* Stats go by level with the formula of the girls. A dressphere adds to them, HP and MP in percent. Without a garment grid, 5 are
+  added to Strength, Defense, Magic and Magic Defense. What is added for good counts before the percentages.
+* A level ends at level² × (a × (level + 1) + b) / 10, with two numbers of the species.
+* From 0xD5B0, 0xE38 bytes for each: four commands and four auto-abilities in use, 0xFF for none, then a bit for each known
+  ability from 0x10 (0x3000 and up), 0x5A (0x4000 and up) and 0xA4 (0x8000 and up).
+* From 0xC4 in there, 8 × 0x180 bytes and one for each monster at 0xCC4 change with fights. What they mean isn't known.
+* 0xD588 is the order of everyone in the party, 0xFF for nobody.
+
+In the 180 saves of the developers, the stats of all creatures come out right whose level fits their experience and who weren't
+changed by hand. New ones put together like this are the same as theirs byte for byte, but for the experience and a counter at
+0x48.
+
 ## Story points
 
 `story/points` can move a save to 152 points of the story. Its data says at which point each flag and counter of the event
