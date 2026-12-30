@@ -2,11 +2,13 @@
 //! lines can be copied. The story can't: Chapter Skip moves a save through it with all that belongs together.
 
 use crate::bestiary::{self, Known};
+use crate::experiment::{self, Side};
 use crate::fields::{self, Field, CHARACTERS};
 use crate::inventory::{self, ACCESSORIES, ITEMS};
+use crate::layout::span;
 use crate::save::Save;
 use crate::settings::SETTINGS;
-use crate::{abilities, coins, garment_grids, stats};
+use crate::{abilities, coins, garment_grids, stats, tales};
 
 /// The numbers of the General group that mean the same at any point of the story.
 const NUMBERS: [&str; 8] = [
@@ -40,12 +42,23 @@ pub enum What {
     Person(usize),
     /// A Sphere Break coin.
     Coin(usize),
+    /// All trap pods.
+    Pods,
+    /// What was dug up for one side of the Experiment, and its level.
+    Assemblies(Side),
+    Tale(usize),
 }
 
 impl What {
     pub(crate) fn field(f: &'static Field) -> Option<What> {
         if let Some(coin) = f.name.strip_prefix("coins_").and_then(|n| n.parse().ok()) {
             return Some(What::Coin(coin));
+        }
+        if span!(trap_pod_count).start == f.offset || span!(trap_pods).contains(&f.offset) {
+            return Some(What::Pods);
+        }
+        if let Some(side) = Side::of_field(f) {
+            return Some(What::Assemblies(side));
         }
         let girl = CHARACTERS.iter().position(|c| f.name.starts_with(&(c.to_lowercase() + "_")));
         girl.map(What::Girl).or_else(|| NUMBERS.contains(&f.name.as_str()).then_some(What::Number(f)))
@@ -83,6 +96,16 @@ impl What {
                     .try_for_each(|k| if m.known(from, k)? { m.set_known(to, k, true) } else { Ok(()) })
             }
             What::Coin(i) => coins::set_count(to, i, coins::count(from, i)?),
+            What::Pods => {
+                to.trap_pod_count = from.trap_pod_count;
+                to.trap_pods = from.trap_pods;
+                Ok(())
+            }
+            What::Assemblies(side) => {
+                experiment::copy(from, to, side);
+                Ok(())
+            }
+            What::Tale(i) => tales::TALES[i].set_complete(to, tales::TALES[i].complete(from)?),
             What::Person(i) => bestiary::set_person(to, i, bestiary::person(from, i)?),
         }
     }
@@ -147,6 +170,21 @@ mod tests {
         let (mut from, mut to) = (pc(), pc());
         coins::set_count(&mut from, 3, 5).unwrap();
         What::Coin(3).copy(&from, &mut to).unwrap();
+        assert!(compare(&from, &to).unwrap().is_empty());
+    }
+
+    #[test]
+    fn pods_assemblies_and_tales_come_whole() {
+        let (mut from, mut to) = (pc(), pc());
+        crate::pods::set(&mut from, &[80, 20]).unwrap();
+        experiment::set_level(&mut from, Side::Defense, 3).unwrap();
+        // The level is behind the assemblies until the party visits the machina.
+        from.experiment_defense.set(1);
+        tales::TALES[4].set_complete(&mut from, true).unwrap();
+        let lines = compare(&to, &from).unwrap().known.into_iter().flat_map(|g| g.lines);
+        let what: Vec<_> = lines.filter_map(|l| l.what).collect();
+        assert!([What::Pods, What::Assemblies(Side::Defense), What::Tale(4)].iter().all(|w| what.contains(w)));
+        what.into_iter().for_each(|w| w.copy(&from, &mut to).unwrap());
         assert!(compare(&from, &to).unwrap().is_empty());
     }
 

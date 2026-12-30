@@ -49,7 +49,10 @@ each can be made. Changing a choice also changes a result that is recorded alrea
 **Goals** lists the counts that give something once they are high enough, such as the best score in the Gunner's Gauntlet
 or the runs at the lightning towers, with what each gives and what was given already. **Chests** has the treasure chests
 of each place and chapter, and which were opened. **Monsters** and **People** are the
-lists that Shinra's computer on the airship keeps.
+lists that Shinra's computer on the airship keeps, and **Fiend tales** the 184 stories of the Creature Creator.
+
+Some counts have pages of their own: Sphere Break coins and trap pods on the Items tab, the chocobo ranch and the machina
+assemblies on the Misc tab.
 
 What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
 plays on is untested.
