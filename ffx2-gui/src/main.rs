@@ -522,8 +522,8 @@ mod tests {
 
     /// Click where the buttons of the first lines in the File Details window are.
     fn click_lines(app: &mut App, ctx: &egui::Context) {
-        for y in (0..300).step_by(9) {
-            for x in (600..1200).step_by(24) {
+        for y in (0..500).step_by(12) {
+            for x in (700..1100).step_by(24) {
                 let pos = egui::pos2(x as f32, y as f32);
                 draw(app, ctx, vec![egui::Event::PointerMoved(pos)]);
                 for pressed in [true, false] {
@@ -545,6 +545,22 @@ mod tests {
         startup::style(&ctx);
         click_lines(&mut app, &ctx);
         assert_eq!((gil(&app), app.unsaved()), (1140, false));
+    }
+
+    #[test]
+    fn single_things_can_be_copied_from_another_save() {
+        let (a, b) = (Folder::new("copy-a", SWITCH), Folder::new("copy-b", SWITCH));
+        let mut app = App::default();
+        app.open(&b.save());
+        set_gil(&mut app, 77);
+        app.save();
+        app.open(&a.save());
+        compare_window::tests::choose(&mut app.compare, &b.save());
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_lines(&mut app, &ctx);
+        assert_eq!((gil(&app), app.unsaved()), (77, true));
+        assert!(std::fs::read(a.save()).unwrap() == SWITCH);
     }
 
     #[test]

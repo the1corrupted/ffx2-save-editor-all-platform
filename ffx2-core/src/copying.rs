@@ -6,7 +6,7 @@ use crate::fields::{self, Field, CHARACTERS};
 use crate::inventory::{self, ACCESSORIES, ITEMS};
 use crate::save::Save;
 use crate::settings::SETTINGS;
-use crate::{abilities, stats};
+use crate::{abilities, coins, stats};
 
 /// The numbers of the General group that mean the same at any point of the story.
 const NUMBERS: [&str; 8] = [
@@ -38,10 +38,15 @@ pub enum What {
     Setting(usize),
     Monster(usize),
     Person(usize),
+    /// A Sphere Break coin.
+    Coin(usize),
 }
 
 impl What {
     pub(crate) fn field(f: &'static Field) -> Option<What> {
+        if let Some(coin) = f.name.strip_prefix("coins_").and_then(|n| n.parse().ok()) {
+            return Some(What::Coin(coin));
+        }
         let girl = CHARACTERS.iter().position(|c| f.name.starts_with(&(c.to_lowercase() + "_")));
         girl.map(What::Girl).or_else(|| NUMBERS.contains(&f.name.as_str()).then_some(What::Number(f)))
     }
@@ -76,6 +81,7 @@ impl What {
                     .into_iter()
                     .try_for_each(|k| if m.known(from, k)? { m.set_known(to, k, true) } else { Ok(()) })
             }
+            What::Coin(i) => coins::set_count(to, i, coins::count(from, i)?),
             What::Person(i) => bestiary::set_person(to, i, bestiary::person(from, i)?),
         }
     }
@@ -124,6 +130,14 @@ mod tests {
             assert!(what.same(&from, &to), "{text}");
         }
         assert_eq!(lines(&to), []);
+    }
+
+    #[test]
+    fn a_coin_comes_with_its_number() {
+        let (mut from, mut to) = (pc(), pc());
+        coins::set_count(&mut from, 3, 5).unwrap();
+        What::Coin(3).copy(&from, &mut to).unwrap();
+        assert!(compare(&from, &to).unwrap().is_empty());
     }
 
     #[test]
