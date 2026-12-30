@@ -5,14 +5,14 @@ Apache License, Version 2.0, in [`LICENSE`](LICENSE). That license does not exte
 
 ## ffxx2-save-tool (MIT)
 
-The save layout, most field offsets, the scene list and the two sample saves in `ffx2-core/tests/fixtures` come from
+The save layout, most field offsets and the two sample saves in `ffx2-core/tests/fixtures` come from
 [p4thw4yz/ffxx2-save-tool](https://github.com/p4thw4yz/ffxx2-save-tool).
 
 > MIT License. Copyright (c) 2026 p4thw4yz
 
 ## Fahrenheit (MIT)
 
-The names and offsets of further fields, item and dressphere numbers come from
+The names and offsets of further fields, item and dressphere numbers and the game's text encoding come from
 [EvelynTSMG/fahrenheit](https://github.com/EvelynTSMG/fahrenheit).
 
 > MIT License. Copyright (c) 2023-2025 The Fahrenheit contributors
@@ -32,18 +32,17 @@ Both are used under these terms:
 > COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 > OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## FFX2SaveEditor (no license stated)
+## FFX2SaveEditor (credit only)
 
-ffxx2-save-tool took its FFX-2 offsets and scene descriptions from
-[Meth962/FFX2SaveEditor](https://github.com/Meth962/FFX2SaveEditor), which states no license. The lists of item,
-accessory, garment grid and dressphere names were also checked against or taken from it. All rights in those parts remain
-with their author, no ownership of them is claimed, and they are not offered under Apache-2.0.
+ffxx2-save-tool credits [Meth962/FFX2SaveEditor](https://github.com/Meth962/FFX2SaveEditor), which states no license, for
+its FFX-2 offsets. This program has none of its code or descriptions. Which bits belong to scenes was checked against the
+game's own scripts, the scene descriptions were written for this program, and the names of items, accessories,
+dresspheres, garment grids and key items were compared with the game's English tables.
 
-## FFX Save Editor
+## FFX Save Editor (Apache-2.0)
 
-The look of the app, its startup code and the text encoding come from
-[FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform) (Apache-2.0). The encoding table goes back to
-[gabacode/FFXED](https://github.com/gabacode/FFXED), whose license is unverified.
+The look of the app and its startup code come from
+[FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform), by the same author.
 
 ## The game
 

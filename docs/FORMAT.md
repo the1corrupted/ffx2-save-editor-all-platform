@@ -45,7 +45,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0xFC | play time in seconds | same as in the header |
 | 0xFA, 0x100 | the room, for the item map and four times when saving | the same as the room in new saves |
 | 0x178 | number of scenes, always 525 | |
-| 0x222C | scenes not seen yet, 0x4000 bytes of bits | the completion they give is the header's |
+| 0x222C | scenes not seen yet, 0x4000 bytes of bits. A bit has the number of the voice line that marks the scene | the completion they give is the header's, and the event scripts play all 525 lines |
 | 0x6230 | garment grids: 32 bytes each, a byte for each place with the number of its dressphere, or 0 | consistent in 183 saves |
 | 0x6A30 | where each of 23 characters stands on each of the 64 garment grids: a byte, the place counted from 0 | the place on the worn grid has the worn dressphere for all three girls in 183 saves |
 | 0x7810 | settings of the Config menu, see `settings.rs` | the developers' macros, and the values of a new game |
@@ -60,7 +60,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0x81F0 | characters, 0x80 bytes each | agrees with Fahrenheit and the header |
 | 0x8D70 | ability points, 0x6A0 bytes per character | agrees with Fahrenheit |
 | 0xC910 | what each girl learns next on each dressphere (u16), 30 per girl | one of its own abilities in 183 saves |
-| 0xCB2C | names, 40 bytes each, in FFX's text encoding | they read correctly |
+| 0xCB2C | names, 40 bytes each, in the game's text encoding (`text.rs`) | they read correctly |
 
 Characters 4 to 9 are the parts beside the special dresspheres, two for each girl. Each has the level of its girl, stats from
 the tables times 1.24, ability points of its own and its own ability to learn next. This gives the numbers of 1,056 records

@@ -4,15 +4,9 @@
 //! total at 0x178) and clears them one by one. Completion is `(525 - bits set) / 5` percent, and the header stores
 //! that number at 0x0C: 511 bits give the PC sample its 2%, and 516 give the Switch sample its 1%.
 //!
-//! ffxx2-save-tool lists the bits as if set meant seen, and counts the events' offsets from the start of the scenes.
-//! They count from the start of the save, as in Meth962/FFX2SaveEditor, where both tools have them from.
-//!
-//! Three entries of that list were wrong. With these corrections the 525 scenes are exactly the bits a new game sets,
-//! judging by both samples:
-//!
-//! * 0x709 (Tobli, Moonflow) had the mask 0x05, which is no single bit. The bit the game sets is bit 2.
-//! * 0xAD6 bit 5 is 0x8D6 bit 5. The game never sets the former, and the latter was missing.
-//! * 0x439 bit 0 (the Al Bhed girl) is no scene. It is listed as an event, next to the other one in that byte.
+//! **A scene's bit has the number of a voice line.** The event scripts play a line with call 0xD5, whose value is the
+//! number shifted left by 12, plus the speaker. The number is 100 times the event, plus the line within it. All 525 are
+//! in the scripts, and the bits are exactly the ones a new game sets, judging by both samples.
 
 pub mod chains;
 pub mod chests;
@@ -28,23 +22,32 @@ pub(crate) const FLAGS: usize = span!(scenes_unseen).start;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scene {
-    /// Counts from the start of the scene bits.
-    pub offset: usize,
-    pub bit: u8,
+    /// The number of the voice line that marks the scene as seen. It is also the number of the scene's bit.
+    pub line: u32,
+    /// Above 5 for scenes that need a certain choice in an earlier chapter.
     pub chapter: u8,
     pub place: &'static str,
     pub text: &'static str,
 }
 
 impl Scene {
+    /// The byte that holds the scene's bit, from the start of the scene bits.
+    pub const fn offset(&self) -> usize {
+        self.line as usize / 8
+    }
+
+    pub const fn bit(&self) -> usize {
+        self.line as usize % 8
+    }
+
     pub fn seen(&self, save: &Save) -> Result<bool, String> {
-        Ok(!bit(&save.scenes_unseen, 8 * self.offset + self.bit as usize))
+        Ok(!bit(&save.scenes_unseen, self.line as usize))
     }
 
     /// Mark the scene as seen or not. The percentage in the header follows if it was right before.
     pub fn set_seen(&self, save: &mut Save, seen: bool) -> Result<(), String> {
         let header_was_right = save.shown_completion == percent(save)?;
-        set_bit(&mut save.scenes_unseen, 8 * self.offset + self.bit as usize, !seen);
+        set_bit(&mut save.scenes_unseen, self.line as usize, !seen);
         if header_was_right {
             save.shown_completion = percent(save)?;
         }
@@ -78,7 +81,7 @@ impl Event {
 pub(crate) fn uses(i: usize) -> bool {
     span!(shown_completion).contains(&i)
         || EVENTS.iter().any(|e| e.offset == i)
-        || SCENES.iter().any(|s| FLAGS + s.offset == i)
+        || SCENES.iter().any(|s| FLAGS + s.offset() == i)
 }
 
 /// How many of the 525 scenes have been seen.
@@ -103,14 +106,14 @@ mod tests {
 
     #[test]
     fn the_scenes_are_exactly_the_bits_the_game_uses() {
-        let known: HashSet<_> = SCENES.iter().map(|s| (s.offset, s.bit)).collect();
+        let known: HashSet<_> = SCENES.iter().map(|s| (s.offset(), s.bit())).collect();
         assert_eq!((SCENES.len(), known.len()), (525, 525));
         for save in [pc(), switch()] {
             assert_eq!(save.uint(0x178, 4), Ok(525), "the game's own total");
             for i in 0..save.scenes_unseen.len() {
                 for bit in 0..8 {
                     let set = save.bit(FLAGS + i, bit).unwrap();
-                    assert!(!set || known.contains(&(i, bit as u8)), "{i:#x} bit {bit}");
+                    assert!(!set || known.contains(&(i, bit)), "{i:#x} bit {bit}");
                 }
             }
         }
