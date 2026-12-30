@@ -570,6 +570,26 @@ mod tests {
     }
 
     #[test]
+    fn coins_can_be_given() {
+        let folder = Folder::new("coins", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Items);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Sphere Break coins");
+        assert!(texts(&mut app, &ctx).contains("0 of 64 kinds") && !app.unsaved());
+        click_text(&mut app, &ctx, "Get 99 of all");
+        assert!(texts(&mut app, &ctx).contains("64 of 64 kinds"));
+        click_text(&mut app, &ctx, "Trap pods");
+        click_text(&mut app, &ctx, "Add a pod");
+        assert!(texts(&mut app, &ctx).contains("1 of 8, for the Fiend Arena"));
+        app.undo();
+        app.undo();
+        assert!(!app.unsaved());
+    }
+
+    #[test]
     fn the_menu_and_the_question_work_by_mouse() {
         let folder = Folder::new("mouse", SWITCH);
         let mut app = App::default();

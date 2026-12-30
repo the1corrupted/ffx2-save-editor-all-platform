@@ -10,7 +10,7 @@
 use super::layout;
 use crate::fields::CHARACTERS;
 use std::mem::offset_of;
-use zerocopy::little_endian::{F32, U16, U32, U64};
+use zerocopy::little_endian::{F32, U16, U32};
 
 /// The bytes the save has for each garment grid. At most 10 of them are places for dresspheres.
 pub const GRID_ROOM: usize = 32;
@@ -122,6 +122,8 @@ layout! {
         0x00455 gap_00455,
         0x0046c kilika_monkeys: u8 { valid: Some((0, 13)), why: "Kilika has 13 monkeys to catch." },
         0x0046d gap_0046d,
+        0x0048d arena_wins: [u8; 10] { note: "wins in each cup of the Fiend Arena" },
+        0x00497 gap_00497,
         0x004b2 miihen_rin: u8 { valid: Some(SWITCH), note: "1 if Rin was named", why: SWITCH_WHY },
         0x004b3 gap_004b3,
         0x004b4 sl_credits_ch5: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
@@ -167,8 +169,14 @@ layout! {
         0x00dec marriage_points: U32 { signed: true },
         0x00df0 sl_credits: U32 { signed: true },
         0x00df4 gap_00df4,
-        0x0113c capture_pod: U64 { place: "Capture pod" },
-        0x01144 capture_pod_2: u8 { place: "Capture pod" },
+        0x01000 coin_prices: [U16; 64] { note: "gil for each Sphere Break coin that is sold" },
+        0x01080 coins: [u8; 64] { max: Some(99), note: "how many of each Sphere Break coin" },
+        0x010c0 coin_numbers: [u8; 64] { note: "the number on each Sphere Break coin" },
+        0x01100 gap_01100,
+        0x01115 coins_known: [u8; 8] { note: "a bit for each Sphere Break coin the party has had" },
+        0x0111d gap_0111d,
+        0x0113c trap_pod_count: u8 { usual: Some((0, 8)), why: "The party can carry eight trap pods." },
+        0x0113d trap_pods: [u8; 8] { note: "20 for size S, 30 for M, 50 for L, 80 for SP, 0 for none" },
         0x01145 gap_01145,
         0x0118c chapter: u8 {
             valid: Some((0, 5)),

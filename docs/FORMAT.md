@@ -132,6 +132,9 @@ What goes together:
 | the prizes for counting something | see `story/goals.rs` | scripts, and the guides agree but for one number |
 | the clues against each culprit on the Mi'ihen Highroad (0x447 to 0x453, 0x439, 0x444) | see `CULPRITS` in `story/chains.rs` | scripts |
 | treasure chests | a flag for each chest and chapter, see `story/chests.rs` | scripts. In 181 saves none was opened before its chapter |
+| Sphere Break coins (0x1000 price, 0x1080 how many, 0x10C0 the number on it, 0x1115 a bit for each) | all four are set for a new coin, see `coins.rs` | scripts and 181 saves |
+| trap pods (0x113C how many, then eight sizes) | no gap between them, see `pods.rs` | scripts and 181 saves |
+| wins in the ten cups of the Fiend Arena (0x48D to 0x496) | prizes for each win, see `story/goals.rs` | scripts and a guide |
 | the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
 | the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |
 
