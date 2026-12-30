@@ -153,10 +153,15 @@ fn put_on(save: &mut Save, who: usize, slot: usize, accessory: usize) -> Result<
     Ok(true)
 }
 
+/// The dresspheres that teach her. The parts of special ones learn for themselves, and so little that Auto-Build leaves them out.
+fn hers(who: usize) -> impl Iterator<Item = usize> {
+    abilities::spheres(who).filter(move |&s| abilities::record(who, s) == who)
+}
+
 /// The abilities that a girl has to learn, without those she starts with on any dressphere.
 fn to_earn(who: usize) -> impl Iterator<Item = &'static abilities::Ability> {
     ABILITIES.iter().filter(move |a| {
-        let mut lessons = abilities::spheres(who).flat_map(|s| LESSONS[s]).filter(|l| l.ability == a.id).peekable();
+        let mut lessons = hers(who).flat_map(|s| LESSONS[s]).filter(|l| l.ability == a.id).peekable();
         lessons.peek().is_some() && lessons.all(|l| !l.start)
     })
 }
@@ -187,7 +192,7 @@ fn spend(save: &mut Save, who: usize, budget: u32) -> Result<(u32, Vec<&'static 
 
 /// The ability that a girl should put points in next.
 fn next(save: &Save, who: usize) -> Option<&'static abilities::Ability> {
-    let others = abilities::spheres(who).filter(|s| !ORDER[who].contains(s));
+    let others = hers(who).filter(|s| !ORDER[who].contains(s));
     ORDER[who].iter().copied().chain(others).find_map(|sphere| {
         if inventory::dressphere(save, names::party_number(sphere)).ok()? == 0 {
             return None;

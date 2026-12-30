@@ -56,10 +56,11 @@ pub fn waiting(saved: &Save, now: &Save) -> usize {
         .filter(|&g| inventory::garment_grid(saved, g) != inventory::garment_grid(now, g))
         .count();
     let girls = 0..CHARACTERS.len();
-    let worn =
-        girls.clone().filter(|&w| garment_grids::worn_grid(saved, w) != garment_grids::worn_grid(now, w)).count();
+    let worn = girls.filter(|&w| garment_grids::worn_grid(saved, w) != garment_grids::worn_grid(now, w)).count();
     let differs = |w, id| abilities::points(saved, w, id) != abilities::points(now, w, id);
-    let learned = girls.map(|w| abilities::ABILITIES.iter().filter(|a| differs(w, a.id)).count()).sum::<usize>();
+    let learned = (0..abilities::LEARNERS)
+        .map(|w| abilities::ABILITIES.iter().filter(|a| differs(w, a.id)).count())
+        .sum::<usize>();
     grids + owned + worn + learned
 }
 
@@ -439,7 +440,8 @@ fn tree(ui: &mut Ui, save: &mut Save, who: usize, sphere: usize) -> Result<(), S
     for s in &tree {
         for from in tree.iter().filter(|o| s.lesson.needs.contains(&o.lesson.ability)) {
             let (a, b) = (at(from).right_center(), at(s).left_center());
-            let done = abilities::learned(save, who, from.lesson.ability) || from.lesson.start;
+            let done =
+                abilities::learned(save, abilities::record(who, sphere), from.lesson.ability) || from.lesson.start;
             let stroke = Stroke::new(1.5_f32, if done { OK.gamma_multiply(0.7) } else { LINE });
             let bend = b.x - GAP.x / 2.0;
             ui.painter().add(egui::Shape::line(vec![a, pos2(bend, a.y), pos2(bend, b.y), b], stroke));
@@ -464,7 +466,7 @@ fn ability_box(
     let l = s.lesson;
     let id = l.ability;
     let Some(a) = abilities::ability(id) else { return Ok(()) };
-    let points = abilities::points(save, who, id);
+    let points = abilities::points(save, abilities::record(who, sphere), id);
     let done = l.start || points >= a.cost;
     let needs = abilities::unmet(save, who, sphere, id);
     let r = ui.interact(rect, ui.scope_id().with(("ability", who, sphere, id)), Sense::click());
@@ -521,7 +523,7 @@ fn ability_box(
             ui.horizontal(|ui| {
                 ui.label("AP");
                 if let Some(n) = widgets::number(ui, points.into(), a.cost.into(), "Points towards the ability") {
-                    result = abilities::set_points(save, who, id, n as u16);
+                    result = abilities::put_points(save, who, sphere, id, n as u16);
                 }
             });
         });
@@ -534,7 +536,7 @@ fn ability_box(
     r.on_hover_text(tip.join("\n"));
     result?;
     match (clicked, done) {
-        (true, true) => abilities::forget(save, who, id),
+        (true, true) => abilities::forget(save, who, sphere, id),
         (true, false) => abilities::learn(save, who, sphere, id),
         _ => Ok(()),
     }

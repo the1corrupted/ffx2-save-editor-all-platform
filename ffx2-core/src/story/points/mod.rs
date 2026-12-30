@@ -106,6 +106,10 @@ impl Point {
         new.last_room.set(self.last_room);
         new.event_jump_map_number[0].set(self.map);
         new.event_jump_map_number[1].set(self.last_map);
+        // The save has these again, always the same.
+        new.rooms_when_saved = [self.room, self.last_room, self.map, self.last_map].map(Into::into);
+        new.item_map_room.set(self.room);
+        new.shown_chapter = self.chapter.max(1);
         new.spawn_point = self.spawn_point;
         new.last_spawn_point = self.last_spawn_point;
         new.battle_scene_group = self.scene_group;

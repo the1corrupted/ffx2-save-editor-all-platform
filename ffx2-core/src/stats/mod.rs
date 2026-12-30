@@ -7,6 +7,7 @@
 
 mod data;
 
+use crate::abilities;
 use crate::fields::{self, Value, CHARACTERS};
 use crate::inventory::{Bag, ACCESSORIES};
 use crate::layout::Character;
@@ -56,6 +57,72 @@ impl Growth {
                 level * a / 10 + div(level, b) + c - div(square, 16 * d * e)
             }
         })
+    }
+}
+
+/// The stats that a dressphere gives at a level, in the order of `STATS`, without gear.
+pub(crate) fn at_level(dressphere: usize, level: u8) -> Option<[u32; 10]> {
+    Some(data::GROWTH.get(dressphere)?.at(level.into()).map(|n| n.max(1) as u32))
+}
+
+/// The stats of a part of a special dressphere, as character 3 to 8 counted from 0. It has the level of its girl. The first six
+/// stats are 24% higher than the tables say, in all 1,056 records of saves that weren't made for tests. That Double HP doubles is
+/// from its name. Triple HP is seen.
+fn part_stats(save: &Save, character: usize) -> Option<[u32; 10]> {
+    let sphere = *abilities::PARTS.get(character.checked_sub(3)?)?;
+    let level = save.party.get(abilities::owner(character))?.level;
+    let knows = |name: &str| {
+        let mut lessons = abilities::LESSONS[sphere].iter().map(|l| l.ability);
+        lessons.any(|id| abilities::need_name(id) == name && abilities::learned(save, character, id))
+    };
+    let times = [("Triple HP", 3), ("Double HP", 2)].iter().find(|t| knows(t.0)).map_or(1, |t| t.1);
+    let most = if knows("Break HP Limit") { 99_999 } else { 9_999 };
+    let mut out = at_level(sphere, level)?;
+    for (i, stat) in out.iter_mut().enumerate() {
+        *stat = match i {
+            0 => (*stat * 124 / 100 * times).min(most),
+            1 => (*stat * 124 / 100).min(999),
+            2..=5 => (*stat * 124 / 100).min(255),
+            _ => (*stat).min(255),
+        };
+    }
+    Some(out)
+}
+
+/// Whether a part of a special dressphere has the stats that the game works out. False for anyone else.
+pub(crate) fn part_agrees(save: &Save, character: usize) -> bool {
+    part_stats(save, character).is_some_and(|s| {
+        let c = &save.guests[character - 3];
+        stored(c) == s && c.level == save.party[abilities::owner(character)].level
+    })
+}
+
+/// Give a part of a special dressphere the level of its girl and the stats that go with it.
+pub(crate) fn settle_part(save: &mut Save, character: usize) {
+    let Some(stats) = part_stats(save, character) else { return };
+    let level = save.party[abilities::owner(character)].level;
+    let c = &mut save.guests[character - 3];
+    store(c, stats);
+    c.level = level;
+    (c.hp, c.mp) = (c.max_hp, c.max_mp);
+}
+
+/// Give one of the other characters these stats.
+pub(crate) fn store(c: &mut Character, stats: [u32; 10]) {
+    c.max_hp.set(stats[0]);
+    c.max_mp.set(stats[1]);
+    let small = [
+        &mut c.strength,
+        &mut c.defense,
+        &mut c.magic,
+        &mut c.magic_defense,
+        &mut c.agility,
+        &mut c.accuracy,
+        &mut c.evasion,
+        &mut c.luck,
+    ];
+    for (stat, value) in small.into_iter().zip(&stats[2..]) {
+        *stat = *value as u8;
     }
 }
 
@@ -221,12 +288,16 @@ pub fn set_level(save: &mut Save, who: usize, level: u32) -> Result<(), String> 
     }
     let start = if level == 1 { 0 } else { level_end(who, level - 1) };
     let end = if level == MAX_LEVEL { u32::MAX } else { level_end(who, level) - 1 };
+    let parts: Vec<_> = (3..abilities::LEARNERS).filter(|&c| abilities::owner(c) == who).collect();
+    let agreed: Vec<_> = parts.into_iter().filter(|&c| part_agrees(save, c)).collect();
     change(save, who, |save| {
         write(save, who, "level", level)?;
         write(save, who, "experience", save.party[who].experience.get().clamp(start, end))?;
         // The game has 0 here at the last level.
         write(save, who, "next_level_exp", if level == MAX_LEVEL { 0 } else { end + 1 })
-    })
+    })?;
+    agreed.into_iter().for_each(|c| settle_part(save, c));
+    Ok(())
 }
 
 /// Set the experience, with the level that belongs to it.
@@ -310,6 +381,16 @@ mod tests {
 
     fn totals(save: &Save, who: usize) -> [u32; 10] {
         parts(save, who).unwrap().map(|p| p.total)
+    }
+
+    #[test]
+    fn the_parts_of_special_dresspheres_go_up_with_their_girl() {
+        for mut save in [crate::fixtures::pc(), crate::fixtures::switch()] {
+            assert!((3..9).all(|c| part_agrees(&save, c)));
+            set_level(&mut save, 1, 40).unwrap();
+            assert!((3..9).all(|c| part_agrees(&save, c)));
+            assert_eq!([2, 3].map(|g| save.guests[g].level), [40, 40]);
+        }
     }
 
     #[test]

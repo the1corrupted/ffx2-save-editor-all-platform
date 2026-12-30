@@ -6,6 +6,7 @@ mod data;
 use crate::layout::{AbilityPoints, SaveData};
 use crate::names;
 use crate::save::Save;
+use crate::stats;
 use zerocopy::little_endian::U16;
 
 pub use data::{ABILITIES, LESSONS, ONLY};
@@ -61,7 +62,33 @@ fn slot_mut(lists: &mut AbilityPoints, id: u16) -> Option<&mut U16> {
     }
 }
 
-/// The points that Yuna, Rikku or Paine (0 to 2) has for an ability.
+/// Which of the 23 characters has the points that a girl (0 to 2) earns on a dressphere. The parts of special dresspheres are
+/// characters of their own. In 175 of 182 saves looked at, their abilities have points there and never under the girl. The others
+/// were made for tests.
+pub fn record(who: usize, sphere: usize) -> usize {
+    PARTS.iter().position(|&s| s == sphere).map_or(who, |part| part + 3)
+}
+
+/// The girl that one of the first nine characters belongs to.
+pub fn owner(character: usize) -> usize {
+    character.checked_sub(3).map_or(character, |part| part / 2)
+}
+
+/// What to call one of the first nine characters.
+pub fn character_name(character: usize) -> String {
+    let girl = crate::fields::CHARACTERS.get(owner(character)).copied().unwrap_or("?");
+    match character.checked_sub(3).and_then(|part| PARTS.get(part)) {
+        Some(&sphere) => format!("{girl}'s {}", names::DRESSPHERES[sphere]),
+        None => girl.into(),
+    }
+}
+
+/// The parts beside special dresspheres, in the order in which they are characters 4 to 9.
+pub(crate) const PARTS: [usize; 6] = [16, 17, 19, 20, 22, 23];
+/// How many characters have ability points of their own.
+pub const LEARNERS: usize = 3 + PARTS.len();
+
+/// The points that one of the first nine characters has for an ability, see `record`.
 pub fn points(save: &SaveData, who: usize, id: u16) -> u16 {
     save.ability_points.get(who).and_then(|lists| slot(lists, id)).map_or(0, |v| v.get())
 }
@@ -77,7 +104,9 @@ pub fn learned(save: &SaveData, who: usize, id: u16) -> bool {
 }
 
 /// The numbers of the dresspheres that Yuna, Rikku or Paine (0 to 2) can learn from, special ones and their parts included.
+/// The parts can learn all that their girl can, and know from the start what she does.
 pub fn spheres(who: usize) -> impl Iterator<Item = usize> {
+    let who = owner(who);
     (1..LESSONS.len()).filter(move |&i| ONLY[i].is_none_or(|only| only == who))
 }
 
@@ -112,6 +141,7 @@ fn to_learn(sphere: usize) -> impl Iterator<Item = &'static Lesson> {
 
 /// How many abilities of a dressphere she has learned, and how many it has.
 pub fn progress(save: &SaveData, who: usize, sphere: usize) -> (usize, usize) {
+    let who = record(who, sphere);
     let known = to_learn(sphere).filter(|l| l.start || learned(save, who, l.ability)).count();
     (known, to_learn(sphere).count())
 }
@@ -119,7 +149,9 @@ pub fn progress(save: &SaveData, who: usize, sphere: usize) -> (usize, usize) {
 /// Learn an ability of a dressphere, and first what it needs: other abilities, or key items for the party. Points that are there
 /// already are never taken away.
 pub fn learn(save: &mut Save, who: usize, sphere: usize, id: u16) -> Result<(), String> {
+    let who = record(who, sphere);
     let mut new = save.clone();
+    let stats_agree = stats::part_agrees(save, who);
     let mut open = vec![id];
     let mut done = Vec::new();
     while let Some(id) = open.pop() {
@@ -138,12 +170,27 @@ pub fn learn(save: &mut Save, who: usize, sphere: usize, id: u16) -> Result<(), 
         let here = to_learn(sphere).find(|l| l.ability == id);
         open.extend(here.or_else(|| lessons(who, id).map(|(_, l)| l).next()).into_iter().flat_map(|l| l.needs));
     }
+    if stats_agree {
+        stats::settle_part(&mut new, who);
+    }
     *save = new;
     Ok(())
 }
 
-/// Take an ability away, and with it what can't be had without. What was out of order before stays as it is.
-pub fn forget(save: &mut Save, who: usize, id: u16) -> Result<(), String> {
+/// Set the points towards an ability of a dressphere.
+pub fn put_points(save: &mut Save, who: usize, sphere: usize, id: u16, points: u16) -> Result<(), String> {
+    let who = record(who, sphere);
+    let stats_agree = stats::part_agrees(save, who);
+    set_points(save, who, id, points)?;
+    if stats_agree {
+        stats::settle_part(save, who);
+    }
+    Ok(())
+}
+
+/// Take an ability of a dressphere away, and with it what can't be had without. What was out of order before stays as it is.
+pub fn forget(save: &mut Save, who: usize, sphere: usize, id: u16) -> Result<(), String> {
+    let who = record(who, sphere);
     if lessons(who, id).any(|(_, l)| l.start) {
         return Err(format!("{} is known from the start", need_name(id)));
     }
@@ -152,6 +199,7 @@ pub fn forget(save: &mut Save, who: usize, id: u16) -> Result<(), String> {
         ABILITIES.iter().filter(has).filter(|a| missing(save, who, a.id).is_empty()).map(|a| a.id).collect()
     };
     let mut new = save.clone();
+    let stats_agree = stats::part_agrees(save, who);
     let mut before = in_order(&new);
     set_points(&mut new, who, id, 0)?;
     loop {
@@ -166,6 +214,9 @@ pub fn forget(save: &mut Save, who: usize, id: u16) -> Result<(), String> {
         }
         before = after;
     }
+    if stats_agree {
+        stats::settle_part(&mut new, who);
+    }
     *save = new;
     Ok(())
 }
@@ -174,7 +225,7 @@ pub fn forget(save: &mut Save, who: usize, id: u16) -> Result<(), String> {
 pub fn master(save: &mut Save, who: usize, sphere: usize) -> Result<(), String> {
     let mut new = save.clone();
     to_learn(sphere).try_for_each(|l| learn(&mut new, who, sphere, l.ability))?;
-    fix_learning(&mut new, who)?;
+    fix_learning(&mut new, record(who, sphere))?;
     *save = new;
     Ok(())
 }
@@ -218,6 +269,7 @@ pub fn tree(sphere: usize) -> Vec<Spot> {
 
 /// What an ability still needs before she can learn it on this dressphere.
 pub fn unmet(save: &SaveData, who: usize, sphere: usize, id: u16) -> Vec<u16> {
+    let who = record(who, sphere);
     let needs = to_learn(sphere).find(|l| l.ability == id).map_or(&[][..], |l| l.needs);
     needs.iter().copied().filter(|&n| !met(save, who, n)).collect()
 }
@@ -247,7 +299,8 @@ pub fn odd(save: &SaveData, who: usize, oddity: Oddity) -> Vec<&'static Ability>
             return false;
         }
         let start = lessons(who, a.id).any(|(_, l)| l.start);
-        let hers = lessons(who, a.id).next().is_some();
+        // The parts of a special dressphere learn for themselves, but she knows what they start with.
+        let hers = start || lessons(who, a.id).any(|(s, _)| record(who, s) == who);
         match oddity {
             Oddity::NotHers => !hers,
             Oddity::StartMissing => start,
@@ -323,7 +376,7 @@ fn lessons_in_row(who: usize, row: usize) -> &'static [Lesson] {
 
 /// The ability that a girl learns next on a dressphere.
 pub fn learning(save: &SaveData, who: usize, sphere: usize) -> Option<u16> {
-    let at = who * names::DRESSPHERES.len() + names::learning_row(sphere);
+    let at = record(who, sphere) * names::DRESSPHERES.len() + names::learning_row(sphere);
     save.learning.get(at).map(|v| v.get()).filter(|&id| to_learn(sphere).any(|l| l.ability == id))
 }
 
@@ -332,6 +385,7 @@ pub fn set_learning(save: &mut Save, who: usize, sphere: usize, id: u16) -> Resu
     if !spheres(who).any(|s| s == sphere) || !to_learn(sphere).any(|l| l.ability == id) {
         return Err(format!("{} isn't on this dressphere", need_name(id)));
     }
+    let who = record(who, sphere);
     if !missing(save, who, id).is_empty() {
         return Err(format!("{} needs something else first", need_name(id)));
     }
@@ -407,8 +461,8 @@ mod tests {
                     for l in
                         LESSONS[sphere].iter().filter(|l| !l.start && !lessons(who, l.ability).any(|(_, l)| l.start))
                     {
-                        forget(&mut s, who, l.ability).unwrap();
-                        assert!(!learned(&s, who, l.ability));
+                        forget(&mut s, who, sphere, l.ability).unwrap();
+                        assert!(!learned(&s, record(who, sphere), l.ability));
                     }
                     assert!(progress(&s, who, sphere).0 <= start.0);
                 }
@@ -419,9 +473,23 @@ mod tests {
         let (before, excalibur) = (progress(&s, 2, 4).0, 0x306E);
         learn(&mut s, 2, 4, excalibur).unwrap();
         assert_eq!(progress(&s, 2, 4).0, before + 6);
-        forget(&mut s, 2, LESSONS[4].iter().find(|l| need_name(l.ability) == "Ice Brand").unwrap().ability).unwrap();
+        forget(&mut s, 2, 4, LESSONS[4].iter().find(|l| need_name(l.ability) == "Ice Brand").unwrap().ability).unwrap();
         assert_eq!(progress(&s, 2, 4).0, before + 3);
-        assert!(forget(&mut s, 2, 0x302c).is_err() || !lessons(2, 0x302c).any(|(_, l)| l.start));
+        assert!(forget(&mut s, 2, 4, 0x302c).is_err() || !lessons(2, 0x302c).any(|(_, l)| l.start));
+    }
+
+    #[test]
+    fn the_parts_of_a_special_dressphere_learn_for_themselves() {
+        let mut s = switch();
+        let triple = LESSONS[17].iter().find(|l| need_name(l.ability) == "Triple HP").unwrap().ability;
+        let (girl, hp) = (s.ability_points[0].commands, s.guests[1].max_hp.get());
+        learn(&mut s, 0, 17, triple).unwrap();
+        assert!(learned(&s, 4, triple) && !learned(&s, 0, triple) && !learned(&s, 3, triple));
+        assert!(s.ability_points[0].commands == girl);
+        assert_eq!((s.guests[1].max_hp.get(), s.guests[1].hp.get()), (3 * hp, 3 * hp));
+        assert_eq!((character_name(4).as_str(), owner(4)), ("Yuna's Left Pistil", 0));
+        forget(&mut s, 0, 17, triple).unwrap();
+        assert_eq!(s.guests[1].max_hp.get(), 2 * hp);
     }
 
     #[test]

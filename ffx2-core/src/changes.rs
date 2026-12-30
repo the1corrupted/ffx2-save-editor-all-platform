@@ -38,7 +38,8 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
             known.grid_spheres[grid] = new.grid_spheres[grid];
         }
     }
-    for (who, name) in fields::CHARACTERS.iter().enumerate() {
+    for who in 0..abilities::LEARNERS {
+        let name = abilities::character_name(who);
         let points = |save, id| abilities::points(save, who, id);
         let changed: Vec<_> = abilities::ABILITIES.iter().filter(|a| points(old, a.id) != points(new, a.id)).collect();
         if changed.len() > 3 {
@@ -50,6 +51,8 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         for a in changed {
             let _ = abilities::set_points(&mut known, who, a.id, points(new, a.id));
         }
+    }
+    for who in 0..fields::CHARACTERS.len() {
         // This follows the dressphere, which has a line already.
         let (c, worn) = (&new.party[who], &mut known.party[who]);
         if c.previous_dressphere == c.dressphere {

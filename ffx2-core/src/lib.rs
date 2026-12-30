@@ -17,6 +17,7 @@ pub mod garment_grids;
 pub mod inventory;
 pub mod layout;
 pub mod names;
+pub mod new_save;
 pub mod received;
 pub mod save;
 pub mod saves_folder;
