@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn what_has_a_field_is_left_out() {
-        let people = |f: &&fields::Field| f.name.starts_with("people_met");
+        let people = |f: &&fields::Field| f.name.starts_with("people_met") || f.name.starts_with("tales_complete");
         assert!(fields::all().iter().filter(|f| !people(f)).all(|f| at(f.offset).is_none()));
         // Gil on the load screen, the first item, and the checksum.
         assert!([0x14, 0x7980, 0x16268].into_iter().all(|o| at(o).is_none()));

@@ -7,7 +7,7 @@ use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, garment_grids, names, settings, stats, story};
+use crate::{abilities, crc, garment_grids, names, settings, stats, story, tales};
 use std::mem::offset_of;
 use std::ops::Range;
 
@@ -160,8 +160,9 @@ impl Diff<'_> {
     }
 
     fn fields(&mut self) -> Result<(), String> {
-        // `computer` lists the people by name.
-        for f in fields::all().iter().filter(|f| !span!(people_met).contains(&f.offset)) {
+        // `computer` lists the people and the fiend tales by name.
+        let by_name = |at: usize| span!(people_met).contains(&at) || span!(tales_complete).contains(&at);
+        for f in fields::all().iter().filter(|f| !by_name(f.offset)) {
             let size = f.kind.size();
             self.see(f.offset..f.offset + size);
             if let Some(copy) = f.header_copy {
@@ -348,7 +349,7 @@ impl Diff<'_> {
         Ok(())
     }
 
-    /// The monsters and people that the computer on the airship knows.
+    /// The monsters, fiend tales and people that the computer on the airship knows.
     fn computer(&mut self) -> Result<(), String> {
         for (i, m) in bestiary::MONSTERS.iter().enumerate() {
             let rank = |save| -> Result<usize, String> {
@@ -367,6 +368,11 @@ impl Diff<'_> {
             if a != b {
                 let text = format!("{}: {} to {}", m.name, RANKS[a], RANKS[b]);
                 self.add("Monsters", Sign::of(a, b), text, Some(What::Monster(i)));
+            }
+        }
+        for (i, t) in tales::TALES.iter().enumerate() {
+            if let Some(on) = self.bit(span!(tales_complete).start, t.bit)? {
+                self.add("Fiend tales", Sign::of(!on, on), t.name.into(), Some(What::Tale(i)));
             }
         }
         self.switches("Profiles", span!(people_met).start, &bestiary::PEOPLE, What::Person)

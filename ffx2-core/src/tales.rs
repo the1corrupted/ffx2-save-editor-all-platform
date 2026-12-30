@@ -5,7 +5,7 @@ use crate::save::Save;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tale {
-    bit: usize,
+    pub(crate) bit: usize,
     /// The creature.
     pub name: &'static str,
     /// What the tale can bring, as well as its story.

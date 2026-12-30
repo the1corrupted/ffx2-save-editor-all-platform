@@ -3,6 +3,8 @@
 //! The game counts the assemblies, and works out the three levels from them when the party comes near the machina. So a
 //! level that is changed by itself would not last.
 
+use crate::fields::Field;
+use crate::layout::span;
 use crate::save::Save;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -34,6 +36,14 @@ impl Side {
             "experiment_special" => Some(Side::Special),
             _ => None,
         }
+    }
+
+    /// The side that a level or a count of assemblies belongs to.
+    pub(crate) fn of_field(f: &Field) -> Option<Side> {
+        let parts = span!(machina_parts);
+        let part =
+            parts.contains(&f.offset).then(|| Side::ALL[(f.offset - parts.start) * Side::ALL.len() / parts.len()]);
+        part.or_else(|| Side::of(&f.name))
     }
 
     pub fn label(self) -> &'static str {
@@ -68,13 +78,22 @@ pub fn level(save: &Save, side: Side) -> u32 {
     }
 }
 
+/// Make one side the same in `to`. Its level can be behind its assemblies.
+pub(crate) fn copy(from: &Save, to: &mut Save, side: Side) {
+    set_parts(to, side, parts(from, side));
+    store_level(to, side, level(from, side));
+}
+
 /// Set how many assemblies of each kind were found, and the level that comes from them.
 pub fn set_parts(save: &mut Save, side: Side, parts: [u16; 3]) {
     let from = side as usize * 3;
     for (to, n) in save.machina_parts[from..].iter_mut().zip(parts) {
         to.set(n);
     }
-    let level = level_of(parts);
+    store_level(save, side, level_of(parts));
+}
+
+fn store_level(save: &mut Save, side: Side, level: u32) {
     match side {
         Side::Attack => save.experiment_attack.set(level),
         Side::Defense => save.experiment_defense.set(level),
