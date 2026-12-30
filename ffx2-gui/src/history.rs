@@ -106,7 +106,7 @@ impl History {
 impl App {
     /// Make a step of what was edited. A drag is one step, so this waits for its end.
     pub fn record(&mut self, ctx: &egui::Context) {
-        if let Some(s) = self.session.as_ref().filter(|_| !ctx.input(|i| i.pointer.any_down())) {
+        if let Some(s) = self.session.as_ref().filter(|_| !self.busy && !ctx.input(|i| i.pointer.any_down())) {
             self.history.record(&s.file.save);
         }
     }

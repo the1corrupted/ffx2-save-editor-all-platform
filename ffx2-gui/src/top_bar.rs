@@ -1,10 +1,11 @@
 //! The top of the main window: a row for the app and its files, one for the open save, and one for the tabs.
 
 use crate::widgets::{self, ACCENT, MUTED, OK, WARN};
-use crate::{misc_tab, warnings, App, Tab};
+use crate::{chapter_window, misc_tab, warnings, App, Tab};
 use eframe::egui::{self, Color32, RichText};
 use ffx2_core::fields;
 use ffx2_core::format::Platform;
+use ffx2_core::names::SAVE_PLACES;
 use ffx2_core::save::CrcStatus;
 use ffx2_core::story;
 
@@ -54,6 +55,7 @@ impl App {
             let folder = self.saves_folder.clone();
             self.pick_file(folder.as_deref());
         }
+        widgets::drop_menu(ui, "New", |ui| self.new_menu(ui));
         let has = self.session.is_some();
         let save = ui.add_enabled(self.unsaved(), egui::Button::new("Save"));
         if save.on_hover_text("Ctrl+S. A .bak of the original is kept the first time.").clicked() {
@@ -67,16 +69,17 @@ impl App {
                 let from = self.session.as_ref().map(|s| s.file.platform());
                 for p in [Platform::Pc, Platform::Switch] {
                     if ui.add_enabled(Some(p) != from, egui::Button::new(p.name())).clicked() {
-                        ui.close_menu();
+                        ui.close();
                         self.export(p);
                     }
                 }
             });
         });
-        let compare = ui.add_enabled(has, egui::Button::new("Compare…"));
-        if compare.on_hover_text("See what differs between this file and another save").clicked() {
+        let details = ui.add_enabled(has, egui::Button::new("Details…"));
+        if details.on_hover_text("See what differs between this file and another save, and copy from it").clicked() {
             self.compare.open = !self.compare.open;
         }
+        ui.add_enabled_ui(has, |ui| chapter_window::button(ui, &mut self.chapters));
     }
 
     /// The right end of the top row, from right to left. Files stay on the left, so nothing that takes edits back is
@@ -84,6 +87,9 @@ impl App {
     fn bar_end(&mut self, ui: &mut egui::Ui) {
         if ui.button("About").on_hover_text("Version, licence and third-party notices").clicked() {
             self.show_about = !self.show_about;
+        }
+        if ui.button("Help").on_hover_text("How the editor behaves, one topic for each tab and window").clicked() {
+            self.help.open = !self.help.open;
         }
         widgets::divider(ui);
         let revert = ui.add_enabled(self.session.is_some(), egui::Button::new("Revert"));
@@ -146,6 +152,12 @@ impl App {
         ui.separator();
         if let Ok(fields::Value::Int(t)) = fields::find("play_time_seconds").and_then(|f| f.read(save)) {
             ui.label(RichText::new(format!("Play time: {}", misc_tab::clock(t))).color(MUTED));
+        }
+        ui.separator();
+        let place = fields::find("save_place").and_then(|f| f.read(save));
+        if let Ok(fields::Value::Int(place)) = place {
+            let place = SAVE_PLACES.get(place as usize).unwrap_or(&"?");
+            ui.label(RichText::new(format!("Saved at: {place}")).color(MUTED));
         }
         ui.separator();
         if let Ok(p) = story::percent(save) {

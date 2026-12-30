@@ -1,8 +1,11 @@
-//! Story tab: the scenes that count toward completion, and the events later scenes depend on.
+//! Story tab: the scenes that count toward completion, the choices that decide a result, and the events later scenes depend on.
 
+use crate::chains_view::{self, Filter};
+use crate::records_view;
 use crate::widgets::{card, cell, chips, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::save::Save;
+use ffx2_core::story::chains::{self, Part};
 use ffx2_core::story::{self, Scene, EVENTS, SCENES};
 
 /// Stands for every chapter number above 5.
@@ -14,6 +17,13 @@ enum Show {
     All,
     Seen,
     Unseen,
+    Paths,
+    Side,
+    Goals,
+    Chests,
+    Monsters,
+    People,
+    Tales,
     Events,
 }
 
@@ -23,26 +33,47 @@ pub struct State {
     chapter: u8,
     show: Show,
     search: String,
+    /// Say what the steps and results are.
+    spoilers: bool,
 }
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let seen = story::seen_count(save)?;
     ui.add_space(4.0);
-    ui.horizontal_wrapped(|ui| {
-        let mut chapters = vec![(0, "All chapters".to_string())];
-        // Scenes that need a certain choice in an earlier chapter have numbers above 5.
-        chapters.extend([1, 2, 3, 4, 5, OTHER].map(|c| {
-            let all = SCENES.iter().filter(|s| s.chapter.min(OTHER) == c);
-            let seen = all.clone().filter(|s| s.seen(save) == Ok(true)).count();
-            let name = if c == OTHER { "Other choices".into() } else { format!("Chapter {c}") };
-            (c, format!("{name} ({seen}/{})", all.count()))
-        }));
-        chips(ui, &mut st.chapter, &chapters);
+    // The other pages have no chapters.
+    let by_chapter = !matches!(st.show, Show::Goals | Show::Monsters | Show::People | Show::Tales);
+    ui.add_enabled_ui(by_chapter, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            let mut chapters = vec![(0, "All chapters".to_string())];
+            // Scenes that need a certain choice in an earlier chapter have numbers above 5.
+            chapters.extend([1, 2, 3, 4, 5, OTHER].map(|c| {
+                let all = SCENES.iter().filter(|s| s.chapter.min(OTHER) == c);
+                let seen = all.clone().filter(|s| s.seen(save) == Ok(true)).count();
+                let name = if c == OTHER { "Other choices".into() } else { format!("Chapter {c}") };
+                (c, format!("{name} ({seen}/{})", all.count()))
+            }));
+            chips(ui, &mut st.chapter, &chapters);
+        })
     });
     ui.horizontal_wrapped(|ui| {
-        let show = [(Show::All, "All"), (Show::Seen, "Seen"), (Show::Unseen, "Not seen"), (Show::Events, "Events")];
+        let show = [
+            (Show::All, "All"),
+            (Show::Seen, "Seen"),
+            (Show::Unseen, "Not seen"),
+            (Show::Paths, "Story paths"),
+            (Show::Side, "Side content"),
+            (Show::Goals, "Goals"),
+            (Show::Chests, "Chests"),
+            (Show::Monsters, "Monsters"),
+            (Show::People, "People"),
+            (Show::Tales, "Fiend tales"),
+            (Show::Events, "Events"),
+        ];
         chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
         ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or line…").desired_width(220.0));
+        if !matches!(st.show, Show::All | Show::Seen | Show::Unseen | Show::Monsters) {
+            ui.checkbox(&mut st.spoilers, "Show spoilers");
+        }
     });
     ui.add_space(4.0);
     let q = st.search.to_lowercase();
@@ -50,8 +81,24 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         (st.chapter == 0 || st.chapter == chapter.min(OTHER))
             && (place.to_lowercase().contains(&q) || text.to_lowercase().contains(&q))
     };
+    let part = match st.show {
+        Show::Paths => Some(Part::Story),
+        Show::Side => Some(Part::Side),
+        _ => None,
+    };
+    if let Some(part) = part {
+        return chains_view::show(ui, save, part, &Filter { chapter: st.chapter, search: &q, spoilers: st.spoilers });
+    }
+    match st.show {
+        Show::Goals => return records_view::goals(ui, save, &q, st.spoilers),
+        Show::Chests => return records_view::chests(ui, save, st.chapter, &q, st.spoilers),
+        Show::Monsters => return records_view::monsters(ui, save, &q),
+        Show::People => return records_view::people(ui, save, &q, st.spoilers),
+        Show::Tales => return records_view::tales(ui, save, &q, st.spoilers),
+        _ => {}
+    }
     if st.show == Show::Events {
-        return events(ui, save, fits);
+        return events(ui, save, st.spoilers, fits);
     }
     let shown: Vec<&Scene> = SCENES
         .iter()
@@ -84,14 +131,18 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     result
 }
 
-fn events(ui: &mut Ui, save: &mut Save, fits: impl Fn(u8, &str, &str) -> bool) -> Result<(), String> {
+fn events(ui: &mut Ui, save: &mut Save, spoilers: bool, fits: impl Fn(u8, &str, &str) -> bool) -> Result<(), String> {
     let mut result = Ok(());
     card(ui, "Events", "later scenes depend on these; untested", |ui| {
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-            for e in EVENTS.iter().filter(|e| fits(e.chapter, e.place, e.text)) {
+            for e in EVENTS {
+                let text = if spoilers { e.text.into() } else { chains::without_spoilers(e) };
+                if !fits(e.chapter, e.place, &text) {
+                    continue;
+                }
                 let mut on = e.happened(save) == Ok(true);
-                if line(ui, &mut on, e.chapter, e.place, e.text) {
-                    result = e.set_happened(save, on);
+                if line(ui, &mut on, e.chapter, e.place, &text) {
+                    result = chains::set_event(save, e, on);
                 }
             }
         });

@@ -1,12 +1,16 @@
 //! The command-line tool, `ffx2-save-editor`. Run it without arguments for its commands.
 
+use ffx2_core::abilities;
+use ffx2_core::auto_build;
 use ffx2_core::compare::compare;
 use ffx2_core::fields::{self, character_name, CHARACTERS};
 use ffx2_core::format::{Platform, SaveFile};
 use ffx2_core::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use ffx2_core::names;
+use ffx2_core::new_save;
 use ffx2_core::save::{CrcStatus, Save};
-use ffx2_core::story;
+use ffx2_core::stats;
+use ffx2_core::story::{self, points};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -23,6 +27,7 @@ look:
   key-items <file>                 key items
   story <file> [seen|unseen]       the 525 scenes that count toward completion
   compare <before> <after>         everything that differs, with the address of what is unknown
+  points <file>                    the 152 points of the story, and where the save is
 
 change:
   set <file> <field> <value>       e.g. set ffx2_001 gil 50000
@@ -31,8 +36,16 @@ change:
   dressphere <file> <name> <count>
   garment-grid <file> <name> <0|1>
   key-item <file> <name> <0|1>
+  level <file> <who> <1 to 99>     the experience and stats follow
+  learn <file> <who> <dressphere> [ability]   one ability with what it needs, or all of them
   scene <file> <id> <0|1>          mark a scene as unseen or seen; `story` lists the ids
+  skip <file> <point> [build]      move to a point of the story, and with build raise the party to it
+  auto-build <file>                raise the party to the point where the save is; nothing goes down
+  new-game-plus <file> -o <path>   the same party back at the start
   convert <file> <pc|switch> -o <path>
+
+make:
+  new <file>                       a new save at the first point of the story
 
 A change is written to the file itself, and its original is kept as <file>.bak. With -o it goes to
 another file instead. --force changes a save whose checksum doesn't match, and lets -o replace a file.";
@@ -174,9 +187,47 @@ fn look(cmd: &str, args: &[&str], file: &SaveFile) -> Result<bool, String> {
             let c = compare(s, &SaveFile::open(Path::new(other))?.save)?;
             print!("{}", if c.is_empty() { "no differences\n".into() } else { c.text() });
         }
+        ("points", []) => {
+            let here = points::closest(s);
+            for (i, p) in points::all().iter().enumerate() {
+                let mark = if here == Some(i) { '>' } else { ' ' };
+                let place = if p.spoiler { "(a spoiler)" } else { p.place() };
+                let levels = auto_build::goal(p).levels.map(|l| l.to_string()).join("/");
+                println!("{mark} {:>3}  ch{}  level {levels:<8}  {place}", p.number, p.chapter);
+            }
+        }
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+fn point(number: &str) -> Result<&'static points::Point, String> {
+    let found = number.parse().ok().and_then(|n: u8| points::all().iter().find(|p| p.number == n));
+    found.ok_or_else(|| format!("no point '{number}'. `points` lists them"))
+}
+
+fn build(s: &mut Save, point: &points::Point) -> Result<(), String> {
+    let added = auto_build::apply(s, point)?;
+    if added.is_empty() {
+        println!("the party is already up to point {}", point.number);
+    }
+    for (who, name) in CHARACTERS.iter().enumerate() {
+        if let Some((from, to)) = added.levels[who] {
+            println!("{name}: level {from} to {to}");
+        }
+        if added.points[who] > 0 {
+            println!("{name}: {} AP, learned {}", added.points[who], added.learned[who].join(", "));
+        }
+    }
+    println!(
+        "{} gil, {} kinds of items, {} dresspheres, {} garment grids and {} accessories added",
+        added.gil,
+        added.items.len(),
+        added.spheres.len(),
+        added.grids.len(),
+        added.accessories.len()
+    );
+    Ok(())
 }
 
 /// Commands that change the save. Returns false if `cmd` isn't one.
@@ -193,10 +244,39 @@ fn change(cmd: &str, args: &[&str], s: &mut Save) -> Result<bool, String> {
             inventory::set_garment_grid(s, index_of(&names::GARMENT_GRIDS, name)?, on_off(on)?)?
         }
         ("key-item", [name, on]) => inventory::set_key_item(s, index_of(&names::KEY_ITEMS, name)?, on_off(on)?)?,
+        ("level", [who, level]) => {
+            let level = level.parse().map_err(|_| format!("bad level '{level}'"))?;
+            stats::set_level(s, index_of(&CHARACTERS, who)?, level)?;
+        }
+        ("learn", [who, sphere, ability @ ..]) if ability.len() < 2 => {
+            let (who, sphere) = (index_of(&CHARACTERS, who)?, index_of(&names::DRESSPHERES, sphere)?);
+            if !abilities::spheres(who).any(|s| s == sphere) {
+                return Err(format!("{} can't wear {}", CHARACTERS[who], names::DRESSPHERES[sphere]));
+            }
+            match ability {
+                [name] => {
+                    let ids = abilities::LESSONS[sphere].iter().map(|l| l.ability);
+                    let id = ids.filter_map(abilities::ability).find(|a| a.name.eq_ignore_ascii_case(name));
+                    let id = id.ok_or_else(|| format!("{} has no '{name}'", names::DRESSPHERES[sphere]))?.id;
+                    abilities::learn(s, who, sphere, id)?;
+                }
+                _ => abilities::master(s, who, sphere)?,
+            }
+        }
         ("scene", [id, on]) => {
             let i = id.parse::<usize>().ok().and_then(|i| i.checked_sub(1));
             let scene = i.and_then(|i| story::SCENES.get(i)).ok_or_else(|| format!("no scene '{id}'"))?;
             scene.set_seen(s, on_off(on)?)?;
+        }
+        ("skip", [to]) => point(to)?.apply(s)?,
+        ("skip", [to, "build"]) => {
+            let point = point(to)?;
+            point.apply(s)?;
+            build(s, point)?;
+        }
+        ("auto-build", []) => {
+            let here = points::closest(s).ok_or("the save has finished the story, so there is no point to go by")?;
+            build(s, &points::all()[here])?;
         }
         _ => return Ok(false),
     }
@@ -219,6 +299,11 @@ fn run() -> Result<(), String> {
         return Ok(());
     };
     let path = Path::new(path);
+    if let ("new", []) = (*cmd, args) {
+        new_save::write_new(path, &SaveFile::for_pc(new_save::create()?))?;
+        println!("wrote {}", path.display());
+        return Ok(());
+    }
     let mut file = SaveFile::open(path)?;
     if look(cmd, args, &file)? {
         return Ok(());
@@ -235,6 +320,11 @@ fn run() -> Result<(), String> {
         let to = Platform::parse(to).ok_or_else(|| format!("unknown platform '{to}'"))?;
         let out = a.out.ok_or("convert needs -o <path>")?;
         return write(&file.convert(to), &out);
+    }
+    if let ("new-game-plus", []) = (*cmd, args) {
+        let out = a.out.ok_or("new-game-plus needs -o <path>")?;
+        file.save = new_save::plus(&file.save)?;
+        return write(&file, &out);
     }
     if !change(cmd, args, &mut file.save)? {
         return Err(format!(

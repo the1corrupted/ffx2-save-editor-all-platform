@@ -2,7 +2,7 @@
 
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, fields, garment_grids, names, story};
+use crate::{abilities, blitzball, crc, creatures, fields, garment_grids, names, settings, story};
 
 /// One line for each changed value, such as "Gil: 100 to 5000". Bytes that no line explains are summed up in the last.
 pub fn between(old: &Save, new: &Save) -> Vec<String> {
@@ -23,6 +23,13 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
     for (bag, what) in [(&ITEMS, "item"), (&ACCESSORIES, "accessory")] {
         bag_changes(bag, what, old, new, &mut out);
     }
+    for s in settings::SETTINGS {
+        let (a, b) = (s.text(old), s.text(new));
+        if a != b {
+            out.push(format!("{}: {a} to {b}", s.name));
+            let _ = s.set(&mut known, s.get(new));
+        }
+    }
     for (i, name) in names::DRESSPHERES.iter().enumerate() {
         if let (Ok(a), Ok(b)) = (inventory::dressphere(old, i), inventory::dressphere(new, i)) {
             if a != b {
@@ -38,7 +45,8 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
             known.grid_spheres[grid] = new.grid_spheres[grid];
         }
     }
-    for (who, name) in fields::CHARACTERS.iter().enumerate() {
+    for who in 0..abilities::LEARNERS {
+        let name = abilities::character_name(who);
         let points = |save, id| abilities::points(save, who, id);
         let changed: Vec<_> = abilities::ABILITIES.iter().filter(|a| points(old, a.id) != points(new, a.id)).collect();
         if changed.len() > 3 {
@@ -50,6 +58,8 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         for a in changed {
             let _ = abilities::set_points(&mut known, who, a.id, points(new, a.id));
         }
+    }
+    for who in 0..fields::CHARACTERS.len() {
         // This follows the dressphere, which has a line already.
         let (c, worn) = (&new.party[who], &mut known.party[who]);
         if c.previous_dressphere == c.dressphere {
@@ -68,7 +78,7 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         switch(name, inventory::key_item(old, i), inventory::key_item(new, i));
     }
     for e in story::EVENTS {
-        switch(e.text, e.happened(old), e.happened(new));
+        switch(&story::chains::without_spoilers(e), e.happened(old), e.happened(new));
     }
     let seen: Vec<_> = story::SCENES.iter().filter(|s| s.seen(old) != s.seen(new)).collect();
     match seen.as_slice() {
@@ -76,9 +86,29 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         [one] => out.push(format!("Scene {}: {}", if one.seen(new) == Ok(true) { "seen" } else { "unseen" }, one.text)),
         many => out.push(format!("{} story scenes", many.len())),
     }
-    let other = (0..SAVE_LEN).filter(|&i| known.bytes()[i] != new.bytes()[i] && !explained(i)).count();
+    let blitzball = blitzball::lines(old, new);
+    let in_blitzball = |i| !blitzball.is_empty() && blitzball::REGION.contains(&i);
+    let creatures = creatures::lines(old, new);
+    let of_creatures = creatures::explained(old, new);
+    let in_creatures = |i| of_creatures.iter().any(|r| r.contains(&i));
+    let differs = |&i: &usize| known.bytes()[i] != new.bytes()[i];
+    let other =
+        (0..SAVE_LEN).filter(differs).filter(|&i| !explained(i) && !in_blitzball(i) && !in_creatures(i)).count();
+    if creatures.len() > 6 {
+        out.push(format!("{} changes about creatures", creatures.len()));
+    } else {
+        out.extend(creatures.into_iter().map(|(_, text, _)| text));
+    }
+    if blitzball.len() > 6 {
+        out.push(format!("{} changes in blitzball", blitzball.len()));
+    } else {
+        out.extend(blitzball.into_iter().map(|(_, text)| text));
+    }
     if other > 0 {
         out.push(format!("{other} other byte{}", if other == 1 { "" } else { "s" }));
+    }
+    if out.is_empty() {
+        out.push("Copies of a value".into());
     }
     out
 }
@@ -93,6 +123,9 @@ fn bag_changes(bag: &Bag, what: &str, old: &Save, new: &Save, out: &mut Vec<Stri
     };
     let (a, b) = (counts(old), counts(new));
     let changed: Vec<_> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+    if changed.is_empty() && bag.list(old) != bag.list(new) {
+        out.push(format!("Another {what} order"));
+    }
     if changed.len() > 6 {
         out.push(format!("{} {what} counts", changed.len()));
     } else {
@@ -124,16 +157,23 @@ mod tests {
         inventory::set_key_item(&mut new, 10, true).unwrap();
         story::SCENES[20].set_seen(&mut new, true).unwrap();
         story::EVENTS[0].set_happened(&mut new, true).unwrap();
+        settings::SETTINGS[0].set(&mut new, 1).unwrap();
         new.set(0x5000 + 0x1000, &[9]).unwrap();
         new.update_crc();
         let lines = between(&old, &new);
         assert_eq!(lines[0], "Yuna Magic Defense: 32 to 40");
         assert_eq!(
-            lines[1..5],
-            ["Potion: 14 to 20", "Dark Knight dressphere: 0 to 1", "Vanguard: on", "Al Bhed Primer I: on"]
+            lines[1..6],
+            [
+                "Potion: 14 to 20",
+                "ATB Mode: Active to Wait",
+                "Dark Knight dressphere: 0 to 1",
+                "Vanguard: on",
+                "Al Bhed Primer I: on"
+            ]
         );
-        assert!(lines[6].starts_with("Scene seen: "));
-        assert_eq!((lines.len(), lines[7].as_str()), (8, "1 other byte"));
+        assert!(lines[7].starts_with("Scene seen: "));
+        assert_eq!((lines.len(), lines[8].as_str()), (9, "1 other byte"));
     }
 
     #[test]

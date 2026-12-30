@@ -120,7 +120,9 @@ impl App {
         let Some(worst) = list.first() else { return };
         let button = egui::Button::new(RichText::new("⚠ ⏷").color(Color32::BLACK)).fill(color(worst.level));
         let (mut go, mut fix) = (None, None);
-        egui::menu::menu_custom_button(ui, button, |ui| {
+        let stay_open =
+            egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        egui::containers::menu::MenuButton::from_button(button).config(stay_open).ui(ui, |ui| {
             ui.set_width(TEXT_W + FIX_W + 2.0 * ui.spacing().item_spacing.x);
             // Menus take the padding away.
             ui.spacing_mut().button_padding = egui::vec2(8.0, 5.0);
@@ -147,7 +149,7 @@ impl App {
             });
             // After a fix the list stays open for the next one.
             if go.is_some() || (fix.is_some() && list.len() == 1) {
-                ui.close_menu();
+                ui.close();
             }
         });
         if let Some(place) = go {

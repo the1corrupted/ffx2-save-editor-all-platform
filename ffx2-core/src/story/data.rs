@@ -537,20 +537,121 @@ pub const SCENES: &[Scene] = &[
     Scene { offset: 0x2862, bit: 0, chapter: 7, place: "Farplane", text: "Yuna: But you know, I'm not worried anymore. (don't do 4 whistles ch3)" },
 ];
 
+/// The events that `chains` links to each other. The addresses of the others are in the list itself.
+#[rustfmt::skip]
+mod linked {
+    use super::Event;
+
+    pub const CABIN_1: Event = Event { offset: 0x0268, bit: 0, chapter: 1, place: "Airship", text: "Slept in airship cabin Chapter 1" };
+    pub const CABIN_2: Event = Event { offset: 0x0268, bit: 1, chapter: 2, place: "Airship", text: "Slept in airship cabin Chapter 2" };
+    pub const CABIN_3: Event = Event { offset: 0x0268, bit: 2, chapter: 3, place: "Airship", text: "Slept in airship cabin Chapter 3" };
+    pub const CABIN_4: Event = Event { offset: 0x0268, bit: 3, chapter: 4, place: "Airship", text: "Slept in airship cabin Chapter 4" };
+    pub const CABIN_5: Event = Event { offset: 0x0268, bit: 4, chapter: 5, place: "Airship", text: "Slept in airship cabin Chapter 5" };
+    pub const CAMERA_1: Event = Event { offset: 0x0489, bit: 5, chapter: 1, place: "Kilika", text: "Saw HQ form Kilika man's camera Chapter 1" };
+    pub const CAMERA_3: Event = Event { offset: 0x0489, bit: 6, chapter: 3, place: "Kilika", text: "Saw HQ from Kilika man's camera Chapter 3" };
+    pub const CLASKO_INVITED: Event = Event { offset: 0x0231, bit: 6, chapter: 2, place: "Mi'ihen", text: "Let Clasko join airship" };
+    pub const OAKA_ABOARD: Event = Event { offset: 0x0388, bit: 7, chapter: 1, place: "Macalania", text: "Allowed O'aka to lay low on your ship" };
+    pub const WHISTLES: Event = Event { offset: 0x0f88, bit: 1, chapter: 3, place: "Farplane", text: "Heard four whistles in the Farplane" };
+    pub const BERSERKER_WON: Event = Event { offset: 0x022d, bit: 3, chapter: 3, place: "Macalania", text: "Won six battles in a row at Lake Macalania" };
+    pub const CABIN_SCENE: Event = Event { offset: 0x024f, bit: 5, chapter: 5, place: "Airship", text: "Saw the scene for resting in the cabin in every chapter" };
+    pub const CARGO_SAVED: Event = Event { offset: 0x02b8, bit: 4, chapter: 1, place: "Moonflow", text: "Saved all of Tobli's cargo" };
+    pub const TICKETS_SOLD: Event = Event { offset: 0x02b9, bit: 0, chapter: 2, place: "Moonflow", text: "Sold all ten of Tobli's tickets" };
+    pub const EXPERIMENT_FOUGHT: Event = Event { offset: 0x0325, bit: 0, chapter: 5, place: "Djose Temple", text: "Fought the Experiment before" };
+    pub const EXPERIMENT_BEATEN: Event = Event { offset: 0x0325, bit: 4, chapter: 5, place: "Djose Temple", text: "Beat the Experiment at full strength" };
+    pub const KILIKA_TEMPLE_WATCHED: Event = Event { offset: 0x035e, bit: 6, chapter: 4, place: "Kilika", text: "Watched the last CommSphere scene in Kilika Temple" };
+    pub const KILIKA_PORT_WATCHED: Event = Event { offset: 0x0482, bit: 6, chapter: 4, place: "Kilika", text: "Watched the last CommSphere scene in Kilika Port" };
+    pub const CASE_CLOSED: Event = Event { offset: 0x042c, bit: 0, chapter: 5, place: "Mi'ihen", text: "The Mi'ihen mystery is over" };
+    pub const CULPRIT_NAMED: Event = Event { offset: 0x0430, bit: 0, chapter: 5, place: "Mi'ihen", text: "Named a culprit in the Mi'ihen mystery" };
+    pub const NAMED_RIKKU: Event = Event { offset: 0x0439, bit: 3, chapter: 5, place: "Mi'ihen", text: "Named Rikku, and the talk about it is still to come" };
+    pub const NAMED_CALLI: Event = Event { offset: 0x0439, bit: 4, chapter: 5, place: "Mi'ihen", text: "Named Calli, and the talk about it is still to come" };
+    pub const NAMED_PROPHET: Event = Event { offset: 0x0439, bit: 5, chapter: 5, place: "Mi'ihen", text: "Named the prophet, and the talk about it is still to come" };
+    pub const NAMED_CHOCOBO_EATER: Event = Event { offset: 0x0439, bit: 6, chapter: 5, place: "Mi'ihen", text: "Named the Chocobo Eater, and the talk about it is still to come" };
+    pub const GARIK_BEATEN: Event = Event { offset: 0x0c4d, bit: 5, chapter: 3, place: "Gagazet", text: "Beat Garik" };
+    pub const MAECHEN_HAND: Event = Event { offset: 0x0c95, bit: 1, chapter: 3, place: "Guadosalam", text: "Shook Maechen's hand" };
+    pub const RONSO_YOUTHS: Event = Event { offset: 0x0d8a, bit: 2, chapter: 3, place: "Thunder Plains", text: "Sent Lian and Ayde home to Gagazet" };
+    pub const BECLEM_WATCHED: Event = Event { offset: 0x0d91, bit: 2, chapter: 4, place: "Besaid", text: "Watched the last CommSphere scene in Besaid, zoomed in on Beclem" };
+    pub const MAECHEN_TALE: Event = Event { offset: 0x0f88, bit: 0, chapter: 3, place: "Guadosalam", text: "Heard all of Maechen's tale in Guadosalam" };
+    pub const BESAID_COMPLETE: Event = Event { offset: 0x0c33, bit: 6, chapter: 5, place: "Besaid", text: "Besaid: Episode Complete" };
+    pub const BESAID_CONCLUDED: Event = Event { offset: 0x0c33, bit: 7, chapter: 5, place: "Besaid", text: "Besaid: Episode Concluded" };
+    pub const KILIKA_COMPLETE: Event = Event { offset: 0x0c35, bit: 4, chapter: 5, place: "Kilika", text: "Kilika: Episode Complete" };
+    pub const KILIKA_CONCLUDED: Event = Event { offset: 0x0c35, bit: 5, chapter: 5, place: "Kilika", text: "Kilika: Episode Concluded" };
+    pub const MIIHEN_COMPLETE: Event = Event { offset: 0x0c39, bit: 6, chapter: 5, place: "Mi'ihen", text: "Mi'ihen: Episode Complete" };
+    pub const MIIHEN_CONCLUDED: Event = Event { offset: 0x0c39, bit: 7, chapter: 5, place: "Mi'ihen", text: "Mi'ihen: Episode Concluded" };
+    pub const DJOSE_COMPLETE: Event = Event { offset: 0x0c3d, bit: 6, chapter: 5, place: "Djose Temple", text: "Djose Temple: Episode Complete" };
+    pub const MOONFLOW_COMPLETE: Event = Event { offset: 0x0c3f, bit: 6, chapter: 5, place: "Moonflow", text: "Moonflow: Episode Complete" };
+    pub const MOONFLOW_CONCLUDED: Event = Event { offset: 0x0c3f, bit: 7, chapter: 5, place: "Moonflow", text: "Moonflow: Episode Concluded" };
+    pub const GUADOSALAM_COMPLETE: Event = Event { offset: 0x0c41, bit: 6, chapter: 5, place: "Guadosalam", text: "Guadosalam: Episode Complete" };
+    pub const GUADOSALAM_CONCLUDED: Event = Event { offset: 0x0c41, bit: 7, chapter: 5, place: "Guadosalam", text: "Guadosalam: Episode Concluded" };
+    pub const MACALANIA_COMPLETE: Event = Event { offset: 0x0c45, bit: 6, chapter: 5, place: "Macalania", text: "Macalania: Episode Complete" };
+    pub const MACALANIA_CONCLUDED: Event = Event { offset: 0x0c45, bit: 7, chapter: 5, place: "Macalania", text: "Macalania: Episode Concluded" };
+    pub const BEVELLE_COMPLETE: Event = Event { offset: 0x0c49, bit: 3, chapter: 5, place: "Bevelle", text: "Bevelle: Episode Complete" };
+    pub const BEVELLE_CONCLUDED: Event = Event { offset: 0x0c49, bit: 4, chapter: 5, place: "Bevelle", text: "Bevelle: Episode Concluded" };
+    pub const CALM_LANDS_COMPLETE: Event = Event { offset: 0x0c4b, bit: 6, chapter: 5, place: "Calm Lands", text: "Calm Lands: Episode Complete" };
+    pub const GAGAZET_COMPLETE: Event = Event { offset: 0x0c4d, bit: 6, chapter: 5, place: "Gagazet", text: "Gagazet: Episode Complete" };
+    pub const GAGAZET_CONCLUDED: Event = Event { offset: 0x0c4d, bit: 7, chapter: 5, place: "Gagazet", text: "Gagazet: Episode Concluded" };
+    pub const ZANARKAND_COMPLETE: Event = Event { offset: 0x0c4f, bit: 2, chapter: 5, place: "Zanarkand", text: "Zanarkand: Episode Complete" };
+    pub const ZANARKAND_CONCLUDED: Event = Event { offset: 0x0c4f, bit: 3, chapter: 5, place: "Zanarkand", text: "Zanarkand: Episode Concluded" };
+    pub const CRIMSON_1: Event = Event { offset: 0x039b, bit: 0, chapter: 3, place: "Bevelle", text: "Took Crimson Sphere 1" };
+    pub const CRIMSON_2_3: Event = Event { offset: 0x0315, bit: 1, chapter: 3, place: "Farplane", text: "Got Crimson Spheres 2 and 3" };
+    pub const CRIMSON_4: Event = Event { offset: 0x02e8, bit: 0, chapter: 3, place: "Chateau Leblanc", text: "Took Crimson Sphere 4" };
+    pub const CRIMSON_5: Event = Event { offset: 0x024b, bit: 7, chapter: 4, place: "Airship", text: "Got Crimson Sphere 5 in the engine room" };
+    pub const CRIMSON_6: Event = Event { offset: 0x039a, bit: 5, chapter: 5, place: "Bevelle", text: "Took Crimson Sphere 6" };
+    pub const CRIMSON_7: Event = Event { offset: 0x0234, bit: 4, chapter: 2, place: "Mushroom Rock", text: "Got Crimson Sphere 7" };
+    pub const CRIMSON_8: Event = Event { offset: 0x039a, bit: 4, chapter: 5, place: "Bevelle", text: "Took Crimson Sphere 8" };
+    pub const CRIMSON_9: Event = Event { offset: 0x0236, bit: 7, chapter: 1, place: "Mushroom Rock", text: "Got Crimson Sphere 9" };
+    pub const CRIMSON_10: Event = Event { offset: 0x02e7, bit: 6, chapter: 2, place: "Chateau Leblanc", text: "Took Crimson Sphere 10" };
+    pub const RESTLESS_SLEEP: Event = Event { offset: 0x0255, bit: 0, chapter: 1, place: "Mushroom Rock", text: "Took the Restless Sleep grid" };
+    pub const THUNDER_SPAWN: Event = Event { offset: 0x0f8a, bit: 0, chapter: 1, place: "Luca", text: "Took the Thunder Spawn grid" };
+    pub const UNDYING_STORM: Event = Event { offset: 0x0c39, bit: 3, chapter: 3, place: "Mi'ihen", text: "Finished the machina mission" };
+    pub const COVETOUS: Event = Event { offset: 0x0399, bit: 5, chapter: 2, place: "Luca", text: "Got the Covetous grid" };
+    pub const BITTER_FAREWELL: Event = Event { offset: 0x0386, bit: 3, chapter: 2, place: "Macalania", text: "Got the Bitter Farewell grid" };
+    pub const BLOOD_OF_THE_BEAST: Event = Event { offset: 0x038f, bit: 1, chapter: 3, place: "Bevelle", text: "Got the Blood of the Beast grid" };
+    pub const INFINITO_20: Event = Event { offset: 0x039c, bit: 3, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 20" };
+    pub const INFINITO_40: Event = Event { offset: 0x039c, bit: 5, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 40" };
+    pub const INFINITO_60: Event = Event { offset: 0x039c, bit: 7, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 60" };
+    pub const INFINITO_80: Event = Event { offset: 0x039d, bit: 1, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 80" };
+    pub const INFINITO_100: Event = Event { offset: 0x039d, bit: 4, chapter: 5, place: "Via Infinito", text: "Beat the last guardian of Via Infinito" };
+    pub const MAECHEN_ROAD: Event = Event { offset: 0x0c95, bit: 0, chapter: 1, place: "Mushroom Rock", text: "Shook Maechen's hand on the road" };
+    pub const RUIN_DEPTHS: Event = Event { offset: 0x0327, bit: 4, chapter: 5, place: "Calm Lands", text: "The Ruin Depths are open" };
+    pub const CHAOS_MAELSTROM: Event = Event { offset: 0x0470, bit: 6, chapter: 5, place: "Kilika", text: "Got the prize for all the monkeys" };
+    pub const TOWERS_PRIZE: Event = Event { offset: 0x0300, bit: 2, chapter: 3, place: "Thunder Plains", text: "Got the prize for five towers" };
+    pub const MONSTERS_PRIZE: Event = Event { offset: 0x11c4, bit: 1, chapter: 5, place: "Airship", text: "Got the prize for the monster list" };
+    pub const AIRSHIP_70: Event = Event { offset: 0x024f, bit: 1, chapter: 5, place: "Airship", text: "Saw the scene for 70% completion" };
+    pub const AIRSHIP_80: Event = Event { offset: 0x024f, bit: 2, chapter: 5, place: "Airship", text: "Saw the scene for 80% completion" };
+    pub const AIRSHIP_95: Event = Event { offset: 0x024f, bit: 3, chapter: 5, place: "Airship", text: "Saw the scene for 95% completion" };
+    pub const TOWER_1: Event = Event { offset: 0x04cc, bit: 0, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 1" };
+    pub const TOWER_2: Event = Event { offset: 0x04cc, bit: 1, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 2" };
+    pub const TOWER_3: Event = Event { offset: 0x04cc, bit: 2, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 3" };
+    pub const TOWER_4: Event = Event { offset: 0x04cc, bit: 3, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 4" };
+    pub const TOWER_5: Event = Event { offset: 0x04cc, bit: 4, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 5" };
+    pub const TOWER_6: Event = Event { offset: 0x04cd, bit: 0, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 6" };
+    pub const TOWER_7: Event = Event { offset: 0x04cd, bit: 1, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 7" };
+    pub const TOWER_8: Event = Event { offset: 0x04cd, bit: 2, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 8" };
+    pub const TOWER_9: Event = Event { offset: 0x04cd, bit: 3, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 9" };
+    pub const TOWER_10: Event = Event { offset: 0x04cd, bit: 4, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 10" };
+    pub const CALLI_CLUE: Event = Event { offset: 0x0444, bit: 0, chapter: 4, place: "Mi'ihen", text: "Got the last clue against Calli" };
+    pub const RIN_CLUE_1: Event = Event { offset: 0x0439, bit: 0, chapter: 3, place: "Mi'ihen", text: "Got the first clue against Rin" };
+    pub const RIN_CLUE_2: Event = Event { offset: 0x0439, bit: 1, chapter: 4, place: "Mi'ihen", text: "Got the second clue against Rin" };
+    pub const RIN_CLUE_3: Event = Event { offset: 0x0439, bit: 2, chapter: 3, place: "Mi'ihen", text: "Got the third clue against Rin, by beating most of the machina" };
+    pub const LUCA_COMPLETE: Event = Event { offset: 0x0c37, bit: 2, chapter: 5, place: "Luca", text: "Luca: Episode Complete" };
+    pub const MUSHROOM_ROCK_COMPLETE: Event = Event { offset: 0x0c3b, bit: 7, chapter: 5, place: "Mushroom Rock", text: "Mushroom Rock: Episode Complete" };
+    pub const THUNDER_PLAINS_COMPLETE: Event = Event { offset: 0x0c43, bit: 6, chapter: 5, place: "Thunder Plains", text: "Thunder Plains: Episode Complete" };
+    pub const BIKANEL_COMPLETE: Event = Event { offset: 0x0c47, bit: 6, chapter: 5, place: "Bikanel", text: "Bikanel: Episode Complete" };
+}
+pub use linked::*;
+
 #[rustfmt::skip]
 pub const EVENTS: &[Event] = &[
-    Event { offset: 0x0268, bit: 0, chapter: 1, place: "Airship", text: "Slept in airship cabin Chapter 1" },
-    Event { offset: 0x0268, bit: 1, chapter: 2, place: "Airship", text: "Slept in airship cabin Chapter 2" },
-    Event { offset: 0x0268, bit: 2, chapter: 3, place: "Airship", text: "Slept in airship cabin Chapter 3" },
-    Event { offset: 0x0268, bit: 3, chapter: 4, place: "Airship", text: "Slept in airship cabin Chapter 4" },
-    Event { offset: 0x0268, bit: 4, chapter: 5, place: "Airship", text: "Slept in airship cabin Chapter 5" },
-    Event { offset: 0x0489, bit: 5, chapter: 1, place: "Kilika", text: "Saw HQ form Kilika man's camera Chapter 1" },
-    Event { offset: 0x0489, bit: 6, chapter: 3, place: "Kilika", text: "Saw HQ from Kilika man's camera Chapter 3" },
-    Event { offset: 0x0439, bit: 0, chapter: 3, place: "Mi'ihen", text: "Spoke to al bhed girl with 3 machina on mi'ihen" },
-    Event { offset: 0x0231, bit: 6, chapter: 2, place: "Mi'ihen", text: "Let Clasko join airship" },
-    Event { offset: 0x0388, bit: 7, chapter: 1, place: "Macalania", text: "Allowed O'aka to lay low on your ship" },
+    CABIN_1,
+    CABIN_2,
+    CABIN_3,
+    CABIN_4,
+    CABIN_5,
+    CAMERA_1,
+    CAMERA_3,
+    CLASKO_INVITED,
+    OAKA_ABOARD,
     Event { offset: 0x0c60, bit: 0, chapter: 1, place: "Zanarkand", text: "Told Cid 'You bet I do!' in Zanarkand" },
-    Event { offset: 0x0439, bit: 2, chapter: 3, place: "Mi'ihen", text: "Machina destroying mission complete" },
     Event { offset: 0x0317, bit: 0, chapter: 3, place: "Mi'ihen", text: "Shinra spotted installing sphere in mi'ihen" },
     Event { offset: 0x0318, bit: 5, chapter: 3, place: "Mi'ihen", text: "Shinra dropped a comm sphere on mi'ihen road N" },
     Event { offset: 0x0234, bit: 3, chapter: 3, place: "Mushroom Rock", text: "Shinra seen placing a comm sphere at mushroom rock, but then he moves it" },
@@ -569,5 +670,90 @@ pub const EVENTS: &[Event] = &[
     Event { offset: 0x0ca1, bit: 0, chapter: 3, place: "Besaid", text: "Shinra scene placing a comm sphere in Besaid" },
     Event { offset: 0x0ca1, bit: 1, chapter: 3, place: "Kilika", text: "Comm sphere placed in Kilika" },
     Event { offset: 0x0ca1, bit: 5, chapter: 3, place: "Djose Temple", text: "Shinra seen placing a comm sphere in Djose Temple" },
-    Event { offset: 0x0f88, bit: 1, chapter: 5, place: "Farplane", text: "Four whistles heard in Farplane" },
+    WHISTLES,
+    BERSERKER_WON,
+    CABIN_SCENE,
+    CARGO_SAVED,
+    TICKETS_SOLD,
+    EXPERIMENT_FOUGHT,
+    EXPERIMENT_BEATEN,
+    KILIKA_TEMPLE_WATCHED,
+    KILIKA_PORT_WATCHED,
+    CASE_CLOSED,
+    CULPRIT_NAMED,
+    NAMED_RIKKU,
+    NAMED_CALLI,
+    NAMED_PROPHET,
+    NAMED_CHOCOBO_EATER,
+    GARIK_BEATEN,
+    MAECHEN_HAND,
+    RONSO_YOUTHS,
+    BECLEM_WATCHED,
+    MAECHEN_TALE,
+    BESAID_COMPLETE,
+    BESAID_CONCLUDED,
+    KILIKA_COMPLETE,
+    KILIKA_CONCLUDED,
+    MIIHEN_COMPLETE,
+    MIIHEN_CONCLUDED,
+    DJOSE_COMPLETE,
+    MOONFLOW_COMPLETE,
+    MOONFLOW_CONCLUDED,
+    GUADOSALAM_COMPLETE,
+    GUADOSALAM_CONCLUDED,
+    MACALANIA_COMPLETE,
+    MACALANIA_CONCLUDED,
+    BEVELLE_COMPLETE,
+    BEVELLE_CONCLUDED,
+    CALM_LANDS_COMPLETE,
+    GAGAZET_COMPLETE,
+    GAGAZET_CONCLUDED,
+    ZANARKAND_COMPLETE,
+    ZANARKAND_CONCLUDED,
+    CRIMSON_1,
+    CRIMSON_2_3,
+    CRIMSON_4,
+    CRIMSON_5,
+    CRIMSON_6,
+    CRIMSON_7,
+    CRIMSON_8,
+    MAECHEN_ROAD,
+    INFINITO_20,
+    INFINITO_40,
+    INFINITO_60,
+    INFINITO_80,
+    INFINITO_100,
+    CRIMSON_9,
+    CRIMSON_10,
+    RESTLESS_SLEEP,
+    THUNDER_SPAWN,
+    UNDYING_STORM,
+    COVETOUS,
+    BITTER_FAREWELL,
+    BLOOD_OF_THE_BEAST,
+    RUIN_DEPTHS,
+    CHAOS_MAELSTROM,
+    TOWERS_PRIZE,
+    MONSTERS_PRIZE,
+    AIRSHIP_70,
+    AIRSHIP_80,
+    AIRSHIP_95,
+    TOWER_1,
+    TOWER_2,
+    TOWER_3,
+    TOWER_4,
+    TOWER_5,
+    TOWER_6,
+    TOWER_7,
+    TOWER_8,
+    TOWER_9,
+    TOWER_10,
+    CALLI_CLUE,
+    RIN_CLUE_1,
+    RIN_CLUE_2,
+    RIN_CLUE_3,
+    LUCA_COMPLETE,
+    MUSHROOM_ROCK_COMPLETE,
+    THUNDER_PLAINS_COMPLETE,
+    BIKANEL_COMPLETE,
 ];

@@ -1,11 +1,14 @@
 //! Everything that differs between two saves, to find out what an unknown value does: save, do one thing, save in
 //! another slot, and compare. `changes` is the short version of this, for unsaved edits.
 
+use crate::bestiary::{self, Known};
+use crate::copying::What;
 use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
-use crate::layout::{self, span};
+use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
-use crate::{crc, names, story};
+use crate::{abilities, blitzball, crc, creatures, garment_grids, names, settings, stats, story, tales};
+use std::mem::offset_of;
 use std::ops::Range;
 
 /// Which way a value went.
@@ -14,6 +17,16 @@ pub enum Sign {
     Up,
     Down,
     Other,
+}
+
+impl From<std::cmp::Ordering> for Sign {
+    fn from(way: std::cmp::Ordering) -> Sign {
+        match way {
+            std::cmp::Ordering::Greater => Sign::Up,
+            std::cmp::Ordering::Less => Sign::Down,
+            std::cmp::Ordering::Equal => Sign::Other,
+        }
+    }
 }
 
 impl Sign {
@@ -40,6 +53,8 @@ impl Sign {
 pub struct Line {
     pub sign: Sign,
     pub text: String,
+    /// What to copy to make the older save like the newer one here. None if that can't be done apart from the rest.
+    pub what: Option<What>,
 }
 
 /// Changes to one part of the save that the editor knows, such as the items.
@@ -115,6 +130,9 @@ impl Comparison {
     }
 }
 
+/// How well a monster is known, by how many of `Known` it has.
+const RANKS: [&str; 4] = ["not met", "met", "defeated", "defeated in Oversoul"];
+
 /// Two saves, and which of their bits a line of the list explains.
 struct Diff<'a> {
     old: &'a Save,
@@ -124,8 +142,8 @@ struct Diff<'a> {
 }
 
 impl Diff<'_> {
-    fn add(&mut self, title: &'static str, sign: Sign, text: String) {
-        let line = Line { sign, text };
+    fn add(&mut self, title: &'static str, sign: Sign, text: String, what: Option<What>) {
+        let line = Line { sign, text, what };
         match self.known.iter_mut().find(|g| g.title == title) {
             Some(g) => g.lines.push(line),
             None => self.known.push(Group { title, lines: vec![line] }),
@@ -152,7 +170,9 @@ impl Diff<'_> {
     }
 
     fn fields(&mut self) -> Result<(), String> {
-        for f in fields::all() {
+        // `computer` lists the people and the fiend tales by name.
+        let by_name = |at: usize| span!(people_met).contains(&at) || span!(tales_complete).contains(&at);
+        for f in fields::all().iter().filter(|f| !by_name(f.offset)) {
             let size = f.kind.size();
             self.see(f.offset..f.offset + size);
             if let Some(copy) = f.header_copy {
@@ -174,21 +194,21 @@ impl Diff<'_> {
                 v => v.to_string(),
             };
             let (a, b) = (show(f.read(self.old)?), show(f.read(self.new)?));
-            self.add(title, sign, format!("{}: {a} to {b}", f.label()));
+            self.add(title, sign, format!("{}: {a} to {b}", f.label()), What::field(f));
         }
         for i in 0..self.old.names.len() {
             let (a, b) = (fields::character_name(self.old, i)?, fields::character_name(self.new, i)?);
             if a != b {
                 let (at, len) = (span!(names).start, self.old.names[i].len());
                 self.see(at + i * len..at + (i + 1) * len);
-                self.add("Names", Sign::Other, format!("Character {}: {a} to {b}", i + 1));
+                self.add("Names", Sign::Other, format!("Character {}: {a} to {b}", i + 1), None);
             }
         }
         Ok(())
     }
 
     /// By content, because the place of an item in the list means nothing.
-    fn bag(&mut self, bag: &Bag, title: &'static str) -> Result<(), String> {
+    fn bag(&mut self, bag: &Bag, title: &'static str, what: fn(usize) -> What) -> Result<(), String> {
         let mut moved = false;
         for slot in 0..bag.slots {
             if bag.slot_is_known(self.old, slot)? && bag.slot_is_known(self.new, slot)? {
@@ -208,35 +228,46 @@ impl Diff<'_> {
         let (a, b) = (count(self.old)?, count(self.new)?);
         for i in (0..a.len()).filter(|&i| a[i] != b[i]) {
             moved = false;
-            self.add(title, Sign::of(a[i], b[i]), format!("{}: {} to {}", bag.names[i], a[i], b[i]));
+            self.add(title, Sign::of(a[i], b[i]), format!("{}: {} to {}", bag.names[i], a[i], b[i]), Some(what(i)));
         }
         if moved {
-            self.add(title, Sign::Other, "The same things in another order".into());
+            self.add(title, Sign::Other, "The same things in another order".into(), None);
         }
         Ok(())
     }
 
-    fn switches(&mut self, title: &'static str, offset: usize, names: &[&str]) -> Result<(), String> {
+    fn switches(
+        &mut self,
+        title: &'static str,
+        offset: usize,
+        names: &[&str],
+        what: fn(usize) -> What,
+    ) -> Result<(), String> {
         for (i, name) in names.iter().enumerate() {
             if let Some(on) = self.bit(offset, i)? {
-                self.add(title, Sign::of(!on, on), name.to_string());
+                self.add(title, Sign::of(!on, on), name.to_string(), Some(what(i)));
             }
         }
         Ok(())
     }
 
     fn inventory(&mut self) -> Result<(), String> {
-        self.bag(&ITEMS, "Items")?;
-        self.bag(&ACCESSORIES, "Accessories")?;
+        self.bag(&ITEMS, "Items", What::Item)?;
+        self.bag(&ACCESSORIES, "Accessories", What::Accessory)?;
         self.see(span!(dresspheres));
         for (i, name) in names::DRESSPHERES.iter().enumerate() {
             let (a, b) = (inventory::dressphere(self.old, i)?, inventory::dressphere(self.new, i)?);
             if a != b {
-                self.add("Dresspheres", Sign::of(a, b), format!("{name}: {a} to {b}"));
+                self.add(
+                    "Dresspheres",
+                    Sign::of(a, b),
+                    format!("{name}: {a} to {b}"),
+                    (i > 0).then_some(What::Dressphere(i)),
+                );
             }
         }
-        self.switches("Garment Grids", span!(garment_grids).start, &names::GARMENT_GRIDS)?;
-        self.switches("Key items", span!(key_items).start, &names::KEY_ITEMS)?;
+        self.switches("Garment Grids", span!(garment_grids).start, &names::GARMENT_GRIDS, What::GarmentGrid)?;
+        self.switches("Key items", span!(key_items).start, &names::KEY_ITEMS, What::KeyItem)?;
         // The primers' other two records without a name of their own.
         if inventory::primers_agree(self.old) && inventory::primers_agree(self.new) {
             self.see(span!(primers));
@@ -254,20 +285,140 @@ impl Diff<'_> {
             self.see(span!(shown_completion));
         }
         if a != b {
-            self.add("General", Sign::of(a, b), format!("Story completion: {a}% to {b}%"));
+            self.add("General", Sign::of(a, b), format!("Story completion: {a}% to {b}%"), None);
         }
         for s in story::SCENES {
             // The bit is set until the scene has been seen.
             if let Some(unseen) = self.bit(story::FLAGS + s.offset, s.bit as usize)? {
-                self.add("Scenes seen", Sign::of(unseen, !unseen), format!("{} {}: {}", s.chapter, s.place, s.text));
+                self.add(
+                    "Scenes seen",
+                    Sign::of(unseen, !unseen),
+                    format!("{} {}: {}", s.chapter, s.place, s.text),
+                    None,
+                );
             }
         }
         for e in story::EVENTS {
             if let Some(on) = self.bit(e.offset, e.bit as usize)? {
-                self.add("Events (untested)", Sign::of(!on, on), format!("{}: {}", e.place, e.text));
+                self.add("Events (untested)", Sign::of(!on, on), format!("{}: {}", e.place, e.text), None);
+            }
+        }
+        for c in story::chests::CHESTS {
+            if let Some(opened) = self.bit(c.offset, c.bit)? {
+                let when = if c.chapter == 0 { String::new() } else { format!("{} ", c.chapter) };
+                let text = format!("{when}{}, chest {}", c.place, c.number);
+                self.add("Chests opened", Sign::of(!opened, opened), text, None);
             }
         }
         Ok(())
+    }
+
+    /// The dresspheres on each garment grid, and the ability points.
+    fn grids_and_abilities(&mut self) -> Result<(), String> {
+        self.see(span!(grid_spheres));
+        for (i, name) in names::GARMENT_GRIDS.iter().enumerate() {
+            if self.old.grid_spheres[i] != self.new.grid_spheres[i] {
+                let on = |save| -> Vec<_> {
+                    garment_grids::spheres(save, i).map(|s| *names::DRESSPHERES.get(s).unwrap_or(&"?")).collect()
+                };
+                let on = on(self.new);
+                let text = format!("{name}: {}", if on.is_empty() { "nothing".into() } else { on.join(", ") });
+                self.add("On the garment grids", Sign::Other, text, Some(What::OnGrid(i)));
+            }
+        }
+        for who in 0..abilities::LEARNERS {
+            for a in abilities::ABILITIES {
+                let Some((at, len)) = abilities::points_at(who, a.id) else { continue };
+                self.see(at..at + len);
+                let (x, y) = (abilities::points(self.old, who, a.id), abilities::points(self.new, who, a.id));
+                if x != y {
+                    let text = match (x >= a.cost, y >= a.cost) {
+                        (false, true) => "learned".into(),
+                        (true, false) => "forgotten".into(),
+                        _ => format!("{x} to {y} points"),
+                    };
+                    let text = format!("{}, {}: {text}", abilities::character_name(who), a.name);
+                    self.add("Abilities", Sign::of(x, y), text, Some(What::Ability(who, a.id)));
+                }
+            }
+        }
+        for who in 0..self.old.party.len() {
+            let follows = |save: &Save| save.party[who].previous_dressphere == save.party[who].dressphere;
+            if follows(self.old) && follows(self.new) {
+                let at = span!(party).start + who * size_of::<Character>() + offset_of!(Character, previous_dressphere);
+                self.see(at..at + 2);
+            }
+        }
+        // The parts of special dresspheres, as long as they follow their girl.
+        for c in 3..abilities::LEARNERS {
+            let follows = |save: &Save| {
+                let g = &save.guests[c - 3];
+                stats::part_agrees(save, c) && (g.hp, g.mp) == (g.max_hp, g.max_mp)
+            };
+            if follows(self.old) && follows(self.new) {
+                let start = span!(guests).start + (c - 3) * size_of::<Character>();
+                self.see(start + offset_of!(Character, hp)..start + offset_of!(Character, party_flags));
+                self.see(start + offset_of!(Character, strength)..start + offset_of!(Character, dressphere));
+            }
+        }
+        Ok(())
+    }
+
+    /// The monsters, fiend tales and people that the computer on the airship knows.
+    fn computer(&mut self) -> Result<(), String> {
+        for (i, m) in bestiary::MONSTERS.iter().enumerate() {
+            let rank = |save| -> Result<usize, String> {
+                Ok(Known::ALL
+                    .iter()
+                    .map(|&k| m.known(save, k))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .iter()
+                    .filter(|&&k| k)
+                    .count())
+            };
+            let (a, b) = (rank(self.old)?, rank(self.new)?);
+            for k in Known::ALL {
+                self.bit(k.offset(), m.id)?;
+            }
+            if a != b {
+                let text = format!("{}: {} to {}", m.name, RANKS[a], RANKS[b]);
+                self.add("Monsters", Sign::of(a, b), text, Some(What::Monster(i)));
+            }
+        }
+        for (i, t) in tales::TALES.iter().enumerate() {
+            if let Some(on) = self.bit(span!(tales_complete).start, t.bit)? {
+                self.add("Fiend tales", Sign::of(!on, on), t.name.into(), Some(What::Tale(i)));
+            }
+        }
+        self.switches("Profiles", span!(people_met).start, &bestiary::PEOPLE, What::Person)
+    }
+
+    fn blitzball(&mut self) {
+        blitzball::explained(self.old, self.new).into_iter().for_each(|bytes| self.see(bytes));
+        blitzball::shot_bytes().for_each(|at| self.seen[at] |= 3);
+        for (way, text) in blitzball::lines(self.old, self.new) {
+            self.add("Blitzball", Sign::from(way), text, Some(What::Blitzball));
+        }
+    }
+
+    fn creatures(&mut self) {
+        creatures::explained(self.old, self.new).into_iter().for_each(|bytes| self.see(bytes));
+        for (way, text, slot) in creatures::lines(self.old, self.new) {
+            self.add("Creatures", Sign::from(way), text, slot.map(What::Creature));
+        }
+    }
+
+    fn settings(&mut self) {
+        let at = span!(config).start;
+        for (i, bits) in settings::known_bits().to_le_bytes().into_iter().enumerate() {
+            self.seen[at + i] |= bits;
+        }
+        for (i, s) in settings::SETTINGS.iter().enumerate() {
+            let (a, b) = (s.text(self.old), s.text(self.new));
+            if a != b {
+                self.add("Settings", Sign::Other, format!("{}: {a} to {b}", s.name), Some(What::Setting(i)));
+            }
+        }
     }
 
     fn unmapped(&self) -> Result<Vec<RawChange>, String> {
@@ -302,16 +453,31 @@ impl Diff<'_> {
     }
 }
 
+/// The bits that some part of the editor explains. Copies of a value count if they agree with it.
+pub(crate) fn covered(save: &Save) -> Result<Vec<u8>, String> {
+    Ok(diff(save, save)?.seen)
+}
+
 /// Everything that differs, however much it is. Only the checksum is left out, and copies of a value that agree with it.
 pub fn compare(old: &Save, new: &Save) -> Result<Comparison, String> {
+    let d = diff(old, new)?;
+    Ok(Comparison { unmapped: d.unmapped()?, known: d.known })
+}
+
+fn diff<'a>(old: &'a Save, new: &'a Save) -> Result<Diff<'a>, String> {
     let mut d = Diff { old, new, seen: vec![0; SAVE_LEN], known: Vec::new() };
     for slot in crc::SLOTS {
         d.see(slot..slot + 2);
     }
     d.fields()?;
     d.inventory()?;
+    d.grids_and_abilities()?;
     d.story()?;
-    Ok(Comparison { unmapped: d.unmapped()?, known: d.known })
+    d.computer()?;
+    d.blitzball();
+    d.creatures();
+    d.settings();
+    Ok(d)
 }
 
 #[cfg(test)]
@@ -361,19 +527,30 @@ mod tests {
     }
 
     #[test]
+    fn a_new_level_is_one_girls_change() {
+        let old = crate::new_save::create().unwrap();
+        let mut new = old.clone();
+        stats::set_level(&mut new, 0, 40).unwrap();
+        let c = compare(&old, &new).unwrap();
+        assert_eq!((c.known.len(), c.unmapped.len()), (1, 0), "{}", c.text());
+        What::Girl(0).copy(&old, &mut new).unwrap();
+        assert!(compare(&old, &new).unwrap().is_empty());
+    }
+
+    #[test]
     fn unmapped_values_have_an_address_and_a_name_if_there_is_one() {
         let old = switch();
         let mut new = old.clone();
-        new.set(0x3, &[0x28]).unwrap();
+        new.set(0x1C, &[0x28]).unwrap();
         // Two bytes of one value make one line.
-        new.ability_points[0].commands[0x100].set(0x0102);
+        new.ability_points[0].commands[0x24F].set(0x0102);
         let c = compare(&old, &new).unwrap();
         assert!(c.known.is_empty() && c.unmapped.len() == 2);
-        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x00003", ""));
+        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x0001C", ""));
         assert_eq!((c.unmapped[1].new, c.unmapped[1].size), (0x0102, 2));
         let text = c.text();
-        assert!(text.starts_with("Unmapped values:\n0x00003: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
-        assert!(text.contains("Ability points: Yuna, ability 0x3100"), "{text}");
+        assert!(text.starts_with("Unmapped values:\n0x0001C: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
+        assert!(text.contains("Ability points: Yuna, ability 0x324F"), "{text}");
     }
 
     /// Whatever byte differs, the list isn't empty. The checksum is the one exception.

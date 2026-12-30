@@ -7,6 +7,7 @@
 
 mod data;
 
+use crate::abilities;
 use crate::fields::{self, Value, CHARACTERS};
 use crate::inventory::{Bag, ACCESSORIES};
 use crate::layout::Character;
@@ -32,15 +33,16 @@ pub const BONUSES: [&str; 10] = [
 pub const MAX_LEVEL: u32 = 99;
 
 /// One dressphere's numbers for `Growth::at`.
+#[derive(Debug)]
 pub struct Growth {
-    hp: [u8; 3],
-    mp: [u8; 3],
-    rest: [[u8; 5]; 8],
+    pub(crate) hp: [u8; 3],
+    pub(crate) mp: [u8; 3],
+    pub(crate) rest: [[u8; 5]; 8],
 }
 
 impl Growth {
     /// The stats at a level, before anything is added.
-    fn at(&self, level: i64) -> [i64; 10] {
+    pub(crate) fn at(&self, level: i64) -> [i64; 10] {
         // The tables have a 0 where a term is left out.
         let div = |a: i64, b: i64| if b == 0 { 0 } else { a / b };
         let square = level * level;
@@ -56,6 +58,72 @@ impl Growth {
                 level * a / 10 + div(level, b) + c - div(square, 16 * d * e)
             }
         })
+    }
+}
+
+/// The stats that a dressphere gives at a level, in the order of `STATS`, without gear.
+pub(crate) fn at_level(dressphere: usize, level: u8) -> Option<[u32; 10]> {
+    Some(data::GROWTH.get(dressphere)?.at(level.into()).map(|n| n.max(1) as u32))
+}
+
+/// The stats of a part of a special dressphere, as character 3 to 8 counted from 0. It has the level of its girl. The first six
+/// stats are 24% higher than the tables say, in all 1,056 records of saves that weren't made for tests. That Double HP doubles is
+/// from its name. Triple HP is seen.
+fn part_stats(save: &Save, character: usize) -> Option<[u32; 10]> {
+    let sphere = *abilities::PARTS.get(character.checked_sub(3)?)?;
+    let level = save.party.get(abilities::owner(character))?.level;
+    let knows = |name: &str| {
+        let mut lessons = abilities::LESSONS[sphere].iter().map(|l| l.ability);
+        lessons.any(|id| abilities::need_name(id) == name && abilities::learned(save, character, id))
+    };
+    let times = [("Triple HP", 3), ("Double HP", 2)].iter().find(|t| knows(t.0)).map_or(1, |t| t.1);
+    let most = if knows("Break HP Limit") { 99_999 } else { 9_999 };
+    let mut out = at_level(sphere, level)?;
+    for (i, stat) in out.iter_mut().enumerate() {
+        *stat = match i {
+            0 => (*stat * 124 / 100 * times).min(most),
+            1 => (*stat * 124 / 100).min(999),
+            2..=5 => (*stat * 124 / 100).min(255),
+            _ => (*stat).min(255),
+        };
+    }
+    Some(out)
+}
+
+/// Whether a part of a special dressphere has the stats that the game works out. False for anyone else.
+pub(crate) fn part_agrees(save: &Save, character: usize) -> bool {
+    part_stats(save, character).is_some_and(|s| {
+        let c = &save.guests[character - 3];
+        stored(c) == s && c.level == save.party[abilities::owner(character)].level
+    })
+}
+
+/// Give a part of a special dressphere the level of its girl and the stats that go with it.
+pub(crate) fn settle_part(save: &mut Save, character: usize) {
+    let Some(stats) = part_stats(save, character) else { return };
+    let level = save.party[abilities::owner(character)].level;
+    let c = &mut save.guests[character - 3];
+    store(c, stats);
+    c.level = level;
+    (c.hp, c.mp) = (c.max_hp, c.max_mp);
+}
+
+/// Give one of the other characters these stats.
+pub(crate) fn store(c: &mut Character, stats: [u32; 10]) {
+    c.max_hp.set(stats[0]);
+    c.max_mp.set(stats[1]);
+    let small = [
+        &mut c.strength,
+        &mut c.defense,
+        &mut c.magic,
+        &mut c.magic_defense,
+        &mut c.agility,
+        &mut c.accuracy,
+        &mut c.evasion,
+        &mut c.luck,
+    ];
+    for (stat, value) in small.into_iter().zip(&stats[2..]) {
+        *stat = *value as u8;
     }
 }
 
@@ -86,7 +154,10 @@ fn accessory_index(id: u16) -> Option<usize> {
 
 /// The accessories and the garment grid, if they change any stat.
 pub fn gear(save: &Save, who: usize) -> Vec<Gear> {
-    let c = &save.party[who];
+    gear_of(&save.party[who])
+}
+
+pub(crate) fn gear_of(c: &Character) -> Vec<Gear> {
     let worn = [c.accessory_1.get(), c.accessory_2.get()].into_iter().filter_map(accessory_index);
     let mut out: Vec<_> = worn.map(|i| Gear { name: names::ACCESSORIES[i], adds: data::ACCESSORIES[i] }).collect();
     let grid = data::GARMENT_GRIDS.iter().find(|(i, _)| *i == c.garment_grid.get() as usize);
@@ -95,7 +166,7 @@ pub fn gear(save: &Save, who: usize) -> Vec<Gear> {
     out
 }
 
-fn stored(c: &Character) -> [u32; 10] {
+pub(crate) fn stored(c: &Character) -> [u32; 10] {
     let small =
         [c.strength, c.defense, c.magic, c.magic_defense, c.agility, c.accuracy, c.evasion, c.luck].map(u32::from);
     std::array::from_fn(|i| match i {
@@ -105,7 +176,7 @@ fn stored(c: &Character) -> [u32; 10] {
     })
 }
 
-fn bonuses(c: &Character) -> [u32; 10] {
+pub(crate) fn bonuses(c: &Character) -> [u32; 10] {
     let small = [
         c.strength_bonus,
         c.defense_bonus,
@@ -124,7 +195,7 @@ fn bonuses(c: &Character) -> [u32; 10] {
 }
 
 /// The highest maximum HP the game allows with what the character wears.
-fn hp_limit(c: &Character) -> i64 {
+pub(crate) fn hp_limit(c: &Character) -> i64 {
     let worn = [c.accessory_1.get(), c.accessory_2.get()].map(accessory_index);
     let grid = data::BREAK_HP_GRIDS.contains(&(c.garment_grid.get() as usize));
     if grid || worn.contains(&Some(data::BREAK_HP_ACCESSORY)) {
@@ -142,7 +213,8 @@ pub fn parts(save: &Save, who: usize) -> Option<[Parts; 10]> {
     let (stored, bonuses, gear) = (stored(c), bonuses(c), gear(save, who));
     Some(std::array::from_fn(|i| {
         let adds: i64 = gear.iter().map(|g| i64::from(g.adds[i])).sum();
-        let gear = if i < 2 { base[i] * adds / 100 } else { adds };
+        // Creatures get their percent of what was added for good too, in the game's own saves. No save shows it for the girls.
+        let gear = if i < 2 { (base[i] + i64::from(bonuses[i])) * adds / 100 } else { adds };
         let limit = [hp_limit(c), 999].get(i).copied().unwrap_or(255);
         // A stat that gear takes below 1 stays at 1, as seen for Magic and Magic Defense.
         let total = (base[i] + gear + i64::from(bonuses[i])).clamp(1, limit) as u32;
@@ -192,7 +264,11 @@ fn change(save: &mut Save, who: usize, f: impl FnOnce(&mut Save) -> Result<(), S
 
 /// The experience at which a level ends. Checked against the game's own saves, as the stats are.
 fn level_end(who: usize, level: u32) -> u32 {
-    let (a, b) = [(14, 20), (13, 14), (12, 30)][who];
+    level_curve([[14, 20], [13, 14], [12, 30]][who], level)
+}
+
+/// The same for anyone, by two numbers from the game's tables.
+pub(crate) fn level_curve([a, b]: [u32; 2], level: u32) -> u32 {
     level * level * (a * (level + 1) + b) / 10
 }
 
@@ -209,6 +285,11 @@ pub fn level_agrees(save: &Save, who: usize) -> bool {
         && c.next_level_exp.get() == end
 }
 
+/// The level of Yuna, Rikku or Paine (0 to 2).
+pub fn level(save: &Save, who: usize) -> u32 {
+    save.party[who].level.into()
+}
+
 /// Set the level, with experience that belongs to it.
 pub fn set_level(save: &mut Save, who: usize, level: u32) -> Result<(), String> {
     if !(1..=MAX_LEVEL).contains(&level) {
@@ -216,12 +297,16 @@ pub fn set_level(save: &mut Save, who: usize, level: u32) -> Result<(), String> 
     }
     let start = if level == 1 { 0 } else { level_end(who, level - 1) };
     let end = if level == MAX_LEVEL { u32::MAX } else { level_end(who, level) - 1 };
+    let parts: Vec<_> = (3..abilities::LEARNERS).filter(|&c| abilities::owner(c) == who).collect();
+    let agreed: Vec<_> = parts.into_iter().filter(|&c| part_agrees(save, c)).collect();
     change(save, who, |save| {
         write(save, who, "level", level)?;
         write(save, who, "experience", save.party[who].experience.get().clamp(start, end))?;
         // The game has 0 here at the last level.
         write(save, who, "next_level_exp", if level == MAX_LEVEL { 0 } else { end + 1 })
-    })
+    })?;
+    agreed.into_iter().for_each(|c| settle_part(save, c));
+    Ok(())
 }
 
 /// Set the experience, with the level that belongs to it.
@@ -237,12 +322,15 @@ pub fn set_dressphere(save: &mut Save, who: usize, id: u32) -> Result<(), String
     // The game has the same number in both outside of battle, in all 183 saves looked at.
     let c = &mut save.party[who];
     c.previous_dressphere = c.dressphere;
+    crate::garment_grids::stand_right(save, who);
     Ok(())
 }
 
 /// Put on a garment grid, by its index in `names::GARMENT_GRIDS`.
 pub fn set_garment_grid(save: &mut Save, who: usize, grid: usize) -> Result<(), String> {
-    change(save, who, |save| write(save, who, "garment_grid", grid as u32))
+    change(save, who, |save| write(save, who, "garment_grid", grid as u32))?;
+    crate::garment_grids::stand_right(save, who);
+    Ok(())
 }
 
 /// The accessory slots, 0 or 1, with a number that is no accessory.
@@ -305,6 +393,16 @@ mod tests {
     }
 
     #[test]
+    fn the_parts_of_special_dresspheres_go_up_with_their_girl() {
+        for mut save in [crate::fixtures::pc(), crate::fixtures::switch()] {
+            assert!((3..9).all(|c| part_agrees(&save, c)));
+            set_level(&mut save, 1, 40).unwrap();
+            assert!((3..9).all(|c| part_agrees(&save, c)));
+            assert_eq!([2, 3].map(|g| save.guests[g].level), [40, 40]);
+        }
+    }
+
+    #[test]
     fn the_formula_gives_the_stats_in_the_sample_saves() {
         for save in [pc(), switch()] {
             for who in 0..3 {
@@ -347,7 +445,10 @@ mod tests {
         s.party[0].accessory_1.set(0x9030);
         let t = totals(&s, 0);
         assert_eq!((t[0], t[1], t[4], t[9]), (9_999, 999, 1, 255));
+        // Its 40% less HP and MP count for the bonus too.
         s.party[0].accessory_2.set(0x907E);
+        assert!((60_000..61_000).contains(&totals(&s, 0)[0]));
+        s.party[0].accessory_1.set(0);
         assert_eq!(totals(&s, 0)[0], 99_999);
     }
 

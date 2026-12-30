@@ -82,6 +82,7 @@ impl Field {
             "ch2" => "(Chapter 2)".into(),
             "ch5" => "(Chapter 5)".into(),
             "oaka" => "O'aka".into(),
+            "miihen" => "Mi'ihen".into(),
             "exp" => "EXP".into(),
             "seconds" => "(Seconds)".into(),
             _ => w[..1].to_uppercase() + &w[1..],

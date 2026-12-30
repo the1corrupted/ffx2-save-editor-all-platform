@@ -68,6 +68,26 @@ impl Bag {
         [(self.ids + 2 * slot, 2), (self.counts + slot, 1)]
     }
 
+    /// Take everything out.
+    pub fn clear(&self, save: &mut Save) -> Result<(), String> {
+        (0..self.slots).try_for_each(|slot| self.put(save, slot, EMPTY, 0))
+    }
+
+    /// Put the entries in the order of the game's own list, or backwards, without gaps. Slots with something unknown stay
+    /// where they are.
+    pub fn sort(&self, save: &mut Save, backwards: bool) -> Result<(), String> {
+        let mut slots = Vec::new();
+        for slot in 0..self.slots {
+            if self.slot_is_known(save, slot)? {
+                slots.push((slot, self.id(save, slot)?, save.u8(self.counts + slot)?));
+            }
+        }
+        let mut entries: Vec<_> = slots.iter().map(|&(_, id, count)| (id, count)).collect();
+        // The free ones have a low number, but come last either way.
+        entries.sort_by_key(|&(id, _)| (id == EMPTY, if backwards { u32::MAX - id } else { id }));
+        slots.iter().zip(entries).try_for_each(|(&(slot, ..), (id, count))| self.put(save, slot, id, count))
+    }
+
     /// Set how many the party has. A new entry goes into the first free slot, and 0 frees the slot.
     pub fn set(&self, save: &mut Save, index: usize, count: u8) -> Result<(), String> {
         if index >= self.names.len() {
@@ -295,6 +315,22 @@ fn known(index: usize, names: &[&str]) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::fixtures::{pc, switch};
+
+    #[test]
+    fn sorting_moves_entries_and_loses_nothing() {
+        let mut save = pc();
+        ITEMS.clear(&mut save).unwrap();
+        for (item, count) in [(5, 1), (0, 2), (30, 3), (2, 4)] {
+            ITEMS.set(&mut save, item, count).unwrap();
+        }
+        ITEMS.set(&mut save, 0, 0).unwrap();
+        ITEMS.sort(&mut save, false).unwrap();
+        assert_eq!(ITEMS.list(&save), Ok(vec![(2, 4), (5, 1), (30, 3)]));
+        assert_eq!(ITEMS.slot_is_known(&save, 0), Ok(true));
+        assert_eq!(ITEMS.id(&save, 0), Ok(0x2002));
+        ITEMS.sort(&mut save, true).unwrap();
+        assert_eq!(ITEMS.list(&save), Ok(vec![(30, 3), (5, 1), (2, 4)]));
+    }
 
     fn owned(save: &Save, names: &[&'static str], has: fn(&Save, usize) -> Result<bool, String>) -> Vec<&'static str> {
         (0..names.len()).filter(|&i| has(save, i).unwrap()).map(|i| names[i]).collect()

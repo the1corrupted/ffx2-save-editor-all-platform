@@ -1,9 +1,14 @@
 //! Misc tab: whole-save numbers, and the points of minigames and sidequests.
 
-use crate::widgets::{card, number, offset_tip, MUTED};
+use crate::blitzball_window;
+use crate::creatures_window;
+use crate::side_views;
+use crate::unmapped_window;
+use crate::widgets::{card, chips, number, offset_tip, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, Value};
 use ffx2_core::save::Save;
+use ffx2_core::settings::SETTINGS;
 
 const COLUMNS: [&[(&str, &[&str])]; 3] = [
     &[
@@ -26,7 +31,14 @@ const COLUMNS: [&[(&str, &[&str])]; 3] = [
         ),
         (
             "Sidequests",
-            &["successful_digs", "failed_digs", "hover_rides", "kimahri_self_esteem_ch2", "kimahri_self_esteem"],
+            &[
+                "successful_digs",
+                "failed_digs",
+                "digger_rank",
+                "hover_rides",
+                "kimahri_self_esteem_ch2",
+                "kimahri_self_esteem",
+            ],
         ),
     ],
     &[(
@@ -99,10 +111,60 @@ pub fn field_rows(
     .inner
 }
 
-pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+fn settings(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+    let grid = egui::Grid::new("settings").num_columns(2).spacing([16.0, 6.0]);
+    grid.show(ui, |ui| {
+        for s in SETTINGS {
+            ui.label(s.name).on_hover_text(s.note);
+            let mut pick = s.get(save);
+            let list = egui::ComboBox::from_id_salt(s.name).selected_text(s.text(save)).width(90.0);
+            list.show_ui(ui, |ui| {
+                for (i, choice) in s.choices.iter().enumerate() {
+                    ui.selectable_value(&mut pick, i, *choice);
+                }
+            });
+            if pick != s.get(save) {
+                s.set(save, pick)?;
+            }
+            ui.end_row();
+        }
+        Ok(())
+    })
+    .inner
+}
+
+#[derive(Default, Clone, Copy, PartialEq)]
+pub enum Page {
+    #[default]
+    Numbers,
+    Chocobos,
+    Machina,
+}
+
+/// The windows that open from this tab.
+pub struct Windows<'a> {
+    pub unmapped: &'a mut unmapped_window::State,
+    pub blitzball: &'a mut blitzball_window::State,
+    pub creatures: &'a mut creatures_window::State,
+}
+
+pub fn show(ui: &mut Ui, page: &mut Page, save: &mut Save, windows: Windows) -> Result<(), String> {
     let mut result = Ok(());
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let pages =
+            [(Page::Numbers, "Numbers"), (Page::Chocobos, "Chocobo ranch"), (Page::Machina, "Machina assemblies")];
+        chips(ui, page, &pages.map(|(p, name)| (p, name.to_string())));
+        blitzball_window::button(ui, windows.blitzball);
+        creatures_window::button(ui, windows.creatures);
+    });
+    ui.add_space(6.0);
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-        ui.add_space(4.0);
+        match page {
+            Page::Numbers => {}
+            Page::Chocobos => return result = side_views::ranch(ui, save),
+            Page::Machina => return result = side_views::machina(ui, save),
+        }
         ui.columns(COLUMNS.len(), |ui| {
             for (ui, cards) in ui.iter_mut().zip(COLUMNS) {
                 for (title, list) in cards {
@@ -110,6 +172,14 @@ pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                         result = Err(e);
                     }
                     ui.add_space(10.0);
+                }
+            }
+            if let [_, ui, _] = ui {
+                unmapped_window::button(ui, windows.unmapped);
+            }
+            if let Some(ui) = ui.last_mut() {
+                if let Err(e) = card(ui, "Settings", "the game's Config menu", |ui| settings(ui, save)) {
+                    result = Err(e);
                 }
             }
         });

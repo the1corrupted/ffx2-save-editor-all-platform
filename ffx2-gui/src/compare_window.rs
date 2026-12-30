@@ -1,10 +1,13 @@
-//! The Compare window: what differs between the open file and another save. The other one is only ever read.
+//! The File Details window: the unsaved changes, and what differs between the open file and another save. Each line can be
+//! copied from the other save, or taken back. The other one is only ever read.
 
 use crate::misc_tab::clock;
-use crate::widgets::{file_dialog, offset_tip, ACCENT, MUTED, OK, RED, WARN};
+use crate::pop_out::Look;
+use crate::widgets::{chips, file_dialog, offset_tip, ACCENT, MUTED, OK, RED, WARN};
 use crate::{App, Session};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
-use ffx2_core::compare::{compare, Comparison, Line, RawChange, Sign};
+use ffx2_core::compare::{compare, Comparison, Group, Line, RawChange, Sign};
+use ffx2_core::copying::What;
 use ffx2_core::fields;
 use ffx2_core::format::SaveFile;
 use ffx2_core::save::{CrcStatus, Save};
@@ -15,9 +18,21 @@ const MOST_UNFOLDED: usize = 60;
 /// The height a list may take before it scrolls by itself. Then it only draws what is in view.
 const LIST_HEIGHT: f32 = 280.0;
 
+const LOOK: Look = Look { id: "details", title: "File Details", size: [860.0, 640.0], min: [560.0, 360.0] };
+
+/// What the open save is compared with.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum With {
+    #[default]
+    AnotherSave,
+    /// Itself, as it is in the file.
+    File,
+}
+
 #[derive(Default)]
 pub struct State {
     pub open: bool,
+    with: With,
     other: Option<(PathBuf, Save)>,
     /// Why the file last chosen couldn't be read.
     error: Option<String>,
@@ -58,17 +73,43 @@ impl Side<'_> {
 
 impl App {
     pub fn compare_window(&mut self, ctx: &egui::Context) {
-        let Some(s) = self.session.as_ref() else { return };
-        let st = &mut self.compare;
-        let mut open = st.open;
-        egui::Window::new("Compare saves").open(&mut open).default_size([820.0, 560.0]).show(ctx, |ui| {
-            st.header(ui, s);
-            egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| st.list(ui));
-        });
-        st.open = open;
-        if !open {
-            *st = State::default();
+        if !self.compare.open || self.session.is_none() {
+            // The other file is read again the next time.
+            self.compare = State::default();
+            return;
         }
+        let open = self.pop_out(ctx, &LOOK, |app, ui| {
+            let Some(s) = app.session.as_mut() else { return };
+            let st = &mut app.compare;
+            ui.horizontal(|ui| {
+                let pages = [(With::AnotherSave, "Compare".into()), (With::File, "Unsaved changes".into())];
+                chips(ui, &mut st.with, &pages);
+            });
+            ui.add_space(4.0);
+            match st.with {
+                With::AnotherSave => st.header(ui, s),
+                With::File => st.unsaved_header(ui, s),
+            }
+            let mut wanted = Vec::new();
+            egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| st.list(ui, s, &mut wanted));
+            let from = match st.with {
+                With::AnotherSave => st.other.as_ref().map(|(_, save)| save),
+                With::File => Some(&s.saved),
+            };
+            if let Some(from) = from {
+                let copied = wanted.into_iter().try_for_each(|w| w.copy(from, &mut s.file.save));
+                if let Err(e) = copied {
+                    app.status = format!("That didn't work: {e}");
+                }
+            }
+        });
+        self.compare.open &= open;
+    }
+
+    /// Open the window at the unsaved changes.
+    pub fn show_unsaved(&mut self) {
+        self.compare.open = true;
+        self.compare.with = With::File;
     }
 }
 
@@ -80,6 +121,23 @@ impl State {
         }
     }
 
+    fn compare(&mut self, old: &Save, new: &Save) {
+        if self.made.as_ref().is_none_or(|m| m.old != *old || m.new != *new) {
+            self.made = Some(Made { old: old.clone(), new: new.clone(), result: compare(old, new) });
+        }
+    }
+
+    fn unsaved_header(&mut self, ui: &mut Ui, s: &Session) {
+        self.compare(&s.saved, &s.file.save);
+        let text = if s.unsaved() {
+            "What Save would write to the file. Point at a line to take it back."
+        } else {
+            "Everything is saved."
+        };
+        ui.label(RichText::new(text).color(MUTED));
+        ui.separator();
+    }
+
     /// Which files are compared, and the buttons.
     fn header(&mut self, ui: &mut Ui, s: &Session) {
         if let Some((path, save)) = &self.other {
@@ -88,8 +146,8 @@ impl State {
             // same, the open one comes last.
             let (from, to) = if (a.seconds() <= b.seconds()) != self.swapped { (a, b) } else { (b, a) };
             if self.made.as_ref().is_none_or(|m| m.old != *from.save || m.new != *to.save) {
-                let result = compare(from.save, to.save);
-                self.made = Some(Made { old: from.save.clone(), new: to.save.clone(), result });
+                let (old, new) = (from.save.clone(), to.save.clone());
+                self.made = Some(Made { result: compare(&old, &new), old, new });
             }
             ui.horizontal_wrapped(|ui| {
                 from.label(ui);
@@ -102,7 +160,10 @@ impl State {
             if s.unsaved() {
                 ui.label(RichText::new("This compares the files, so your unsaved changes aren't in it.").color(MUTED));
             }
+            let how = "Point at a line to copy it into the open save. The story can't be copied: use Chapter Skip.";
+            ui.label(RichText::new(how).color(MUTED));
         } else {
+            self.made = None;
             ui.label("See what differs between the open file and another save.");
             let how = "To find out what a value does: save in the game, do one thing, save in another slot, and \
                        compare the two.";
@@ -129,7 +190,8 @@ impl State {
         ui.separator();
     }
 
-    fn list(&self, ui: &mut Ui) {
+    /// `wanted` gets what the user wants to copy, or to take back.
+    fn list(&self, ui: &mut Ui, s: &Session, wanted: &mut Vec<What>) {
         let c = match self.made.as_ref().map(|m| &m.result) {
             None => return,
             Some(Err(e)) => {
@@ -139,13 +201,22 @@ impl State {
             Some(Ok(c)) => c,
         };
         if c.is_empty() {
-            ui.label("These two saves are the same.");
+            if self.with == With::AnotherSave {
+                ui.label("These two saves are the same.");
+            }
             return;
         }
+        let from = match self.with {
+            With::AnotherSave => self.other.as_ref().map_or(&s.saved, |(_, save)| save),
+            With::File => &s.saved,
+        };
         let lines: usize = c.known.iter().map(|g| g.lines.len()).sum();
         let unfolded = lines + c.unmapped.len() <= MOST_UNFOLDED;
         for g in &c.known {
-            folding_list(ui, g.title, g.lines.len(), unfolded, |ui, i| line(ui, &g.lines[i]));
+            folding_list(ui, g.title, g.lines.len(), unfolded, |ui, i| {
+                wanted.extend(line(ui, &g.lines[i], self.with, |w| w.same(from, &s.file.save)));
+            });
+            self.copy_all(ui, g, unfolded, wanted);
         }
         if c.unmapped.is_empty() {
             return;
@@ -163,6 +234,27 @@ impl State {
         }
     }
 
+    /// Under the lines of a group: a button for all of them.
+    fn copy_all(&self, ui: &mut Ui, g: &Group, unfolded: bool, wanted: &mut Vec<What>) {
+        let mut all: Vec<_> = g.lines.iter().filter_map(|l| l.what).collect();
+        all.dedup();
+        let one_line = matches!(all.as_slice(), [w] if !matches!(w, What::Girl(_)));
+        if all.is_empty() || one_line || !is_unfolded(ui, g.title, unfolded) {
+            return;
+        }
+        let text = match (self.with, all.as_slice()) {
+            (With::AnotherSave, [What::Girl(_)]) => format!("Copy all of {}", g.title),
+            (With::AnotherSave, _) => format!("Copy these {}", all.len()),
+            (With::File, _) => "Take these back".into(),
+        };
+        ui.horizontal(|ui| {
+            ui.add_space(18.0);
+            if ui.small_button(text).clicked() {
+                wanted.extend(all);
+            }
+        });
+    }
+
     fn raw_line(&self, ui: &mut Ui, r: &RawChange) {
         ui.label(RichText::new(r.address()).monospace());
         ui.label(RichText::new(format!("{} ➡ {}", r.old, r.new)).monospace());
@@ -175,7 +267,7 @@ impl State {
         };
         let about = ui.add(egui::Label::new(RichText::new(about).color(MUTED)).truncate());
         // The label ends with its text, but the whole line has the hover text.
-        let row = ui.interact(ui.max_rect().union(about.rect), ui.id().with("row"), egui::Sense::hover());
+        let row = ui.interact(ui.max_rect().union(about.rect), ui.scope_id().with("row"), egui::Sense::hover());
         row.on_hover_ui(|ui| self.raw_tip(ui, r));
     }
 
@@ -199,13 +291,35 @@ impl State {
     }
 }
 
-fn line(ui: &mut Ui, l: &Line) {
+/// Draw a line. Returns what to copy if its button is clicked. The parts of one girl only go together, so those have no
+/// button of their own.
+fn line(ui: &mut Ui, l: &Line, with: With, same: impl FnOnce(What) -> bool) -> Option<What> {
     let color = match l.sign {
         Sign::Up => OK,
         Sign::Down => RED,
         Sign::Other => MUTED,
     };
-    ui.add(egui::Label::new(RichText::new(format!("{} {}", l.sign.mark(), l.text)).color(color)).truncate());
+    let row = ui.max_rect();
+    let text = RichText::new(format!("{} {}", l.sign.mark(), l.text)).color(color);
+    let what = l.what.filter(|w| !matches!(w, What::Girl(_)));
+    let mut clicked = false;
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        if let Some(what) = what {
+            if with == With::AnotherSave && same(what) {
+                ui.label(RichText::new("✔").color(OK)).on_hover_text("The open save has this already.");
+            } else if ui.rect_contains_pointer(row) {
+                clicked = ui.small_button(if with == With::File { "Take back" } else { "Copy" }).clicked();
+            }
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(text).truncate()));
+    });
+    what.filter(|_| clicked)
+}
+
+/// Whether the user sees the lines of a group. This goes by the name that `folding_list` gives it.
+fn is_unfolded(ui: &Ui, title: &str, unfolded: bool) -> bool {
+    let id = ui.make_persistent_id((title, unfolded));
+    egui::collapsing_header::CollapsingState::load(ui.ctx(), id).map_or(unfolded, |s| s.is_open())
 }
 
 fn folding_list(ui: &mut Ui, title: &str, count: usize, unfolded: bool, mut row: impl FnMut(&mut Ui, usize)) {

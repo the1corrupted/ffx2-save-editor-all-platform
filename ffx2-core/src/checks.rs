@@ -15,7 +15,7 @@ use crate::names::{self, DRESSPHERES, GARMENT_GRIDS, KEY_ITEMS};
 use crate::received;
 use crate::save::Save;
 use crate::stats;
-use crate::story;
+use crate::story::{self, chains::Chain};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -61,6 +61,7 @@ pub enum Fix {
     /// Wear a grid that the party has.
     WearOwnedGrid(usize),
     PlaceWorn(usize),
+    Stand(usize),
     PreviousDressphere(usize),
     TakeOffUnknown(usize),
     PartyOrder,
@@ -78,6 +79,8 @@ pub enum Fix {
     GiveReceived,
     /// Take the chapter that the story progress belongs to.
     Chapter,
+    /// Record the result that the steps of this chain give.
+    Result(&'static Chain),
     LoadScreen,
 }
 
@@ -210,6 +213,12 @@ fn clothes(save: &Save, who: usize, out: &mut Vec<Problem>) {
                    looked at, it is there. What happens without is a guess.";
         let does = "Put it on a free place, or wear one from the grid if it is full";
         out.push(problem(Level::Risk, place, text, tip, Fix::PlaceWorn(who), does));
+    }
+    if !garment_grids::stands_right(save, who) {
+        let text = format!("{name} stands on the wrong place of her garment grid");
+        let tip = "The save remembers where on the grid she is. In all 183 saves looked at, that place has the dressphere she \
+                   wears. What happens otherwise is a guess.";
+        out.push(problem(Level::Risk, place, text, tip, Fix::Stand(who), "Put her where her dressphere is"));
     }
     if garment_grids::can_wear(save, who) && c.previous_dressphere != c.dressphere {
         let text = format!("{name}'s two records of what she wears differ");
@@ -440,6 +449,21 @@ fn story_state(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
                    disagree, scenes can be missing or come at the wrong time, and the story may not go on.";
         out.push(problem(Level::Risk, Place::Misc, text, tip, Fix::Chapter, format!("Set the chapter to {right}")));
     }
+    for c in story::chains::CHAINS {
+        if c.contradicts(save)? {
+            let text = format!("How {} ended doesn't go with the choices before it", c.name);
+            let tip = "Story paths on the Story tab shows them. The game's scripts work the result out from the choices, and in every \
+                       save looked at the two agree.";
+            out.push(problem(
+                Level::Review,
+                Place::Story,
+                text,
+                tip,
+                Fix::Result(c),
+                "Make the result follow the choices",
+            ));
+        }
+    }
     let missing = received::missing(save)?;
     if !missing.is_empty() {
         let names: Vec<_> = missing.iter().map(|t| t.name()).collect();
@@ -516,6 +540,7 @@ impl Fix {
                 stats::set_garment_grid(save, who, grid)?;
             }
             Fix::PlaceWorn(who) => garment_grids::place_worn(save, who)?,
+            Fix::Stand(who) => garment_grids::stand_right(save, who),
             Fix::PreviousDressphere(who) => save.party[who].previous_dressphere = save.party[who].dressphere,
             Fix::TakeOffUnknown(who) => stats::take_off_unknown(save, who),
             Fix::PartyOrder => (save.party_1, save.party_2, save.party_3) = (0, 1, 2),
@@ -551,6 +576,7 @@ impl Fix {
                     thing.give(save)?;
                 }
             }
+            Fix::Result(chain) => chain.follow_steps(save)?,
             Fix::Chapter => save.chapter = chapter(save.story_progress.get()),
             Fix::LoadScreen => {
                 for f in fields::all() {
