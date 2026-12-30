@@ -172,6 +172,7 @@ What goes together:
 | wins in the ten cups of the Fiend Arena (0x48D to 0x496) | prizes for each win, see `story/goals.rs` | scripts and a guide |
 | the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
 | the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |
+| blitzball (0x122C to 0x1F8F) | see below | scripts, and 26 saves where it had started |
 
 The guide that differs says that matchmaking gives the better prize from 70 points. The script says 30. The prizes of the
 Gunner's Gauntlet go by the score at 0x11A8, and 0x11C5 counts how many were given.
@@ -184,6 +185,22 @@ The good ending of Bevelle is in none of the saves. The ending clears 0xC2C to 0
 
 No value of the 183 saves shows what the game does with a broken rule. That those are dangerous is inferred from the rule
 alone, until someone tries one in the game.
+
+## Blitzball
+
+The scripts of the stadium own 0x122C to 0x1F8F, and `layout` names nearly all of it. They set it up when 0x1F8E is 0, on
+the first visit to the menu. The names of the attributes follow from three places in the scripts that agree: what each
+training raises and lowers, which prize sets which bit at +0x10, and the menu's own help.
+
+* 100 players of 18 bytes from 0x12A4. Player 0 isn't used, and 100 stands for an empty place in a team.
+* The highest each attribute gets is in the scripts, not in the save. A bit at +0x10 doubles it, up to 99, or 255 for range
+  and receiving.
+* 8 teams of 12 places from 0x1D3D, the party's at 0x1D79, and the number of players in each from 0x1E03.
+* Training of the party's team by place, 51 bytes each from 0x19AC. Teamwork from 0x1E0B is a table of places by places.
+* The team level is half the wins (0x1238) plus one. At 5, 10, 20 and 30 the scout level (0x1F8C) goes up, and a pair of
+  numbers at 0x1F3C that kept better players away is cleared. The most command points (0x1230) are 80 + 20 × team level.
+* 0x1234 is the play time at the last visit, in tens of seconds. One command point comes with each ten seconds since then.
+* 0x3E5 turns on the developers' blitzball menu if it is 1. The editor has no field for it.
 
 ## Still to find out
 

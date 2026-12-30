@@ -8,6 +8,7 @@
 //! This file has the app's state and what happens in each frame (`App::frame`).
 
 mod about;
+mod blitzball_window;
 mod chains_view;
 mod chapter_window;
 mod characters;
@@ -126,6 +127,7 @@ struct App {
     changes: Option<(Save, Vec<String>)>,
     compare: compare_window::State,
     unmapped: unmapped_window::State,
+    blitzball: blitzball_window::State,
     grids: grid_window::State,
     chapters: chapter_window::State,
     /// A mouse button is down in one of the other windows.
@@ -172,6 +174,7 @@ impl App {
         self.chapter_window(ctx);
         self.compare_window(ctx);
         self.unmapped_window(ctx);
+        self.blitzball_window(ctx);
         self.about_window(ctx);
         self.help_window(ctx);
         self.questions(ctx);
@@ -208,7 +211,7 @@ impl App {
             Tab::Items => items::show(ui, &mut self.items, save),
             Tab::Dresspheres => dresspheres::show(ui, save, &mut self.grids, waiting),
             Tab::Story => story_tab::show(ui, &mut self.story, save),
-            Tab::Misc => misc_tab::show(ui, &mut self.misc, save, &mut self.unmapped),
+            Tab::Misc => misc_tab::show(ui, &mut self.misc, save, &mut self.unmapped, &mut self.blitzball),
         };
         if let Err(e) = result {
             self.status = format!("That didn't work: {e}");
@@ -569,6 +572,23 @@ mod tests {
         click_all_over(&mut save, dresspheres::tests::draw);
         assert!(ffx2_core::inventory::dressphere(&save, 29).unwrap() > 0, "the button gives Festivalist");
         assert_eq!(ffx2_core::inventory::wrong_dresspheres(&save), []);
+    }
+
+    #[test]
+    fn clicking_around_in_blitzball_keeps_the_team_whole() {
+        use ffx2_core::blitzball::{self, Attribute};
+        let mut save = SaveFile::parse(PC).unwrap().save;
+        let old = save.clone();
+        click_all_over(&mut save, blitzball_window::tests::draw());
+        assert!(save == old, "nothing to edit before the game has set it up");
+        blitzball_window::tests::start(&mut save);
+        let old = save.clone();
+        click_all_over(&mut save, blitzball_window::tests::draw());
+        let team = blitzball::gullwings(&save);
+        assert!((8..=12).contains(&team.len()) && blitzball::free_agents(&save).count() + team.len() == 99);
+        assert!(team.iter().any(|&id| blitzball::attribute(&save, id, Attribute::Shooting) > 1), "trained");
+        let c = ffx2_core::compare::compare(&old, &save).unwrap();
+        assert!(c.known.iter().all(|g| g.title == "Blitzball") && !c.known.is_empty(), "{}", c.text());
     }
 
     #[test]

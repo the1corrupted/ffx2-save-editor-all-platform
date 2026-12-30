@@ -7,6 +7,7 @@
 pub mod abilities;
 pub mod auto_build;
 pub mod bestiary;
+pub mod blitzball;
 pub mod changes;
 pub mod checks;
 pub mod chocobos;

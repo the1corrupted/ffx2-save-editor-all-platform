@@ -1,5 +1,6 @@
 //! Misc tab: whole-save numbers, and the points of minigames and sidequests.
 
+use crate::blitzball_window;
 use crate::side_views;
 use crate::unmapped_window;
 use crate::widgets::{card, chips, number, offset_tip, MUTED};
@@ -144,6 +145,7 @@ pub fn show(
     page: &mut Page,
     save: &mut Save,
     unmapped: &mut unmapped_window::State,
+    blitzball: &mut blitzball_window::State,
 ) -> Result<(), String> {
     let mut result = Ok(());
     ui.add_space(4.0);
@@ -151,6 +153,7 @@ pub fn show(
         let pages =
             [(Page::Numbers, "Numbers"), (Page::Chocobos, "Chocobo ranch"), (Page::Machina, "Machina assemblies")];
         chips(ui, page, &pages.map(|(p, name)| (p, name.to_string())));
+        blitzball_window::button(ui, blitzball);
     });
     ui.add_space(6.0);
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {

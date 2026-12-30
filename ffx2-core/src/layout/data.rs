@@ -227,6 +227,35 @@ layout! {
         0x011f4 tales_complete: [u8; 25] { note: "the fiend tales of the Creature Creator" },
         0x0120d tales_count: u8 { valid: Some((0, 184)), why: "There are 184 fiend tales." },
         0x0120e gap_0120e,
+        0x0122c blitzball_points: U32 { place: "Blitzball: command points" },
+        0x01230 blitzball_most_points: U32 { place: "Blitzball: most command points" },
+        0x01234 blitzball_visit: U32 { place: "Blitzball: play time at the last visit, in tens of seconds" },
+        0x01238 blitzball_wins: U16 { place: "Blitzball: wins" },
+        0x0123a blitzball_scores: [U16; 45] { place: "Blitzball: scores of the last matches" },
+        0x01294 blitzball_prizes: [U16; 8] { place: "Blitzball: prizes of the league and the cup" },
+        0x012a4 blitzball_players: [BlitzballPlayer; 100] { place: "Blitzball player", each: Some(each::blitzer) },
+        0x019ac blitzball_training: [BlitzballTraining; 13] { place: "Blitzball: training of player", each: Some(each::number) },
+        0x01c43 blitzball_match: [u8; 50] { place: "Blitzball: last matches" },
+        0x01c75 blitzball_league_goals: [u8; 100] { place: "Blitzball: goals in the league", each: Some(each::blitzer) },
+        0x01cd9 blitzball_cup_goals: [u8; 100] { place: "Blitzball: goals in the cup", each: Some(each::blitzer) },
+        0x01d3d blitzball_teams: [[u8; 12]; 8] { place: "Blitzball: team", each: Some(|n| format!(" {}, player {}", n / 12 + 1, n % 12 + 1)) },
+        0x01d9d blitzball_season: [u8; 0x66] { place: "Blitzball: the running league and cup" },
+        0x01e03 blitzball_team_sizes: [u8; 8] { place: "Blitzball: number of players in team", each: Some(each::number) },
+        0x01e0b blitzball_teamwork: [[u8; 12]; 24] { place: "Blitzball: teamwork", each: Some(|n| format!(" of {} and {}", n / 12 + 1, n % 12 + 1)) },
+        0x01f2b blitzball_extra_training: u8 { place: "Blitzball: extra training commands" },
+        0x01f2c blitzball_formations: [u8; 8] { place: "Blitzball: formation of team", each: Some(each::number) },
+        0x01f34 blitzball_play_styles: [u8; 8] { place: "Blitzball: play style of team", each: Some(each::number) },
+        0x01f3c blitzball_out_of_reach: [[u8; 2]; 6] { place: "Blitzball: players who can't be scouted yet" },
+        0x01f48 blitzball_scouted: [[u8; 8]; 8] { place: "Blitzball: scouted players" },
+        0x01f88 blitzball_aurochs_open: u8 { place: "Blitzball: extra opponent" },
+        0x01f89 blitzball_abes_open: u8 { place: "Blitzball: extra opponent" },
+        0x01f8a blitzball_aurochs_beaten: u8 { place: "Blitzball: extra opponent beaten" },
+        0x01f8b blitzball_abes_beaten: u8 { place: "Blitzball: extra opponent beaten" },
+        0x01f8c blitzball_scout_level: u8 { place: "Blitzball: scout level" },
+        0x01f8d gap_01f8d,
+        0x01f8e blitzball_is_set_up: u8 { place: "Blitzball: set up" },
+        0x01f8f blitzball_goes_on: u8 { place: "Blitzball: goes on with the next match" },
+        0x01f90 gap_01f90,
         0x0222c scenes_unseen: [u8; 0x4000] { place: "Voice line or scene" },
         0x0622c gap_0622c,
         0x06230 grid_spheres: [[u8; GRID_ROOM]; 64] { place: "Garment grid", each: Some(each::grid_slot) },
@@ -343,6 +372,35 @@ layout! {
     }
 }
 
+layout! {
+    /// What changes about one of the blitzball players. The eight attributes are in the order of `blitzball::Attribute`.
+    struct BlitzballPlayer, 18 bytes {
+        0x00 attributes: [u8; 8] { place: "attribute", each: Some(each::attribute) },
+        0x08 reach: u8 { place: "reach" },
+        0x09 fatigue: u8 { place: "fatigue" },
+        0x0a character: u8 { place: "who gets on well with whom" },
+        0x0b shots: u8 { place: "special shots" },
+        0x0c morale: u8 { place: "morale" },
+        0x0d matches_out: u8 { place: "matches out" },
+        0x0e contract: u8 { place: "matches left in the contract" },
+        0x0f speed: u8 { place: "speed" },
+        0x10 raised: u8 { place: "attributes whose limit is doubled, a bit each" },
+        0x11 price: u8 { place: "command points for a contract" },
+    }
+}
+
+layout! {
+    /// The training of a player of the party's team, by the place in the team.
+    struct BlitzballTraining, 51 bytes {
+        0x00 progress: [u8; 18] { place: "progress" },
+        0x12 sweet_spots: [u8; 18] { place: "sweet spot" },
+        0x24 gap_24,
+        0x30 command: u8 { place: "command" },
+        0x31 points: u8 { place: "points" },
+        0x32 partner: u8 { place: "partner" },
+    }
+}
+
 /// Names for the values in a row.
 mod each {
     use crate::fields::CHARACTERS;
@@ -350,6 +408,18 @@ mod each {
 
     fn who(n: usize) -> String {
         CHARACTERS.get(n).map_or_else(|| format!("character {}", n + 1), |c| c.to_string())
+    }
+
+    pub fn number(n: usize) -> String {
+        format!(" {}", n + 1)
+    }
+
+    pub fn blitzer(n: usize) -> String {
+        crate::blitzball::name(n as u8).map_or_else(|| format!(" {n}"), |name| format!(": {name}"))
+    }
+
+    pub fn attribute(n: usize) -> String {
+        format!(" {}", crate::blitzball::Attribute::ALL[n % 8].label())
     }
 
     pub fn character(n: usize) -> String {

@@ -7,7 +7,7 @@ use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, garment_grids, names, settings, stats, story, tales};
+use crate::{abilities, blitzball, crc, garment_grids, names, settings, stats, story, tales};
 use std::mem::offset_of;
 use std::ops::Range;
 
@@ -17,6 +17,16 @@ pub enum Sign {
     Up,
     Down,
     Other,
+}
+
+impl From<std::cmp::Ordering> for Sign {
+    fn from(way: std::cmp::Ordering) -> Sign {
+        match way {
+            std::cmp::Ordering::Greater => Sign::Up,
+            std::cmp::Ordering::Less => Sign::Down,
+            std::cmp::Ordering::Equal => Sign::Other,
+        }
+    }
 }
 
 impl Sign {
@@ -383,6 +393,14 @@ impl Diff<'_> {
         self.switches("Profiles", span!(people_met).start, &bestiary::PEOPLE, What::Person)
     }
 
+    fn blitzball(&mut self) {
+        blitzball::explained(self.old, self.new).into_iter().for_each(|bytes| self.see(bytes));
+        blitzball::shot_bytes().for_each(|at| self.seen[at] |= 3);
+        for (way, text) in blitzball::lines(self.old, self.new) {
+            self.add("Blitzball", Sign::from(way), text, Some(What::Blitzball));
+        }
+    }
+
     fn settings(&mut self) {
         let at = span!(config).start;
         for (i, bits) in settings::known_bits().to_le_bytes().into_iter().enumerate() {
@@ -449,6 +467,7 @@ fn diff<'a>(old: &'a Save, new: &'a Save) -> Result<Diff<'a>, String> {
     d.grids_and_abilities()?;
     d.story()?;
     d.computer()?;
+    d.blitzball();
     d.settings();
     Ok(d)
 }

@@ -52,7 +52,9 @@ of each place and chapter, and which were opened. **Monsters** and **People** ar
 lists that Shinra's computer on the airship keeps, and **Fiend tales** the 184 stories of the Creature Creator.
 
 Some counts have pages of their own: Sphere Break coins and trap pods on the Items tab, the chocobo ranch and the machina
-assemblies on the Misc tab.
+assemblies on the Misc tab. **Blitzball…** there opens a window for the party's team, once the game has set blitzball up:
+attributes with the limit of each player, contracts, special shots, teamwork, command points, wins and prizes. Players
+without a team can be signed, and others released.
 
 What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
 plays on is untested.

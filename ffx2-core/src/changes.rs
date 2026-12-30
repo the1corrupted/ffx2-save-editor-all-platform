@@ -2,7 +2,7 @@
 
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, fields, garment_grids, names, settings, story};
+use crate::{abilities, blitzball, crc, fields, garment_grids, names, settings, story};
 
 /// One line for each changed value, such as "Gil: 100 to 5000". Bytes that no line explains are summed up in the last.
 pub fn between(old: &Save, new: &Save) -> Vec<String> {
@@ -86,7 +86,15 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         [one] => out.push(format!("Scene {}: {}", if one.seen(new) == Ok(true) { "seen" } else { "unseen" }, one.text)),
         many => out.push(format!("{} story scenes", many.len())),
     }
-    let other = (0..SAVE_LEN).filter(|&i| known.bytes()[i] != new.bytes()[i] && !explained(i)).count();
+    let blitzball = blitzball::lines(old, new);
+    let in_blitzball = |i| !blitzball.is_empty() && blitzball::REGION.contains(&i);
+    let other =
+        (0..SAVE_LEN).filter(|&i| known.bytes()[i] != new.bytes()[i] && !explained(i) && !in_blitzball(i)).count();
+    if blitzball.len() > 6 {
+        out.push(format!("{} changes in blitzball", blitzball.len()));
+    } else {
+        out.extend(blitzball.into_iter().map(|(_, text)| text));
+    }
     if other > 0 {
         out.push(format!("{other} other byte{}", if other == 1 { "" } else { "s" }));
     }

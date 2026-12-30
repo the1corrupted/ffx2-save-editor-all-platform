@@ -115,6 +115,15 @@ Use **Save As** afterwards, so that your original stays.
 
 This is also how to find out what an unknown value does: save in the game, do one thing, save in another slot, and compare the two.
 
+# Blitzball
+
+**Blitzball…** on the Misc tab opens a window for your team. It is empty until you have opened the blitzball menu in the game once.
+
+- **Attributes** stop at the limit of each player. Right-click one for intensive training, which doubles that limit.
+- **FTG** is fatigue, **OUT** the matches until an injury has healed, and **CNT** the matches left in the contract.
+- **Wins** decide the team level, the scout level and how many command points you can have.
+- **Sign** takes on a player without a team, and **Release** lets one go. A team has 8 to 12 players.
+
 # Unmapped values
 
 For experiments. **Show Them…** on the Misc tab lists the parts of the save that have no field of their own.
