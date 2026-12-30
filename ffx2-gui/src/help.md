@@ -69,7 +69,7 @@ The Dresspheres tab has how many of each you own. **Garment Grid Editor** opens 
 ## Garment grids
 
 - Pick a grid to see its places, and pick a dressphere for each. A grid can't have the same one twice.
-- **Wear** puts the grid on a character. The first dressphere there that they can wear becomes theirs.
+- **Worn by** puts the grid on a character. The first dressphere there that they can wear becomes theirs.
 - The editor also moves the place where each character stands on the grid, so that it fits.
 
 ## Abilities

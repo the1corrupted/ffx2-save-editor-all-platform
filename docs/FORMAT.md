@@ -19,12 +19,16 @@ size of a PC file.
 
 | Offset | Size | Contents |
 |---|---|---|
+| 0x00 | 4 | a running number of the save, not the one in the file name |
+| 0x05 | 3 × 1 | the party |
 | 0x08 | 3 × 1 | levels of Yuna, Rikku and Paine |
+| 0x0B | 1 | chapter, with 1 for the prologue |
 | 0x0C | 1 | story completion in percent |
 | 0x0D | 3 × 1 | their dresspheres |
 | 0x10 | 4 | play time in seconds |
 | 0x14 | 4 | gil |
 | 0x1A | 2 | checksum |
+| 0x20 | 4 | how often the game was finished |
 
 These are copies. The game's own values are further down, and the editor changes both. ffxx2-save-tool changes the play
 time only here and gil only further down.
@@ -39,21 +43,28 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 |---|---|---|
 | 0x40 | room, last room, spawn points | agrees with Fahrenheit |
 | 0xFC | play time in seconds | same as in the header |
+| 0xFA, 0x100 | the room, for the item map and four times when saving | the same as the room in new saves |
 | 0x178 | number of scenes, always 525 | |
 | 0x222C | scenes not seen yet, 0x4000 bytes of bits | the completion they give is the header's |
 | 0x6230 | garment grids: 32 bytes each, a byte for each place with the number of its dressphere, or 0 | consistent in 183 saves |
 | 0x6A30 | where each of 23 characters stands on each of the 64 garment grids: a byte, the place counted from 0 | the place on the worn grid has the worn dressphere for all three girls in 183 saves |
+| 0x7810 | settings of the Config menu, see `settings.rs` | the developers' macros, and the values of a new game |
 | 0x7814 | Al Bhed primers, one bit each | same as the key items |
 | 0x7818 | gil | same as in the header |
 | 0x7844 | garment grids, one bit each | First Steps only, as expected |
 | 0x784C | number of each dressphere | the ones a new party has |
 | 0x7980, 0x7B80 | items (u16) and their counts (u8), 68 slots | names agree with Fahrenheit |
+| 0x7C80 | one bit for each item. A new game has those the party has | a new save |
 | 0x7CC0, 0x7DC0 | accessories (u16) and their counts (u8), 128 slots | **no sample has any** |
 | 0x8160 | key items, one bit each | primers agree with 0x7814 |
 | 0x81F0 | characters, 0x80 bytes each | agrees with Fahrenheit and the header |
 | 0x8D70 | ability points, 0x6A0 bytes per character | agrees with Fahrenheit |
 | 0xC910 | what each girl learns next on each dressphere (u16), 30 per girl | one of its own abilities in 183 saves |
 | 0xCB2C | names, 40 bytes each, in FFX's text encoding | they read correctly |
+
+Characters 4 to 9 are the parts beside the special dresspheres, two for each girl. Each has the level of its girl, stats from
+the tables times 1.24, ability points of its own and its own ability to learn next. This gives the numbers of 1,056 records
+exactly.
 
 The names of items, accessories, garment grids, dresspheres and key items were compared with the game's own English
 tables. Rikku and Paine wear Trainer, Mascot and Festivalist under numbers of their own: 0x5018 and 0x5019, 0x501A and
@@ -90,6 +101,24 @@ The party's bag doesn't count the accessories that are worn.
 
 `layout/data.rs` lists every part of the save once, and the editor works from that list. Its rows with a `place` that
 nothing else uses are names from Fahrenheit alone. They are leads for comparing saves (`compare.rs`), not facts.
+
+## A new save
+
+`new_save.rs` puts a save together at the first place where the game lets you save. It starts from zeros and sets each
+known value. A test compares it with a real early Steam save. Against the developers' first save, these bytes still differ
+and nobody knows why:
+
+| Offset | New | Developers' |
+|---|---|---|
+| 0x04 | 1, as on Steam | 0 |
+| 0xF8 | 0 | 0x04 |
+| 0x15C, 0x164 | 0 | 0xB6, 0x0C. Leads say it is about skipping scenes |
+| 0x168 | 0 | 0x0C. A lead says it is about light |
+| 0x1198 | 0 | 1 |
+| 0x7870 to 0x7872 | 0, as in English saves | 0x7C 0x02 0x40 |
+| 0x89B8, 0x8A38, 0x8AB8, 0x8B38 | 0 | deaths of characters the party never has: 0x0D, 0x0D, 0x08, 0x08 |
+
+The names of the characters differ too, because that save is Japanese.
 
 ## Limits
 
