@@ -218,6 +218,18 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 30, reward: "Speed Bracer instead of an Elixir", taken: None }],
     },
     Goal {
+        name: "Digs that found something, if there are fewer that didn't",
+        place: "Bikanel",
+        until: 0,
+        measure: Measure::Field("successful_digs"),
+        taken: Taken::InOrder("digger_rank"),
+        tiers: &[
+            Tier { need: 15, reward: "Digger rank 1", taken: None },
+            Tier { need: 30, reward: "Digger rank 2", taken: None },
+            Tier { need: 60, reward: "Digger rank 3", taken: None },
+        ],
+    },
+    Goal {
         name: "Lightning tower 1: best run",
         place: "Thunder Plains",
         until: 3,

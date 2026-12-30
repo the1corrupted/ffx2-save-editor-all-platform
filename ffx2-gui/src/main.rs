@@ -20,6 +20,7 @@ mod items;
 mod misc_tab;
 mod pop_out;
 mod records_view;
+mod side_views;
 mod startup;
 mod status_bar;
 mod story_tab;
@@ -121,6 +122,7 @@ struct App {
     busy: bool,
     character: usize,
     items: items::State,
+    misc: misc_tab::Page,
     story: story_tab::State,
 }
 
@@ -194,7 +196,7 @@ impl App {
             Tab::Items => items::show(ui, &mut self.items, save),
             Tab::Dresspheres => dresspheres::show(ui, save, &mut self.grids, waiting),
             Tab::Story => story_tab::show(ui, &mut self.story, save),
-            Tab::Misc => misc_tab::show(ui, save),
+            Tab::Misc => misc_tab::show(ui, &mut self.misc, save),
         };
         if let Err(e) = result {
             self.status = format!("That didn't work: {e}");
@@ -672,6 +674,27 @@ mod tests {
         app.undo();
         app.undo();
         assert!(!app.unsaved());
+    }
+
+    #[test]
+    fn chocobos_and_machina_can_be_changed() {
+        let folder = Folder::new("ranch", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Misc);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Chocobo ranch");
+        let before = texts(&mut app, &ctx);
+        assert!(!app.unsaved());
+        click_text(&mut app, &ctx, "Add a chocobo");
+        assert_ne!(texts(&mut app, &ctx), before);
+        click_text(&mut app, &ctx, "All at level 5");
+        click_text(&mut app, &ctx, "Machina assemblies");
+        assert!(texts(&mut app, &ctx).contains("Assembly Z"));
+        while app.unsaved() {
+            app.undo();
+        }
     }
 
     #[test]

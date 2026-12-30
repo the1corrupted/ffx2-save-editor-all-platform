@@ -135,6 +135,10 @@ What goes together:
 | treasure chests | a flag for each chest and chapter, see `story/chests.rs` | scripts. In 181 saves none was opened before its chapter |
 | Sphere Break coins (0x1000 price, 0x1080 how many, 0x10C0 the number on it, 0x1115 a bit for each) | all four are set for a new coin, see `coins.rs` | scripts and 181 saves |
 | trap pods (0x113C how many, then eight sizes) | no gap between them, see `pods.rs` | scripts and 181 saves |
+| the chocobo ranch (0xD27 how many, 0xD28 levels, 0xD36 highest levels, 0xD4C natures, 0xD5A hearts, 0xCC8 greens fed; the runners' trips at 0xD44) | the first four are runners, see `chocobos.rs` | scripts and 181 saves |
+| assemblies for the Experiment (0xDC4, nine numbers) | A, S and Z count 1, 3 and 5, and 4, 10, 20 and 38 make a level, see `experiment.rs` | scripts and 181 saves |
+| digger rank (0x46E) | up at 15, 30, 60, 90, 120, 150 and 180 finds, at most 3 | scripts and 181 saves |
+| guardians of Via Infinito beaten (0x39C bits 3, 5, 7, 0x39D bits 1, 4) | the lifts in the first room ask for them | scripts and 181 saves |
 | wins in the ten cups of the Fiend Arena (0x48D to 0x496) | prizes for each win, see `story/goals.rs` | scripts and a guide |
 | the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
 | the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |

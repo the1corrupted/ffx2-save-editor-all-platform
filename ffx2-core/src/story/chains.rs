@@ -9,6 +9,7 @@
 
 use super::data::*;
 use super::Event;
+use crate::experiment;
 use crate::fields;
 use crate::inventory;
 use crate::layout::span;
@@ -353,6 +354,20 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
+        name: "Via Infinito",
+        lost: "The lift to each twentieth floor, and Trema's prize at the bottom",
+        order: Order::Fixed,
+        steps: &[
+            event(5, "Via Infinito", "Beat the guardian of Cloister 20", INFINITO_20),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 40", INFINITO_40),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 60", INFINITO_60),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 80", INFINITO_80),
+            event(5, "Via Infinito", "Beat the last guardian", INFINITO_100),
+        ],
+        record: None,
+    },
+    Chain {
+        part: Part::Side,
         name: "Garment grids that can be missed",
         lost: "Each of these garment grids by itself",
         order: Order::Apart,
@@ -436,7 +451,12 @@ fn set_count(save: &mut Save, field: &str, need: i64, on: bool) -> Result<(), St
     if (now >= need) == on {
         return Ok(());
     }
-    f.write_as_game_reads(save, if on { need } else { need - 1 })
+    let to = if on { need } else { need - 1 };
+    // The game works these out again from the machina parts.
+    if let Some(side) = experiment::Side::of(field) {
+        return experiment::set_level(save, side, u32::try_from(to).unwrap_or(0));
+    }
+    f.write_as_game_reads(save, to)
 }
 
 impl Step {
