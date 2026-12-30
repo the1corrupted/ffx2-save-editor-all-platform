@@ -8,6 +8,18 @@ A save editor for *Final Fantasy X-2* (from *Final Fantasy X/X-2 HD Remaster*), 
 **Early version.** It reads and writes Steam and Switch saves with a correct checksum, but no edited save has been
 loaded in the game yet. Keep a copy of your saves. The editor also keeps the first original as `.bak`.
 
+## Download
+
+Get the latest version from the
+[Releases page](https://github.com/the1corrupted/ffx2-save-editor-all-platform/releases). There is nothing to install.
+
+* **Windows (64-bit):** download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
+  your PC" the first time. Choose "More info", then "Run anyway".
+* **Linux (64-bit):** extract the `.tar.gz` and run `ffx2-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or
+  later). The command-line tool `ffx2-save-editor` is in there too.
+
+## Build it yourself
+
 * `ffx2-gui`: the desktop app.
 * `ffx2-core`: everything that touches bytes, and the command-line tool `ffx2-save-editor`.
 
@@ -25,6 +37,7 @@ On Linux the app needs the usual X11 or Wayland libraries (for example `libxkbco
 
 [`docs/FORMAT.md`](docs/FORMAT.md) describes the save format and how each part was checked.
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) credits the projects this builds on.
+[`docs/RELEASING.md`](docs/RELEASING.md) says how a release is made.
 
 ## Warnings
 
