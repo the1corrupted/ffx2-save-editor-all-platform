@@ -591,6 +591,46 @@ mod linked {
     pub const GAGAZET_CONCLUDED: Event = Event { offset: 0x0c4d, bit: 7, chapter: 5, place: "Gagazet", text: "Gagazet: Episode Concluded" };
     pub const ZANARKAND_COMPLETE: Event = Event { offset: 0x0c4f, bit: 2, chapter: 5, place: "Zanarkand", text: "Zanarkand: Episode Complete" };
     pub const ZANARKAND_CONCLUDED: Event = Event { offset: 0x0c4f, bit: 3, chapter: 5, place: "Zanarkand", text: "Zanarkand: Episode Concluded" };
+    pub const CRIMSON_1: Event = Event { offset: 0x039b, bit: 0, chapter: 3, place: "Bevelle", text: "Took Crimson Sphere 1" };
+    pub const CRIMSON_2_3: Event = Event { offset: 0x0315, bit: 1, chapter: 3, place: "Farplane", text: "Got Crimson Spheres 2 and 3" };
+    pub const CRIMSON_4: Event = Event { offset: 0x02e8, bit: 0, chapter: 3, place: "Chateau Leblanc", text: "Took Crimson Sphere 4" };
+    pub const CRIMSON_5: Event = Event { offset: 0x024b, bit: 7, chapter: 4, place: "Airship", text: "Got Crimson Sphere 5 in the engine room" };
+    pub const CRIMSON_6: Event = Event { offset: 0x039a, bit: 5, chapter: 5, place: "Bevelle", text: "Took Crimson Sphere 6" };
+    pub const CRIMSON_7: Event = Event { offset: 0x0234, bit: 4, chapter: 2, place: "Mushroom Rock", text: "Got Crimson Sphere 7" };
+    pub const CRIMSON_8: Event = Event { offset: 0x039a, bit: 4, chapter: 5, place: "Bevelle", text: "Took Crimson Sphere 8" };
+    pub const CRIMSON_9: Event = Event { offset: 0x0236, bit: 7, chapter: 1, place: "Mushroom Rock", text: "Got Crimson Sphere 9" };
+    pub const CRIMSON_10: Event = Event { offset: 0x02e7, bit: 6, chapter: 2, place: "Chateau Leblanc", text: "Took Crimson Sphere 10" };
+    pub const RESTLESS_SLEEP: Event = Event { offset: 0x0255, bit: 0, chapter: 1, place: "Mushroom Rock", text: "Took the Restless Sleep grid" };
+    pub const THUNDER_SPAWN: Event = Event { offset: 0x0f8a, bit: 0, chapter: 1, place: "Luca", text: "Took the Thunder Spawn grid" };
+    pub const UNDYING_STORM: Event = Event { offset: 0x0c39, bit: 3, chapter: 3, place: "Mi'ihen", text: "Finished the machina mission" };
+    pub const COVETOUS: Event = Event { offset: 0x0399, bit: 5, chapter: 2, place: "Luca", text: "Got the Covetous grid" };
+    pub const BITTER_FAREWELL: Event = Event { offset: 0x0386, bit: 3, chapter: 2, place: "Macalania", text: "Got the Bitter Farewell grid" };
+    pub const BLOOD_OF_THE_BEAST: Event = Event { offset: 0x038f, bit: 1, chapter: 3, place: "Bevelle", text: "Got the Blood of the Beast grid" };
+    pub const RUIN_DEPTHS: Event = Event { offset: 0x0327, bit: 4, chapter: 5, place: "Calm Lands", text: "The Ruin Depths are open" };
+    pub const CHAOS_MAELSTROM: Event = Event { offset: 0x0470, bit: 6, chapter: 5, place: "Kilika", text: "Got the prize for all the monkeys" };
+    pub const TOWERS_PRIZE: Event = Event { offset: 0x0300, bit: 2, chapter: 3, place: "Thunder Plains", text: "Got the prize for five towers" };
+    pub const MONSTERS_PRIZE: Event = Event { offset: 0x11c4, bit: 1, chapter: 5, place: "Airship", text: "Got the prize for the monster list" };
+    pub const AIRSHIP_70: Event = Event { offset: 0x024f, bit: 1, chapter: 5, place: "Airship", text: "Saw the scene for 70% completion" };
+    pub const AIRSHIP_80: Event = Event { offset: 0x024f, bit: 2, chapter: 5, place: "Airship", text: "Saw the scene for 80% completion" };
+    pub const AIRSHIP_95: Event = Event { offset: 0x024f, bit: 3, chapter: 5, place: "Airship", text: "Saw the scene for 95% completion" };
+    pub const TOWER_1: Event = Event { offset: 0x04cc, bit: 0, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 1" };
+    pub const TOWER_2: Event = Event { offset: 0x04cc, bit: 1, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 2" };
+    pub const TOWER_3: Event = Event { offset: 0x04cc, bit: 2, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 3" };
+    pub const TOWER_4: Event = Event { offset: 0x04cc, bit: 3, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 4" };
+    pub const TOWER_5: Event = Event { offset: 0x04cc, bit: 4, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 5" };
+    pub const TOWER_6: Event = Event { offset: 0x04cd, bit: 0, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 6" };
+    pub const TOWER_7: Event = Event { offset: 0x04cd, bit: 1, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 7" };
+    pub const TOWER_8: Event = Event { offset: 0x04cd, bit: 2, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 8" };
+    pub const TOWER_9: Event = Event { offset: 0x04cd, bit: 3, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 9" };
+    pub const TOWER_10: Event = Event { offset: 0x04cd, bit: 4, chapter: 5, place: "Thunder Plains", text: "Got the prize of lightning tower 10" };
+    pub const CALLI_CLUE: Event = Event { offset: 0x0444, bit: 0, chapter: 4, place: "Mi'ihen", text: "Got the last clue against Calli" };
+    pub const RIN_CLUE_1: Event = Event { offset: 0x0439, bit: 0, chapter: 3, place: "Mi'ihen", text: "Got the first clue against Rin" };
+    pub const RIN_CLUE_2: Event = Event { offset: 0x0439, bit: 1, chapter: 4, place: "Mi'ihen", text: "Got the second clue against Rin" };
+    pub const RIN_CLUE_3: Event = Event { offset: 0x0439, bit: 2, chapter: 3, place: "Mi'ihen", text: "Got the third clue against Rin, by beating most of the machina" };
+    pub const LUCA_COMPLETE: Event = Event { offset: 0x0c37, bit: 2, chapter: 5, place: "Luca", text: "Luca: Episode Complete" };
+    pub const MUSHROOM_ROCK_COMPLETE: Event = Event { offset: 0x0c3b, bit: 7, chapter: 5, place: "Mushroom Rock", text: "Mushroom Rock: Episode Complete" };
+    pub const THUNDER_PLAINS_COMPLETE: Event = Event { offset: 0x0c43, bit: 6, chapter: 5, place: "Thunder Plains", text: "Thunder Plains: Episode Complete" };
+    pub const BIKANEL_COMPLETE: Event = Event { offset: 0x0c47, bit: 6, chapter: 5, place: "Bikanel", text: "Bikanel: Episode Complete" };
 }
 pub use linked::*;
 
@@ -603,11 +643,9 @@ pub const EVENTS: &[Event] = &[
     CABIN_5,
     CAMERA_1,
     CAMERA_3,
-    Event { offset: 0x0439, bit: 0, chapter: 3, place: "Mi'ihen", text: "Spoke to al bhed girl with 3 machina on mi'ihen" },
     CLASKO_INVITED,
     OAKA_ABOARD,
     Event { offset: 0x0c60, bit: 0, chapter: 1, place: "Zanarkand", text: "Told Cid 'You bet I do!' in Zanarkand" },
-    Event { offset: 0x0439, bit: 2, chapter: 3, place: "Mi'ihen", text: "Machina destroying mission complete" },
     Event { offset: 0x0317, bit: 0, chapter: 3, place: "Mi'ihen", text: "Shinra spotted installing sphere in mi'ihen" },
     Event { offset: 0x0318, bit: 5, chapter: 3, place: "Mi'ihen", text: "Shinra dropped a comm sphere on mi'ihen road N" },
     Event { offset: 0x0234, bit: 3, chapter: 3, place: "Mushroom Rock", text: "Shinra seen placing a comm sphere at mushroom rock, but then he moves it" },
@@ -666,4 +704,44 @@ pub const EVENTS: &[Event] = &[
     GAGAZET_CONCLUDED,
     ZANARKAND_COMPLETE,
     ZANARKAND_CONCLUDED,
+    CRIMSON_1,
+    CRIMSON_2_3,
+    CRIMSON_4,
+    CRIMSON_5,
+    CRIMSON_6,
+    CRIMSON_7,
+    CRIMSON_8,
+    CRIMSON_9,
+    CRIMSON_10,
+    RESTLESS_SLEEP,
+    THUNDER_SPAWN,
+    UNDYING_STORM,
+    COVETOUS,
+    BITTER_FAREWELL,
+    BLOOD_OF_THE_BEAST,
+    RUIN_DEPTHS,
+    CHAOS_MAELSTROM,
+    TOWERS_PRIZE,
+    MONSTERS_PRIZE,
+    AIRSHIP_70,
+    AIRSHIP_80,
+    AIRSHIP_95,
+    TOWER_1,
+    TOWER_2,
+    TOWER_3,
+    TOWER_4,
+    TOWER_5,
+    TOWER_6,
+    TOWER_7,
+    TOWER_8,
+    TOWER_9,
+    TOWER_10,
+    CALLI_CLUE,
+    RIN_CLUE_1,
+    RIN_CLUE_2,
+    RIN_CLUE_3,
+    LUCA_COMPLETE,
+    MUSHROOM_ROCK_COMPLETE,
+    THUNDER_PLAINS_COMPLETE,
+    BIKANEL_COMPLETE,
 ];

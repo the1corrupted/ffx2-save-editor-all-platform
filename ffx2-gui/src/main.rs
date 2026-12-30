@@ -16,6 +16,7 @@ mod files;
 mod history;
 mod items;
 mod misc_tab;
+mod records_view;
 mod startup;
 mod status_bar;
 mod story_tab;
@@ -529,6 +530,35 @@ mod tests {
         click_text(&mut app, &ctx, "New Yevon");
         draw(&mut app, &ctx, vec![]);
         assert!(app.unsaved());
+        assert_eq!(app.status, "");
+        app.undo();
+        app.undo();
+        assert!(!app.unsaved());
+    }
+
+    #[test]
+    fn goals_monsters_and_people_can_be_seen_and_changed() {
+        let folder = Folder::new("goals", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Story);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Goals");
+        let shown = texts(&mut app, &ctx);
+        assert!(shown.contains("Gunner's Gauntlet") && !shown.contains("Enigma Plate"), "{shown}");
+        click_text(&mut app, &ctx, "People");
+        let shown = texts(&mut app, &ctx);
+        assert!(shown.contains("Person 1") && shown.contains("Brother") && !shown.contains("Trema"), "{shown}");
+        assert!(!app.unsaved());
+        click_text(&mut app, &ctx, "Person 1");
+        assert!(app.unsaved() && texts(&mut app, &ctx).contains("Auron"));
+        click_text(&mut app, &ctx, "Monsters");
+        click_text(&mut app, &ctx, "Mark listed as defeated in Oversoul");
+        assert!(texts(&mut app, &ctx).contains("131 met, 131 defeated, 131 in Oversoul, of 131"));
+        click_text(&mut app, &ctx, "Goals");
+        click_text(&mut app, &ctx, "Show spoilers");
+        assert!(texts(&mut app, &ctx).contains("131: The End garment grid, reached"));
         assert_eq!(app.status, "");
         app.undo();
         app.undo();

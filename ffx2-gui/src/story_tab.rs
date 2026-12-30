@@ -1,6 +1,7 @@
 //! Story tab: the scenes that count toward completion, the choices that decide a result, and the events later scenes depend on.
 
 use crate::chains_view::{self, Filter};
+use crate::records_view;
 use crate::widgets::{card, cell, chips, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::save::Save;
@@ -18,6 +19,9 @@ enum Show {
     Unseen,
     Paths,
     Side,
+    Goals,
+    Monsters,
+    People,
     Events,
 }
 
@@ -34,16 +38,20 @@ pub struct State {
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let seen = story::seen_count(save)?;
     ui.add_space(4.0);
-    ui.horizontal_wrapped(|ui| {
-        let mut chapters = vec![(0, "All chapters".to_string())];
-        // Scenes that need a certain choice in an earlier chapter have numbers above 5.
-        chapters.extend([1, 2, 3, 4, 5, OTHER].map(|c| {
-            let all = SCENES.iter().filter(|s| s.chapter.min(OTHER) == c);
-            let seen = all.clone().filter(|s| s.seen(save) == Ok(true)).count();
-            let name = if c == OTHER { "Other choices".into() } else { format!("Chapter {c}") };
-            (c, format!("{name} ({seen}/{})", all.count()))
-        }));
-        chips(ui, &mut st.chapter, &chapters);
+    // The other pages have no chapters.
+    let by_chapter = !matches!(st.show, Show::Goals | Show::Monsters | Show::People);
+    ui.add_enabled_ui(by_chapter, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            let mut chapters = vec![(0, "All chapters".to_string())];
+            // Scenes that need a certain choice in an earlier chapter have numbers above 5.
+            chapters.extend([1, 2, 3, 4, 5, OTHER].map(|c| {
+                let all = SCENES.iter().filter(|s| s.chapter.min(OTHER) == c);
+                let seen = all.clone().filter(|s| s.seen(save) == Ok(true)).count();
+                let name = if c == OTHER { "Other choices".into() } else { format!("Chapter {c}") };
+                (c, format!("{name} ({seen}/{})", all.count()))
+            }));
+            chips(ui, &mut st.chapter, &chapters);
+        })
     });
     ui.horizontal_wrapped(|ui| {
         let show = [
@@ -52,11 +60,14 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             (Show::Unseen, "Not seen"),
             (Show::Paths, "Story paths"),
             (Show::Side, "Side content"),
+            (Show::Goals, "Goals"),
+            (Show::Monsters, "Monsters"),
+            (Show::People, "People"),
             (Show::Events, "Events"),
         ];
         chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
         ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or line…").desired_width(220.0));
-        if matches!(st.show, Show::Paths | Show::Side | Show::Events) {
+        if matches!(st.show, Show::Paths | Show::Side | Show::Goals | Show::People | Show::Events) {
             ui.checkbox(&mut st.spoilers, "Show spoilers");
         }
     });
@@ -73,6 +84,12 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     };
     if let Some(part) = part {
         return chains_view::show(ui, save, part, &Filter { chapter: st.chapter, search: &q, spoilers: st.spoilers });
+    }
+    match st.show {
+        Show::Goals => return records_view::goals(ui, save, &q, st.spoilers),
+        Show::Monsters => return records_view::monsters(ui, save, &q),
+        Show::People => return records_view::people(ui, save, &q, st.spoilers),
+        _ => {}
     }
     if st.show == Show::Events {
         return events(ui, save, st.spoilers, fits);
