@@ -5,6 +5,7 @@ use crate::{chapter_window, misc_tab, warnings, App, Tab};
 use eframe::egui::{self, Color32, RichText};
 use ffx2_core::fields;
 use ffx2_core::format::Platform;
+use ffx2_core::names::SAVE_PLACES;
 use ffx2_core::save::CrcStatus;
 use ffx2_core::story;
 
@@ -151,6 +152,12 @@ impl App {
         ui.separator();
         if let Ok(fields::Value::Int(t)) = fields::find("play_time_seconds").and_then(|f| f.read(save)) {
             ui.label(RichText::new(format!("Play time: {}", misc_tab::clock(t))).color(MUTED));
+        }
+        ui.separator();
+        let place = fields::find("save_place").and_then(|f| f.read(save));
+        if let Ok(fields::Value::Int(place)) = place {
+            let place = SAVE_PLACES.get(place as usize).unwrap_or(&"?");
+            ui.label(RichText::new(format!("Saved at: {place}")).color(MUTED));
         }
         ui.separator();
         if let Ok(p) = story::percent(save) {

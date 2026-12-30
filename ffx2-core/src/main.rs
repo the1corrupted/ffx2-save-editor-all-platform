@@ -1,5 +1,6 @@
 //! The command-line tool, `ffx2-save-editor`. Run it without arguments for its commands.
 
+use ffx2_core::abilities;
 use ffx2_core::auto_build;
 use ffx2_core::compare::compare;
 use ffx2_core::fields::{self, character_name, CHARACTERS};
@@ -8,6 +9,7 @@ use ffx2_core::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use ffx2_core::names;
 use ffx2_core::new_save;
 use ffx2_core::save::{CrcStatus, Save};
+use ffx2_core::stats;
 use ffx2_core::story::{self, points};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -34,6 +36,8 @@ change:
   dressphere <file> <name> <count>
   garment-grid <file> <name> <0|1>
   key-item <file> <name> <0|1>
+  level <file> <who> <1 to 99>     the experience and stats follow
+  learn <file> <who> <dressphere> [ability]   one ability with what it needs, or all of them
   scene <file> <id> <0|1>          mark a scene as unseen or seen; `story` lists the ids
   skip <file> <point> [build]      move to a point of the story, and with build raise the party to it
   auto-build <file>                raise the party to the point where the save is; nothing goes down
@@ -240,6 +244,25 @@ fn change(cmd: &str, args: &[&str], s: &mut Save) -> Result<bool, String> {
             inventory::set_garment_grid(s, index_of(&names::GARMENT_GRIDS, name)?, on_off(on)?)?
         }
         ("key-item", [name, on]) => inventory::set_key_item(s, index_of(&names::KEY_ITEMS, name)?, on_off(on)?)?,
+        ("level", [who, level]) => {
+            let level = level.parse().map_err(|_| format!("bad level '{level}'"))?;
+            stats::set_level(s, index_of(&CHARACTERS, who)?, level)?;
+        }
+        ("learn", [who, sphere, ability @ ..]) if ability.len() < 2 => {
+            let (who, sphere) = (index_of(&CHARACTERS, who)?, index_of(&names::DRESSPHERES, sphere)?);
+            if !abilities::spheres(who).any(|s| s == sphere) {
+                return Err(format!("{} can't wear {}", CHARACTERS[who], names::DRESSPHERES[sphere]));
+            }
+            match ability {
+                [name] => {
+                    let ids = abilities::LESSONS[sphere].iter().map(|l| l.ability);
+                    let id = ids.filter_map(abilities::ability).find(|a| a.name.eq_ignore_ascii_case(name));
+                    let id = id.ok_or_else(|| format!("{} has no '{name}'", names::DRESSPHERES[sphere]))?.id;
+                    abilities::learn(s, who, sphere, id)?;
+                }
+                _ => abilities::master(s, who, sphere)?,
+            }
+        }
         ("scene", [id, on]) => {
             let i = id.parse::<usize>().ok().and_then(|i| i.checked_sub(1));
             let scene = i.and_then(|i| story::SCENES.get(i)).ok_or_else(|| format!("no scene '{id}'"))?;

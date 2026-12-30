@@ -7,7 +7,7 @@ use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, garment_grids, names, settings, story};
+use crate::{abilities, crc, garment_grids, names, settings, stats, story};
 use std::mem::offset_of;
 use std::ops::Range;
 
@@ -333,6 +333,18 @@ impl Diff<'_> {
                 self.see(at..at + 2);
             }
         }
+        // The parts of special dresspheres, as long as they follow their girl.
+        for c in 3..abilities::LEARNERS {
+            let follows = |save: &Save| {
+                let g = &save.guests[c - 3];
+                stats::part_agrees(save, c) && (g.hp, g.mp) == (g.max_hp, g.max_mp)
+            };
+            if follows(self.old) && follows(self.new) {
+                let start = span!(guests).start + (c - 3) * size_of::<Character>();
+                self.see(start + offset_of!(Character, hp)..start + offset_of!(Character, party_flags));
+                self.see(start + offset_of!(Character, strength)..start + offset_of!(Character, dressphere));
+            }
+        }
         Ok(())
     }
 
@@ -474,6 +486,17 @@ mod tests {
         let back = compare(&new, &old).unwrap();
         assert_eq!(lines(&back)[0], "General + Gil: 900 to 1140");
         assert!(lines(&back)[6].starts_with("Scenes seen − "));
+    }
+
+    #[test]
+    fn a_new_level_is_one_girls_change() {
+        let old = crate::new_save::create().unwrap();
+        let mut new = old.clone();
+        stats::set_level(&mut new, 0, 40).unwrap();
+        let c = compare(&old, &new).unwrap();
+        assert_eq!((c.known.len(), c.unmapped.len()), (1, 0), "{}", c.text());
+        What::Girl(0).copy(&old, &mut new).unwrap();
+        assert!(compare(&old, &new).unwrap().is_empty());
     }
 
     #[test]
