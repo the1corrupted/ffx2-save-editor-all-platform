@@ -14,7 +14,8 @@
 //! * 0xAD6 bit 5 is 0x8D6 bit 5. The game never sets the former, and the latter was missing.
 //! * 0x439 bit 0 (the Al Bhed girl) is no scene. It is listed as an event, next to the other one in that byte.
 
-mod data;
+pub mod chains;
+pub(crate) mod data;
 
 use crate::layout::{bit, set_bit, span};
 use crate::save::Save;
@@ -49,7 +50,7 @@ impl Scene {
 }
 
 /// Something that happened, which later scenes depend on. Unlike a scene's bit, this one should be set once it has;
-/// neither sample save has any, so that is untested.
+/// the developers' own saves have them, but neither sample does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Event {
     /// Counts from the start of the save.

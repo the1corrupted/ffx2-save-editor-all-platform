@@ -8,6 +8,7 @@
 //! This file has the app's state and what happens in each frame (`App::frame`).
 
 mod about;
+mod chains_view;
 mod characters;
 mod compare_window;
 mod dresspheres;
@@ -480,6 +481,58 @@ mod tests {
             let click = egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers };
             draw(app, ctx, vec![egui::Event::PointerMoved(pos), click]);
         }
+    }
+
+    /// Every text on the screen.
+    fn texts(app: &mut App, ctx: &egui::Context) -> String {
+        fn add(shape: &egui::Shape, out: &mut String) {
+            match shape {
+                egui::Shape::Text(t) => *out += &format!("{}\n", t.galley.text()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| add(s, out)),
+                _ => {}
+            }
+        }
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 3000.0)));
+        let mut out = String::new();
+        for _ in 0..2 {
+            out.clear();
+            let input = egui::RawInput { screen_rect, ..Default::default() };
+            ctx.run(input, |ctx| app.frame(ctx)).shapes.iter().for_each(|s| add(&s.shape, &mut out));
+        }
+        out
+    }
+
+    #[test]
+    fn story_paths_hide_spoilers_until_asked() {
+        let folder = Folder::new("paths", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Story);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Story paths");
+        let shown = texts(&mut app, &ctx);
+        assert!(shown.contains("The deciding step") && shown.contains("Also decides Guadosalam"), "{shown}");
+        assert!(!shown.contains("Garik") && !shown.contains("Chocobo Ranch"), "{shown}");
+        click_text(&mut app, &ctx, "Side content");
+        let shown = texts(&mut app, &ctx);
+        assert!(
+            shown.contains("Chocobo Ranch") && !shown.contains("Clasko") && !shown.contains("Gagazet\n"),
+            "{shown}"
+        );
+        click_text(&mut app, &ctx, "Show spoilers");
+        assert!(texts(&mut app, &ctx).contains("Clasko"));
+        click_text(&mut app, &ctx, "Story paths");
+        assert!(texts(&mut app, &ctx).contains("Garik"));
+        assert!(!app.unsaved());
+        click_text(&mut app, &ctx, "Save all of Tobli's cargo");
+        click_text(&mut app, &ctx, "New Yevon");
+        draw(&mut app, &ctx, vec![]);
+        assert!(app.unsaved());
+        assert_eq!(app.status, "");
+        app.undo();
+        app.undo();
+        assert!(!app.unsaved());
     }
 
     #[test]

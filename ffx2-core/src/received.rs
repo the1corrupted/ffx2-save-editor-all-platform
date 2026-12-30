@@ -7,6 +7,7 @@
 use crate::inventory;
 use crate::names;
 use crate::save::Save;
+use crate::story::data::{BERSERKER_WON, KILIKA_COMPLETE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Thing {
@@ -46,9 +47,9 @@ impl Thing {
 
 /// Where the flag is, counted from the start of the save, its bit, and what it is for.
 const FLAGS: &[(usize, usize, Thing)] = &[
-    (0x369, 6, Thing::Dressphere(5)),   // Samurai
-    (0x399, 3, Thing::Dressphere(6)),   // Dark Knight
-    (0x22d, 3, Thing::Dressphere(7)),   // Berserker
+    (0x369, 6, Thing::Dressphere(5)), // Samurai
+    (0x399, 3, Thing::Dressphere(6)), // Dark Knight
+    (BERSERKER_WON.offset, BERSERKER_WON.bit as usize, Thing::Dressphere(7)),
     (0x47e, 5, Thing::Dressphere(13)),  // Lady Luck
     (0x23a, 2, Thing::GarmentGrid(1)),  // Vanguard
     (0x399, 4, Thing::GarmentGrid(15)), // Downtrodder
@@ -57,7 +58,7 @@ const FLAGS: &[(usize, usize, Thing)] = &[
     (0x399, 5, Thing::GarmentGrid(26)), // Covetous
     (0x470, 6, Thing::GarmentGrid(43)), // Chaos Maelstrom
     (0xc3f, 5, Thing::GarmentGrid(45)), // Black Tabard
-    (0xc35, 4, Thing::GarmentGrid(47)), // Tricks of the Trade
+    (KILIKA_COMPLETE.offset, KILIKA_COMPLETE.bit as usize, Thing::GarmentGrid(47)), // Tricks of the Trade
     (0x39b, 0, Thing::KeyItem(0)),      // Crimson Sphere 1
     (0x39a, 5, Thing::KeyItem(5)),      // Crimson Sphere 6
     (0x234, 4, Thing::KeyItem(6)),      // Crimson Sphere 7

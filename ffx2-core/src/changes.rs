@@ -68,7 +68,7 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
         switch(name, inventory::key_item(old, i), inventory::key_item(new, i));
     }
     for e in story::EVENTS {
-        switch(e.text, e.happened(old), e.happened(new));
+        switch(&story::chains::without_spoilers(e), e.happened(old), e.happened(new));
     }
     let seen: Vec<_> = story::SCENES.iter().filter(|s| s.seen(old) != s.seen(new)).collect();
     match seen.as_slice() {

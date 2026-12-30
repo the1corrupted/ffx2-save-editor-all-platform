@@ -23,6 +23,13 @@ const CREDITS_WHY: &str =
 const GREENS: (i64, i64) = (0, 9999);
 const GREENS_WHY: &str = "The game stops at 9,999, not counting what the ranch uses.";
 
+/// What the scripts use as a switch.
+const SWITCH: (i64, i64) = (0, 1);
+const SWITCH_WHY: &str = "The game's scripts only know 0 and 1.";
+/// The levels of the Experiment's parts.
+const PART: (i64, i64) = (0, 4);
+const PART_WHY: &str = "The game's scripts use 0 to 4, and show them as 1 to 5.";
+
 layout! {
     /// The 91,808 bytes of save data: the header for the load screen, then the game's own `SaveData` structure.
     struct SaveData, 0x166a0 bytes {
@@ -82,6 +89,13 @@ layout! {
         0x0018c gap_0018c,
         0x0022c scenario_list: u8 { place: "Scenario list" },
         0x0022d gap_0022d,
+        0x00279 maechen_seen_in_zanarkand: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
+        0x0027a gap_0027a,
+        0x0027d monkeys_matched: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
+        0x0027e monkeys_rewarded: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
+        0x0027f gap_0027f,
+        0x00280 monkey_steps: u8 { valid: Some((0, 36)), why: "The game's scripts count the monkeys of Zanarkand up to 36." },
+        0x00281 gap_00281,
         0x002ec open_air_credits: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
         0x002f0 argent_credits: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
         0x002f4 gap_002f4,
@@ -90,6 +104,17 @@ layout! {
         0x00348 gap_00348,
         0x003b0 gunner_points: U16 { max: Some(9999) },
         0x003b2 gap_003b2,
+        0x003ec tickets_sold: U32 { valid: Some((0, 10)), signed: true, why: "Tobli has ten tickets to sell." },
+        0x003f0 gap_003f0,
+        0x00454 miihen_culprit: u8 {
+            valid: Some((0, 103)),
+            reset: Some(0),
+            note: "0 Rikku, 1 Calli, 2 Chocobo Eater, 3 the prophet, and 100 more once it is over",
+            why: "The game's scripts use 0 to 3, and 100 to 103 once the mystery is over.",
+        },
+        0x00455 gap_00455,
+        0x004b2 miihen_rin: u8 { valid: Some(SWITCH), note: "1 if Rin was named", why: SWITCH_WHY },
+        0x004b3 gap_004b3,
         0x004b4 sl_credits_ch5: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
         0x004b8 gap_004b8,
         0x004bf hover_passes: u8 { place: "Hover passes" },
@@ -115,9 +140,17 @@ layout! {
         0x00d14 sylkis_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d18 gysahl_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d1c gap_00d1c,
+        0x00d88 musicians_found: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
+        0x00d89 gap_00d89,
+        0x00da0 experiment_attack: U32 { valid: Some(PART), signed: true, why: PART_WHY },
+        0x00da4 experiment_defense: U32 { valid: Some(PART), signed: true, why: PART_WHY },
+        0x00da8 experiment_special: U32 { valid: Some(PART), signed: true, why: PART_WHY },
+        0x00dac gap_00dac,
         0x00db8 kimahri_self_esteem_ch2: U32 { signed: true },
         0x00dbc kimahri_self_esteem: U32 { signed: true },
         0x00dc0 gap_00dc0,
+        0x00dde isaaru_watched: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
+        0x00ddf gap_00ddf,
         0x00de4 open_air_points: U32 { signed: true },
         0x00de8 argent_points: U32 { signed: true },
         0x00dec marriage_points: U32 { signed: true },

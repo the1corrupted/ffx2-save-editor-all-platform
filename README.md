@@ -37,6 +37,17 @@ shows the value, and undo takes a fix back.
 
 `docs/FORMAT.md` has [the limits and how each is known](docs/FORMAT.md#limits).
 
+## Story paths
+
+**Story paths** on the Story tab shows which choices decide how the story of each place ends, and the last chapter in which
+each can be made. Changing a choice also changes a result that is recorded already, in every place that hangs on it.
+**Side content** is apart: it lists what can be missed, with progress such as "9 of 10", but never decides a story path.
+
+What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
+plays on is untested.
+
+![The story paths, without spoilers](docs/screenshots/story-paths.png)
+
 ## Comparing two saves
 
 **Compare…** in the top bar lists what differs between the open file and another save, from the one with less play time to

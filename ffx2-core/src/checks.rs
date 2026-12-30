@@ -15,7 +15,7 @@ use crate::names::{self, DRESSPHERES, GARMENT_GRIDS, KEY_ITEMS};
 use crate::received;
 use crate::save::Save;
 use crate::stats;
-use crate::story;
+use crate::story::{self, chains::Chain};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -78,6 +78,8 @@ pub enum Fix {
     GiveReceived,
     /// Take the chapter that the story progress belongs to.
     Chapter,
+    /// Record the result that the steps of this chain give.
+    Result(&'static Chain),
     LoadScreen,
 }
 
@@ -440,6 +442,21 @@ fn story_state(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
                    disagree, scenes can be missing or come at the wrong time, and the story may not go on.";
         out.push(problem(Level::Risk, Place::Misc, text, tip, Fix::Chapter, format!("Set the chapter to {right}")));
     }
+    for c in story::chains::CHAINS {
+        if c.contradicts(save)? {
+            let text = format!("How {} ended doesn't go with the choices before it", c.name);
+            let tip = "Story paths on the Story tab shows them. The game's scripts work the result out from the choices, and in every \
+                       save looked at the two agree.";
+            out.push(problem(
+                Level::Review,
+                Place::Story,
+                text,
+                tip,
+                Fix::Result(c),
+                "Make the result follow the choices",
+            ));
+        }
+    }
     let missing = received::missing(save)?;
     if !missing.is_empty() {
         let names: Vec<_> = missing.iter().map(|t| t.name()).collect();
@@ -551,6 +568,7 @@ impl Fix {
                     thing.give(save)?;
                 }
             }
+            Fix::Result(chain) => chain.follow_steps(save)?,
             Fix::Chapter => save.chapter = chapter(save.story_progress.get()),
             Fix::LoadScreen => {
                 for f in fields::all() {

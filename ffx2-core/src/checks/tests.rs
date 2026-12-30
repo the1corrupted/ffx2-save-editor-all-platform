@@ -3,6 +3,7 @@ use crate::fields::{find, Value};
 use crate::fixtures::{pc, switch};
 use crate::layout::{set_bit, span};
 use crate::save::SAVE_LEN;
+use crate::story::data::{BESAID_COMPLETE, GARIK_BEATEN, MACALANIA_CONCLUDED};
 
 fn texts(save: &Save) -> Vec<String> {
     list(save).unwrap().into_iter().map(|p| p.text).collect()
@@ -75,6 +76,12 @@ fn each_edit_is_noticed_and_fixed() {
         (|s| s.chapter = 4, Risk, "Chapter 4 doesn't go with"),
         (|s| s.chapter = 6, Risk, "Chapter is 6"),
         (|s| s.set_bit(0x369, 6, true).unwrap(), Review, "The game has given Samurai dressphere"),
+        (|s| BESAID_COMPLETE.set_happened(s, true).unwrap(), Review, "How Besaid ended"),
+        (
+            |s| [GARIK_BEATEN, MACALANIA_CONCLUDED].iter().for_each(|e| e.set_happened(s, true).unwrap()),
+            Review,
+            "How Macalania",
+        ),
         (|s| s.shown_gil.set(1), Review, "The load screen"),
         (|s| s.shown_completion = 77, Review, "The load screen"),
         (|s| teach(s, 6), Review, "Yuna has points for 1 ability of dresspheres the party lacks"),

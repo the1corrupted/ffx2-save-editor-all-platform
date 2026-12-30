@@ -126,6 +126,9 @@ What goes together:
 | which primers | the game gives them in one fixed order, by how many the party has | 88 places in the scripts |
 | Calm Lands Discount and Free Pass | bits 0 and 1 of 0x4BF. The rides only look at these | scripts |
 | some dresspheres, grids and key items | a flag that they were given, see `received.rs` | scripts and 183 saves |
+| how a place ended (0xC33 to 0xC4F) | the choices before it, see `story/chains.rs` | scripts, and all 109 results in 181 of the saves |
+
+The good ending of Bevelle is in none of the saves. The ending clears 0xC2C to 0x118B, so a finished save has no results.
 
 No value of the 183 saves shows what the game does with a broken rule. That those are dangerous is inferred from the rule
 alone, until someone tries one in the game.
