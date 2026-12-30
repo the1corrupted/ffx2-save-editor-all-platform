@@ -70,7 +70,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             (Show::Events, "Events"),
         ];
         chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
-        ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or line…").desired_width(220.0));
+        ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or text…").desired_width(220.0));
         if !matches!(st.show, Show::All | Show::Seen | Show::Unseen | Show::Monsters) {
             ui.checkbox(&mut st.spoilers, "Show spoilers");
         }

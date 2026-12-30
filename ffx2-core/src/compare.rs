@@ -289,7 +289,7 @@ impl Diff<'_> {
         }
         for s in story::SCENES {
             // The bit is set until the scene has been seen.
-            if let Some(unseen) = self.bit(story::FLAGS + s.offset, s.bit as usize)? {
+            if let Some(unseen) = self.bit(story::FLAGS + s.offset(), s.bit())? {
                 self.add(
                     "Scenes seen",
                     Sign::of(unseen, !unseen),
@@ -518,7 +518,7 @@ mod tests {
                 "Garment Grids + Vanguard",
                 "Key items + Al Bhed Primer I",
                 &format!("Scenes seen + {} {}: {}", scene.chapter, scene.place, scene.text),
-                "Events (untested) + Airship: Slept in airship cabin Chapter 1",
+                "Events (untested) + Airship: Rested in the cabin in Chapter 1",
             ]
         );
         let back = compare(&new, &old).unwrap();

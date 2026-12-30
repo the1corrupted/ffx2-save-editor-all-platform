@@ -114,5 +114,4 @@ Copyright 2026 the1corrupted
 FFX-2 Save Editor is licensed under the [Apache License, Version 2.0](LICENSE). Contributions are accepted under the same
 license.
 
-Some parts come from other projects and keep their own terms, and for a few of them no license is known.
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them.
+Some parts come from other projects and keep their own terms. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them.
