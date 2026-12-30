@@ -93,7 +93,7 @@ pub fn style(ctx: &egui::Context) {
     v.widgets.active.corner_radius = 6.0.into();
     v.window_corner_radius = 10.0.into();
     ctx.set_visuals(v);
-    ctx.style_mut(|s| {
+    ctx.all_styles_mut(|s| {
         for (style, font) in &mut s.text_styles {
             font.size = match style {
                 TextStyle::Small => SMALL,

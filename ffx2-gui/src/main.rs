@@ -134,17 +134,18 @@ impl App {
         self.session.as_ref().is_some_and(Session::unsaved)
     }
 
-    /// One frame of the whole app. Apart from `update` so that the tests can run it without a window.
-    fn frame(&mut self, ctx: &egui::Context) {
-        if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
+    /// One frame of the whole app. Apart from `eframe::App::ui` so that the tests can run it without a window.
+    fn frame(&mut self, ui: &mut egui::Ui) {
+        let ctx = &ui.ctx().clone();
+        if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf())) {
             self.request_open(p);
         }
         self.shortcuts(ctx);
         self.hold_close(ctx);
 
-        egui::TopBottomPanel::top("top").show(ctx, |ui| self.top_bar(ui));
-        egui::TopBottomPanel::bottom("status").exact_height(26.0).show(ctx, |ui| self.status_bar(ui));
-        egui::CentralPanel::default().show(ctx, |ui| self.tab_contents(ui));
+        egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
+        egui::Panel::bottom("status").exact_size(26.0).show(ui, |ui| self.status_bar(ui));
+        egui::CentralPanel::default().show(ui, |ui| self.tab_contents(ui));
 
         self.compare_window(ctx);
         self.about_window(ctx);
@@ -159,7 +160,7 @@ impl App {
             self.save();
         }
         // While text is typed, these belong to the text field.
-        if !ctx.wants_keyboard_input() {
+        if !ctx.egui_wants_keyboard_input() {
             if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) || pressed(Modifiers::COMMAND, Key::Y) {
                 self.redo();
             } else if pressed(Modifiers::COMMAND, Key::Z) {
@@ -190,8 +191,8 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _f: &mut eframe::Frame) {
-        self.frame(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame(ui);
     }
 }
 
@@ -229,10 +230,18 @@ mod tests {
         }
     }
 
+    /// Run one frame and return what it drew.
+    fn frame(app: &mut App, ctx: &egui::Context, input: egui::RawInput) -> Vec<egui::epaint::ClippedShape> {
+        let mut output = ctx.run_ui(input, |ui| app.frame(ui));
+        // Nothing here uploads textures, and egui insists that someone deals with them.
+        output.textures_delta.clear();
+        std::mem::take(&mut output.shapes)
+    }
+
     fn draw(app: &mut App, ctx: &egui::Context, events: Vec<egui::Event>) {
         let size = egui::vec2(1280.0, 800.0);
         let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
-        let _ = ctx.run(egui::RawInput { screen_rect, events, ..Default::default() }, |ctx| app.frame(ctx));
+        frame(app, ctx, egui::RawInput { screen_rect, events, ..Default::default() });
     }
 
     fn set_gil(app: &mut App, gil: u32) {
@@ -462,10 +471,9 @@ mod tests {
     fn click_text(app: &mut App, ctx: &egui::Context, text: &str) {
         let size = egui::vec2(1280.0, 800.0);
         let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
-        let mut output = None;
+        let mut shapes = Vec::new();
         for _ in 0..3 {
-            let input = egui::RawInput { screen_rect, ..Default::default() };
-            output = Some(ctx.run(input, |ctx| app.frame(ctx)));
+            shapes = frame(app, ctx, egui::RawInput { screen_rect, ..Default::default() });
         }
         fn find_text(shape: &egui::Shape, text: &str) -> Option<egui::Pos2> {
             match shape {
@@ -474,7 +482,6 @@ mod tests {
                 _ => None,
             }
         }
-        let shapes = output.unwrap().shapes;
         let pos = shapes.iter().find_map(|s| find_text(&s.shape, text)).unwrap_or_else(|| panic!("no {text}"));
         for pressed in [true, false] {
             let modifiers = Default::default();
@@ -497,7 +504,7 @@ mod tests {
         for _ in 0..2 {
             out.clear();
             let input = egui::RawInput { screen_rect, ..Default::default() };
-            ctx.run(input, |ctx| app.frame(ctx)).shapes.iter().for_each(|s| add(&s.shape, &mut out));
+            frame(app, ctx, input).iter().for_each(|s| add(&s.shape, &mut out));
         }
         out
     }

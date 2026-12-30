@@ -67,7 +67,7 @@ impl App {
                 let from = self.session.as_ref().map(|s| s.file.platform());
                 for p in [Platform::Pc, Platform::Switch] {
                     if ui.add_enabled(Some(p) != from, egui::Button::new(p.name())).clicked() {
-                        ui.close_menu();
+                        ui.close();
                         self.export(p);
                     }
                 }

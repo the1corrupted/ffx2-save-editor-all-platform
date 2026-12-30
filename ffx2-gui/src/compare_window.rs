@@ -175,7 +175,7 @@ impl State {
         };
         let about = ui.add(egui::Label::new(RichText::new(about).color(MUTED)).truncate());
         // The label ends with its text, but the whole line has the hover text.
-        let row = ui.interact(ui.max_rect().union(about.rect), ui.id().with("row"), egui::Sense::hover());
+        let row = ui.interact(ui.max_rect().union(about.rect), ui.scope_id().with("row"), egui::Sense::hover());
         row.on_hover_ui(|ui| self.raw_tip(ui, r));
     }
 
