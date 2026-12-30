@@ -242,12 +242,15 @@ pub fn set_dressphere(save: &mut Save, who: usize, id: u32) -> Result<(), String
     // The game has the same number in both outside of battle, in all 183 saves looked at.
     let c = &mut save.party[who];
     c.previous_dressphere = c.dressphere;
+    crate::garment_grids::stand_right(save, who);
     Ok(())
 }
 
 /// Put on a garment grid, by its index in `names::GARMENT_GRIDS`.
 pub fn set_garment_grid(save: &mut Save, who: usize, grid: usize) -> Result<(), String> {
-    change(save, who, |save| write(save, who, "garment_grid", grid as u32))
+    change(save, who, |save| write(save, who, "garment_grid", grid as u32))?;
+    crate::garment_grids::stand_right(save, who);
+    Ok(())
 }
 
 /// The accessory slots, 0 or 1, with a number that is no accessory.

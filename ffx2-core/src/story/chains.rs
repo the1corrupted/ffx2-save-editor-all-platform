@@ -10,6 +10,7 @@
 use super::data::*;
 use super::Event;
 use crate::fields;
+use crate::inventory;
 use crate::layout::span;
 use crate::save::Save;
 
@@ -27,6 +28,8 @@ pub enum Need {
     Count(&'static str, i64),
     /// One of these fields with at least this number.
     Either(&'static [&'static str], i64),
+    /// Owning this dressphere.
+    Dressphere(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,10 +59,20 @@ pub struct Chain {
     pub name: &'static str,
     /// What is lost without the steps. A spoiler.
     pub lost: &'static str,
-    /// Each step needs the one before it.
-    ordered: bool,
+    order: Order,
     pub steps: &'static [Step],
     pub record: Option<Record>,
+}
+
+/// How the steps of a chain go together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// All are needed, one after the other.
+    Fixed,
+    /// All are needed, in any order.
+    Any,
+    /// Each is for itself.
+    Apart,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +118,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Besaid",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[event(4, "Besaid", "Watch the CommSphere to its last scene and zoom in on Beclem", BECLEM_WATCHED)],
         record: ends(BESAID_COMPLETE, BESAID_CONCLUDED),
     },
@@ -113,7 +126,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Kilika",
         lost: CONCLUDED,
-        ordered: true,
+        order: Order::Fixed,
         steps: &[
             event(4, "Kilika", "Watch Dona on the CommSphere in the port", KILIKA_PORT_WATCHED),
             event(4, "Kilika", "Then watch the CommSphere in the temple", KILIKA_TEMPLE_WATCHED),
@@ -124,7 +137,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Moonflow",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[
             event(1, "Moonflow", "Save all of Tobli's cargo", CARGO_SAVED),
             Step {
@@ -139,7 +152,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Guadosalam",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[GARIK],
         record: ends(GUADOSALAM_COMPLETE, GUADOSALAM_CONCLUDED),
     },
@@ -147,7 +160,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Macalania",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[GARIK],
         record: ends(MACALANIA_COMPLETE, MACALANIA_CONCLUDED),
     },
@@ -155,7 +168,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Bevelle",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[count(4, "Zanarkand", "Turn the CommSphere to the left and zoom in on Isaaru", "isaaru_watched", 1)],
         record: ends(BEVELLE_COMPLETE, BEVELLE_CONCLUDED),
     },
@@ -163,7 +176,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Mt. Gagazet",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[GARIK, event(3, "Thunder Plains", "Talk to Lian and Ayde, and send them on to Gagazet", RONSO_YOUTHS)],
         record: ends(GAGAZET_COMPLETE, GAGAZET_CONCLUDED),
     },
@@ -171,7 +184,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "Zanarkand",
         lost: CONCLUDED,
-        ordered: false,
+        order: Order::Any,
         steps: &[Step {
             with: &[("monkey_steps", 36), ("monkeys_rewarded", 1)],
             ..count(3, "Zanarkand", "Match all the monkeys (Operation: Monkey!)", "monkeys_matched", 1)
@@ -182,7 +195,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Story,
         name: "The ending",
         lost: "The Fayth's question at the end, and with it the good and the perfect ending",
-        ordered: false,
+        order: Order::Any,
         steps: &[
             event(3, "Guadosalam", "Hear all of Maechen's tale", MAECHEN_TALE),
             event(3, "Farplane", "Press the button until four whistles are heard", WHISTLES),
@@ -193,7 +206,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Chocobo Ranch",
         lost: "The ranch, and with it the chocobos and the Ruin Depths",
-        ordered: false,
+        order: Order::Any,
         steps: &[event(2, "Mushroom Rock", "Let Clasko come along on the airship", CLASKO_INVITED)],
         record: None,
     },
@@ -201,7 +214,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "O'aka's shop",
         lost: "O'aka's shop on the airship, and his low prices once his debt is paid",
-        ordered: false,
+        order: Order::Any,
         steps: &[event(1, "Macalania", "Let O'aka hide on the airship", OAKA_ABOARD)],
         record: None,
     },
@@ -209,7 +222,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Trainer dressphere",
         lost: "The Trainer dressphere, which Kimahri gives in Chapter 3",
-        ordered: false,
+        order: Order::Any,
         steps: &[count(
             2,
             "Gagazet",
@@ -223,7 +236,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Berserker dressphere",
         lost: "The Berserker dressphere",
-        ordered: false,
+        order: Order::Any,
         steps: &[event(3, "Macalania", "Win six battles in a row at the lake", BERSERKER_WON)],
         record: None,
     },
@@ -231,7 +244,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Kilika's cameraman",
         lost: "The Invincible accessory in Chapter 5",
-        ordered: false,
+        order: Order::Any,
         steps: &[
             event(1, "Kilika", "Look at the headquarters through his camera", CAMERA_1),
             event(3, "Kilika", "Look through his camera again", CAMERA_3),
@@ -242,7 +255,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Rest in the cabin",
         lost: "A scene on the airship in Chapter 5",
-        ordered: false,
+        order: Order::Any,
         steps: &[
             event(1, "Airship", "Rest in Chapter 1", CABIN_1),
             event(2, "Airship", "Rest in Chapter 2", CABIN_2),
@@ -256,7 +269,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Djose: the Experiment",
         lost: "Episode Complete in Djose. Winning once before all parts are at the top also gives a scene",
-        ordered: false,
+        order: Order::Any,
         steps: &[
             event(5, "Djose Temple", "Fight it once at a low level", EXPERIMENT_FOUGHT),
             count(5, "Bikanel", "Dig up parts until its attack is at the top", "experiment_attack", 4),
@@ -270,7 +283,7 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Calm Lands: publicity",
         lost: "Episode Complete in the Calm Lands",
-        ordered: false,
+        order: Order::Any,
         steps: &[Step {
             until: 5,
             place: "Everywhere",
@@ -284,10 +297,72 @@ pub const CHAINS: &[Chain] = &[
         part: Part::Side,
         name: "Maechen in Zanarkand",
         lost: "His last scene in Chapter 5",
-        ordered: true,
+        order: Order::Fixed,
         steps: &[
             event(3, "Guadosalam", "Shake Maechen's hand after his tale", MAECHEN_HAND),
             count(5, "Zanarkand", "Talk to him before leaving", "maechen_seen_in_zanarkand", 1),
+        ],
+        record: None,
+    },
+    Chain {
+        part: Part::Side,
+        name: "Paine's special dressphere",
+        lost: "The Full Throttle dressphere",
+        order: Order::Any,
+        steps: &[Step {
+            until: 2,
+            place: "Macalania",
+            text: "Talk to Tromell in the woods four times",
+            need: Need::Dressphere(21),
+            with: &[],
+        }],
+        record: None,
+    },
+    Chain {
+        part: Part::Side,
+        name: "Ruin Depths",
+        lost: "The dungeon under the Chocobo Ranch, and in it the Higher Power garment grid",
+        order: Order::Any,
+        steps: &[
+            count(5, "Calm Lands", "Have four chocobos on the ranch", "ranch_chocobos", 4),
+            count(5, "Calm Lands", "Successful trips of a level 1 chocobo", "chocobo_success_0", 3),
+            count(5, "Calm Lands", "Of a level 2 chocobo", "chocobo_success_1", 3),
+            count(5, "Calm Lands", "Of a level 3 chocobo", "chocobo_success_2", 3),
+            count(5, "Calm Lands", "Of a level 4 chocobo", "chocobo_success_3", 3),
+            count(5, "Calm Lands", "Of a level 5 chocobo", "chocobo_success_4", 3),
+        ],
+        record: Some(Record { good: RUIN_DEPTHS, lesser: None }),
+    },
+    Chain {
+        part: Part::Side,
+        name: "Den of Woe",
+        lost: "The Den of Woe, which opens with all ten Crimson Spheres, and in it the Supreme Light garment grid",
+        order: Order::Any,
+        steps: &[
+            event(1, "Mushroom Rock", "Crimson Sphere 9, in the ravine", CRIMSON_9),
+            event(2, "Mushroom Rock", "Crimson Sphere 7", CRIMSON_7),
+            event(2, "Chateau Leblanc", "Crimson Sphere 10", CRIMSON_10),
+            event(3, "Bevelle", "Crimson Sphere 1", CRIMSON_1),
+            event(3, "Farplane", "Crimson Spheres 2 and 3", CRIMSON_2_3),
+            event(4, "Airship", "Crimson Sphere 5, from Leblanc in the engine room", CRIMSON_5),
+            event(5, "Chateau Leblanc", "Crimson Sphere 4, in the hidden passage", CRIMSON_4),
+            event(5, "Via Infinito", "Crimson Sphere 6", CRIMSON_6),
+            event(5, "Via Infinito", "Crimson Sphere 8, on floor 20", CRIMSON_8),
+        ],
+        record: None,
+    },
+    Chain {
+        part: Part::Side,
+        name: "Garment grids that can be missed",
+        lost: "Each of these garment grids by itself",
+        order: Order::Apart,
+        steps: &[
+            event(1, "Mushroom Rock", "Restless Sleep, a chest in the Youth League headquarters", RESTLESS_SLEEP),
+            event(2, "Luca", "Thunder Spawn, a chest at the end of Dock 5", THUNDER_SPAWN),
+            event(2, "Luca", "Covetous, for Shelinda's interview", COVETOUS),
+            event(2, "Macalania", "Bitter Farewell, from the Hypello after the mission", BITTER_FAREWELL),
+            event(3, "Mi'ihen", "Undying Storm, for 7 of the 13 machina", UNDYING_STORM),
+            event(3, "Bevelle", "Blood of the Beast, from Pacce, only for New Yevon", BLOOD_OF_THE_BEAST),
         ],
         record: None,
     },
@@ -308,6 +383,7 @@ impl Need {
     fn met(self, save: &Save) -> Result<bool, String> {
         match self {
             Need::Event(e) => e.happened(save),
+            Need::Dressphere(d) => Ok(inventory::dressphere(save, d)? > 0),
             Need::Count(..) | Need::Either(..) => Ok(self.progress(save)?.is_some_and(|(now, need)| now >= need)),
         }
     }
@@ -315,7 +391,7 @@ impl Need {
     /// How far a count is, and how far it has to get.
     fn progress(self, save: &Save) -> Result<Option<(i64, i64)>, String> {
         Ok(match self {
-            Need::Event(_) => None,
+            Need::Event(_) | Need::Dressphere(_) => None,
             Need::Count(field, need) => Some((read(save, field)?, need)),
             Need::Either(fields, need) => {
                 let mut highest = i64::MIN;
@@ -330,6 +406,7 @@ impl Need {
     fn offsets(self) -> Result<Vec<usize>, String> {
         match self {
             Need::Event(e) => Ok(vec![e.offset]),
+            Need::Dressphere(_) => Ok(vec![]),
             Need::Count(field, _) => Ok(vec![fields::find(field)?.offset]),
             Need::Either(list, _) => list.iter().map(|f| Ok(fields::find(f)?.offset)).collect(),
         }
@@ -338,6 +415,10 @@ impl Need {
     fn set(self, save: &mut Save, on: bool) -> Result<(), String> {
         match self {
             Need::Event(e) => e.set_happened(save, on),
+            Need::Dressphere(d) if self.met(save)? == on => {
+                inventory::set_dressphere(save, d, inventory::dressphere(save, d)?)
+            }
+            Need::Dressphere(d) => inventory::set_dressphere(save, d, on.into()),
             Need::Count(field, need) => set_count(save, field, need, on),
             Need::Either(list, need) if on => match list.first() {
                 Some(field) if !self.met(save)? => set_count(save, field, need, true),
@@ -412,12 +493,19 @@ impl Chain {
         for s in self.steps {
             match s.state(save)? {
                 StepState::Done => {}
-                StepState::Missed => return Ok(Outcome::WillBeLesser),
+                StepState::Missed if self.order != Order::Apart => return Ok(Outcome::WillBeLesser),
+                StepState::Missed if worst == Outcome::WillBeGood => worst = Outcome::WillBeLesser,
+                StepState::Missed => {}
                 StepState::Open => worst = Outcome::Open,
                 StepState::Cleared => return Ok(Outcome::Cleared),
             }
         }
         Ok(worst)
+    }
+
+    /// Whether missing one step leaves the others worth doing.
+    pub fn steps_are_apart(&self) -> bool {
+        self.order == Order::Apart
     }
 
     /// Whether the recorded result is the other one than the steps give.
@@ -447,7 +535,7 @@ impl Chain {
     /// Mark a step as done or not. In every chain with the same step, a result that is recorded already follows.
     pub fn set_step(&self, save: &mut Save, step: usize, on: bool) -> Result<(), String> {
         let mut new = save.clone();
-        let changed: Vec<Need> = match (self.ordered, on) {
+        let changed: Vec<Need> = match (self.order == Order::Fixed, on) {
             (true, true) => self.steps.iter().take(step + 1),
             (true, false) => self.steps[step.min(self.steps.len())..].iter().take(usize::MAX),
             (false, _) => self.steps[step.min(self.steps.len())..].iter().take(1),
@@ -510,18 +598,75 @@ pub fn without_spoilers(event: &Event) -> String {
 pub struct Culprit {
     pub name: &'static str,
     pub good: bool,
+    /// The clues it takes to name them in the game.
+    clues: &'static [Need],
     /// On from the naming until the talk about it. Rin's case is over at once.
     named: Option<Event>,
 }
 
 /// In the order of the game's own numbers for them. Rin has none.
 pub const CULPRITS: &[Culprit] = &[
-    Culprit { name: "Rikku", good: true, named: Some(NAMED_RIKKU) },
-    Culprit { name: "Calli", good: true, named: Some(NAMED_CALLI) },
-    Culprit { name: "Chocobo Eater", good: true, named: Some(NAMED_CHOCOBO_EATER) },
-    Culprit { name: "Prophet", good: false, named: Some(NAMED_PROPHET) },
-    Culprit { name: "Rin", good: false, named: None },
+    Culprit {
+        name: "Rikku",
+        good: true,
+        clues: &[Need::Count("miihen_clues_0", 2), Need::Count("miihen_clues_1", 2), Need::Count("miihen_clues_2", 2)],
+        named: Some(NAMED_RIKKU),
+    },
+    Culprit {
+        name: "Calli",
+        good: true,
+        clues: &[
+            Need::Count("miihen_clues_3", 3),
+            Need::Count("miihen_clues_4", 3),
+            Need::Count("miihen_clues_5", 3),
+            Need::Event(CALLI_CLUE),
+        ],
+        named: Some(NAMED_CALLI),
+    },
+    Culprit {
+        name: "Chocobo Eater",
+        good: true,
+        clues: &[Need::Count("miihen_clues_6", 3), Need::Count("miihen_clues_7", 3), Need::Count("miihen_clues_8", 2)],
+        named: Some(NAMED_CHOCOBO_EATER),
+    },
+    Culprit {
+        name: "Prophet",
+        good: false,
+        clues: &[
+            Need::Count("miihen_clues_9", 3),
+            Need::Count("miihen_clues_10", 4),
+            Need::Count("miihen_clues_11", 3),
+        ],
+        named: Some(NAMED_PROPHET),
+    },
+    Culprit {
+        name: "Rin",
+        good: false,
+        clues: &[
+            Need::Event(RIN_CLUE_1),
+            Need::Event(RIN_CLUE_2),
+            Need::Event(RIN_CLUE_3),
+            Need::Count("miihen_empty_calls", 5),
+        ],
+        named: None,
+    },
 ];
+
+impl Culprit {
+    /// How many clues against them the party has, and how many it takes. The kinds don't make up for each other.
+    pub fn clues(&self, save: &Save) -> Result<(i64, i64), String> {
+        let (mut have, mut all) = (0, 0);
+        for c in self.clues {
+            let (now, need) = match c.progress(save)? {
+                Some(p) => p,
+                None => (c.met(save)?.into(), 1),
+            };
+            have += now.clamp(0, need);
+            all += need;
+        }
+        Ok((have, all))
+    }
+}
 
 const MIIHEN: Record = Record { good: MIIHEN_COMPLETE, lesser: Some(MIIHEN_CONCLUDED) };
 /// What the game adds to the culprit's number once the case is over.
@@ -607,7 +752,9 @@ mod tests {
                 assert_ne!(c.outcome(&s), Ok(Outcome::WillBeGood), "{}", c.name);
                 s.chapter = step.until + 1;
                 assert_eq!(step.state(&s), Ok(StepState::Missed));
-                assert_eq!(c.outcome(&s), Ok(Outcome::WillBeLesser));
+                if c.order != Order::Apart {
+                    assert_eq!(c.outcome(&s), Ok(Outcome::WillBeLesser));
+                }
                 c.set_step(&mut s, i, true).unwrap();
                 assert_eq!(step.state(&s), Ok(StepState::Done));
             }

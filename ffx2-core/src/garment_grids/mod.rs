@@ -128,6 +128,7 @@ pub fn set_sphere(save: &mut Save, grid: usize, place: usize, sphere: Option<usi
         if worn_grid(&new, who) == Some(grid) && worn_is_placed(save, who) && !worn_is_placed(&new, who) {
             wear_from_grid(&mut new, who).map_err(|_| "someone wears this grid, so it needs a dressphere for her")?;
         }
+        stand_right(&mut new, who);
     }
     *save = new;
     Ok(())
@@ -181,6 +182,35 @@ pub fn worn_is_placed(save: &SaveData, who: usize) -> bool {
     worn_grid(save, who).is_some_and(|g| spheres(save, g).any(|s| Some(s) == sphere))
 }
 
+/// Where the dressphere that she wears is on the grid that she wears.
+fn worn_place(save: &SaveData, who: usize) -> Option<usize> {
+    let sphere = worn(save, who).map(names::party_number)?;
+    save.grid_spheres.get(worn_grid(save, who)?)?.iter().position(|&s| usize::from(s) == sphere)
+}
+
+/// Whether the save has her stand where her dressphere is. The save remembers the place of each girl on each grid. In all 183
+/// saves looked at, the one on the grid she wears has her dressphere. True if her dressphere isn't on the grid.
+pub fn stands_right(save: &SaveData, who: usize) -> bool {
+    match (worn_grid(save, who), worn_place(save, who)) {
+        (Some(grid), Some(place)) => usize::from(save.grid_stand[who][grid]) == place,
+        _ => true,
+    }
+}
+
+/// Let her stand where her dressphere is, and on other grids on a place that isn't empty.
+pub fn stand_right(save: &mut Save, who: usize) {
+    if let (Some(grid), Some(place)) = (worn_grid(save, who), worn_place(save, who)) {
+        save.grid_stand[who][grid] = place as u8;
+    }
+    for grid in 0..GARMENT_GRIDS.len() {
+        let row = &save.grid_spheres[grid];
+        if row.get(usize::from(save.grid_stand[who][grid])).is_none_or(|&s| s == 0) {
+            let first = row.iter().position(|&s| s > 0).unwrap_or(0) as u8;
+            save.grid_stand[who][grid] = first;
+        }
+    }
+}
+
 /// Dress her in the first dressphere on her grid that she can wear.
 pub fn wear_from_grid(save: &mut Save, who: usize) -> Result<(), String> {
     let grid = worn_grid(save, who).ok_or("the garment grid is unknown")?;
@@ -199,6 +229,7 @@ pub fn place_worn(save: &mut Save, who: usize) -> Result<(), String> {
     match PLACES[grid].iter().find(|&&p| save.grid_spheres[grid][p] == 0) {
         Some(&place) => {
             save.grid_spheres[grid][place] = sphere as u8;
+            stand_right(save, who);
             Ok(())
         }
         None => wear_from_grid(save, who),
@@ -243,11 +274,35 @@ pub fn empty_wrong(save: &mut Save) {
             save.grid_spheres[g][p] = 0;
         }
     }
+    (0..3).for_each(|who| stand_right(save, who));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everyone_stands_where_her_dressphere_is() {
+        for mut save in [crate::fixtures::pc(), crate::fixtures::switch()] {
+            let right = |save: &Save| (0..3).all(|who| stands_right(save, who));
+            assert!(right(&save));
+            let before = save.clone();
+            (0..3).for_each(|who| stand_right(&mut save, who));
+            assert!(save == before);
+
+            let (grid, place) = (worn_grid(&save, 0).unwrap(), worn_place(&save, 0).unwrap());
+            let other = *places(grid).iter().find(|&&p| p != place).unwrap();
+            let sphere = sphere_at(&save, grid, place);
+            set_sphere(&mut save, grid, other, sphere).unwrap();
+            assert!(right(&save) && save.grid_stand[0][grid] == other as u8);
+            crate::stats::set_dressphere(&mut save, 0, 0x5001).unwrap();
+            place_worn(&mut save, 0).unwrap();
+            assert!(right(&save));
+            crate::inventory::set_garment_grid(&mut save, 9, true).unwrap();
+            wear_grid(&mut save, 1, 9).unwrap();
+            assert!(right(&save));
+        }
+    }
     use crate::fixtures::{pc, switch};
 
     #[test]

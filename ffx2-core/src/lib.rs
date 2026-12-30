@@ -6,6 +6,7 @@
 
 pub mod abilities;
 pub mod auto_build;
+pub mod bestiary;
 pub mod changes;
 pub mod checks;
 pub mod compare;

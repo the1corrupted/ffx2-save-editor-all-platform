@@ -42,6 +42,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0x178 | number of scenes, always 525 | |
 | 0x222C | scenes not seen yet, 0x4000 bytes of bits | the completion they give is the header's |
 | 0x6230 | garment grids: 32 bytes each, a byte for each place with the number of its dressphere, or 0 | consistent in 183 saves |
+| 0x6A30 | where each of 23 characters stands on each of the 64 garment grids: a byte, the place counted from 0 | the place on the worn grid has the worn dressphere for all three girls in 183 saves |
 | 0x7814 | Al Bhed primers, one bit each | same as the key items |
 | 0x7818 | gil | same as in the header |
 | 0x7844 | garment grids, one bit each | First Steps only, as expected |
@@ -128,6 +129,14 @@ What goes together:
 | some dresspheres, grids and key items | a flag that they were given, see `received.rs` | scripts and 183 saves |
 | place saved at (0x4E, and 0x18 for the load screen) | an index into the game's list of 279 places, `names::SAVE_PLACES` | 182 saves |
 | how a place ended (0xC33 to 0xC4F) | the choices before it, see `story/chains.rs` | scripts, and all 109 results in 181 of the saves |
+
+| the prizes for counting something | see `story/goals.rs` | scripts, and the guides agree but for one number |
+| the clues against each culprit on the Mi'ihen Highroad (0x447 to 0x453, 0x439, 0x444) | see `CULPRITS` in `story/chains.rs` | scripts |
+| the list of monsters (0x8060 met, 0x80A0 defeated, 0x80E0 in Oversoul) | a bit for the monster's number. The prize wants an Oversoul of 131 | scripts and 181 saves |
+| the profiles of people (0x119C to 0x11A2) | a bit for each of 49, in the order of the list on the airship | scripts |
+
+The guide that differs says that matchmaking gives the better prize from 70 points. The script says 30. The prizes of the
+Gunner's Gauntlet go by the score at 0x11A8, and 0x11C5 counts how many were given.
 
 The good ending of Bevelle is in none of the saves. The ending clears 0xC2C to 0x118B, so a finished save has no results.
 

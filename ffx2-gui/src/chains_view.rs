@@ -76,7 +76,10 @@ fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), 
     let chapter = chapter(save)?;
     let outcome = c.outcome(save)?;
     let r = card(ui, c.name, "", |ui| {
-        let (text, color) = words(outcome, c.part);
+        let (text, color) = match outcome {
+            Outcome::WillBeLesser if c.steps_are_apart() => ("Some were missed", WARN),
+            _ => words(outcome, c.part),
+        };
         ui.label(RichText::new(text).color(color));
         for (i, step) in c.steps.iter().enumerate() {
             let state = step.state(save)?;
@@ -104,6 +107,7 @@ fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), 
         let lost = match (spoilers, c.part) {
             (true, _) => format!("At stake: {}.", c.lost),
             (false, Part::Story) => "If one is missed, this ends with the lesser result.".into(),
+            (false, Part::Side) if c.steps_are_apart() => "Each one is for itself.".into(),
             (false, Part::Side) => "If one is missed, something optional is lost.".into(),
         };
         ui.label(RichText::new(lost).small().color(MUTED));
@@ -184,6 +188,14 @@ fn mystery(ui: &mut Ui, save: &mut Save, spoilers: bool) -> Result<(), String> {
             let mut picked = now;
             let names: Vec<_> = CULPRITS.iter().enumerate().map(|(i, c)| (Some(i), c.name.to_string())).collect();
             ui.horizontal_wrapped(|ui| chips(ui, &mut picked, &names));
+            let mut clues = Vec::new();
+            for c in CULPRITS {
+                let (have, all) = c.clues(save)?;
+                clues.push(format!("{} {have} of {all}", c.name));
+            }
+            let clues =
+                format!("Clues found: {}. In the game, only someone with all clues can be named.", clues.join(", "));
+            ui.label(RichText::new(clues).small());
             if let (Some(who), true) = (picked, picked != now) {
                 chains::name_culprit(save, who)?;
             }
