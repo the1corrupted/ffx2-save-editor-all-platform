@@ -564,6 +564,14 @@ mod tests {
     }
 
     #[test]
+    fn the_party_only_gets_dresspheres_that_the_game_gives() {
+        let mut save = SaveFile::parse(PC).unwrap().save;
+        click_all_over(&mut save, dresspheres::tests::draw);
+        assert!(ffx2_core::inventory::dressphere(&save, 29).unwrap() > 0, "the button gives Festivalist");
+        assert_eq!(ffx2_core::inventory::wrong_dresspheres(&save), []);
+    }
+
+    #[test]
     fn unmapped_values_can_be_changed() {
         let mut save = SaveFile::parse(PC).unwrap().save;
         let old = save.clone();

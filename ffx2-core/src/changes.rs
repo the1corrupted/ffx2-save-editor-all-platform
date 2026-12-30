@@ -90,6 +90,9 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
     if other > 0 {
         out.push(format!("{other} other byte{}", if other == 1 { "" } else { "s" }));
     }
+    if out.is_empty() {
+        out.push("Copies of a value".into());
+    }
     out
 }
 

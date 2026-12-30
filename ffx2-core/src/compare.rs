@@ -247,7 +247,12 @@ impl Diff<'_> {
         for (i, name) in names::DRESSPHERES.iter().enumerate() {
             let (a, b) = (inventory::dressphere(self.old, i)?, inventory::dressphere(self.new, i)?);
             if a != b {
-                self.add("Dresspheres", Sign::of(a, b), format!("{name}: {a} to {b}"), Some(What::Dressphere(i)));
+                self.add(
+                    "Dresspheres",
+                    Sign::of(a, b),
+                    format!("{name}: {a} to {b}"),
+                    (i > 0).then_some(What::Dressphere(i)),
+                );
             }
         }
         self.switches("Garment Grids", span!(garment_grids).start, &names::GARMENT_GRIDS, What::GarmentGrid)?;

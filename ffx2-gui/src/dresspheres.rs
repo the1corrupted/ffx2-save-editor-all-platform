@@ -4,7 +4,7 @@ use crate::grid_window;
 use crate::widgets::{card, columns, number};
 use eframe::egui::{self, Ui};
 use ffx2_core::inventory;
-use ffx2_core::names::{DRESSPHERES, GARMENT_GRIDS};
+use ffx2_core::names::{party_number, DRESSPHERES, GARMENT_GRIDS};
 use ffx2_core::save::Save;
 
 pub fn show(ui: &mut Ui, save: &mut Save, window: &mut grid_window::State, waiting: usize) -> Result<(), String> {
@@ -28,14 +28,17 @@ pub fn show(ui: &mut Ui, save: &mut Save, window: &mut grid_window::State, waiti
 
 fn dresspheres(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let mut sets = Vec::new();
+    // The others are parts of special ones and versions for one girl. The party never owns those by themselves.
+    let given = |i: &usize| party_number(*i) == *i;
+    let has = |i: &usize| inventory::dressphere(save, *i).is_ok_and(|n| n > 0);
+    let shown: Vec<usize> = (1..DRESSPHERES.len()).filter(|i| given(i) || has(i)).collect();
     card(ui, "Dresspheres", "how many the party has", |ui| {
         if ui.button("Get All Dresspheres").on_hover_text("One of each that the party lacks.").clicked() {
-            let lacks = |&i: &usize| inventory::dressphere(save, i) == Ok(0);
-            sets.extend((1..DRESSPHERES.len()).filter(lacks).map(|i| (i, 1)));
+            sets.extend(shown.iter().filter(|i| !has(i)).map(|&i| (i, 1)));
         }
         ui.add_space(4.0);
-        columns(ui, "dresspheres", DRESSPHERES.len() - 1, 200.0, |ui, i| {
-            let i = i + 1;
+        columns(ui, "dresspheres", shown.len(), 200.0, |ui, i| {
+            let i = shown[i];
             let Ok(count) = inventory::dressphere(save, i) else { return };
             if let Some(n) = number(ui, count as u32, 255, "a new one is 1") {
                 sets.push((i, n as u8));
@@ -63,4 +66,13 @@ fn garment_grids(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
         });
     });
     sets.into_iter().try_for_each(|(i, on)| inventory::set_garment_grid(save, i, on))
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    pub fn draw(ui: &mut Ui, save: &mut Save) {
+        dresspheres(ui, save).unwrap();
+    }
 }

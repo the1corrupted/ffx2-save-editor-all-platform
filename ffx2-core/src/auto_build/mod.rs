@@ -7,6 +7,7 @@
 mod data;
 
 use crate::abilities::{self, ABILITIES, LESSONS};
+use crate::fields;
 use crate::garment_grids;
 use crate::inventory::{self, ACCESSORIES};
 use crate::names;
@@ -108,7 +109,7 @@ pub fn apply(save: &mut Save, point: &Point) -> Result<Added, String> {
     }
     added.gil = goal.gil.saturating_sub(new.gil.get());
     if added.gil > 0 {
-        new.gil.set(goal.gil);
+        fields::find("gil")?.write(&mut new, fields::Value::Int(goal.gil))?;
     }
     let held = inventory::ITEMS.list(&new)?;
     for (item, wanted) in ITEMS.into_iter().zip(goal.items) {
@@ -222,7 +223,7 @@ fn next(save: &Save, who: usize) -> Option<&'static abilities::Ability> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checks::{self, Level};
+    use crate::checks;
     use crate::fixtures;
     use crate::story::points;
 
@@ -291,13 +292,13 @@ mod tests {
     #[test]
     fn a_party_that_is_caught_up_has_no_new_problems() {
         for old in [fixtures::pc(), fixtures::switch()] {
-            let risks = |save: &Save| checks::list(save).unwrap().iter().filter(|p| p.level == Level::Risk).count();
+            let problems = |save: &Save| checks::list(save).unwrap().len();
             for point in points::all().iter().step_by(25) {
                 let mut new = old.clone();
                 point.apply(&mut new).unwrap();
-                let before = risks(&new);
+                let before = problems(&new);
                 apply(&mut new, point).unwrap();
-                assert!(risks(&new) <= before, "{:?}", checks::list(&new).unwrap());
+                assert!(problems(&new) <= before, "{:?}", checks::list(&new).unwrap());
             }
         }
     }

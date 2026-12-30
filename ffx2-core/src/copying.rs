@@ -6,7 +6,7 @@ use crate::fields::{self, Field, CHARACTERS};
 use crate::inventory::{self, ACCESSORIES, ITEMS};
 use crate::save::Save;
 use crate::settings::SETTINGS;
-use crate::{abilities, coins, stats};
+use crate::{abilities, coins, garment_grids, stats};
 
 /// The numbers of the General group that mean the same at any point of the story.
 const NUMBERS: [&str; 8] = [
@@ -69,6 +69,7 @@ impl What {
             What::GarmentGrid(i) => inventory::set_garment_grid(to, i, inventory::garment_grid(from, i)?),
             What::OnGrid(i) => {
                 to.grid_spheres[i] = from.grid_spheres[i];
+                (0..CHARACTERS.len()).for_each(|who| garment_grids::stand_right(to, who));
                 Ok(())
             }
             What::KeyItem(i) => inventory::set_key_item(to, i, inventory::key_item(from, i)?),
@@ -105,7 +106,7 @@ fn girl(from: &Save, to: &mut Save, who: usize) -> Result<(), String> {
     }
     to.party[who].previous_dressphere = from.party[who].previous_dressphere;
     // The place she stands on goes by the garment grids of the save she comes to.
-    crate::garment_grids::stand_right(to, who);
+    garment_grids::stand_right(to, who);
     agreed.into_iter().for_each(|c| stats::settle_part(to, c));
     Ok(())
 }
@@ -130,6 +131,15 @@ mod tests {
             assert!(what.same(&from, &to), "{text}");
         }
         assert_eq!(lines(&to), []);
+    }
+
+    #[test]
+    fn everyone_stands_right_on_a_copied_grid() {
+        let (mut from, mut to) = (pc(), pc());
+        from.grid_spheres[0].swap(0, 1);
+        What::OnGrid(0).copy(&from, &mut to).unwrap();
+        assert!((0..3).all(|who| garment_grids::stands_right(&to, who)));
+        assert!(to.grid_spheres[0] != pc().grid_spheres[0]);
     }
 
     #[test]
