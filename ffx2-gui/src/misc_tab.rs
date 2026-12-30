@@ -68,6 +68,10 @@ pub fn field_rows(
             if !f.note.is_empty() {
                 tip = format!("{tip}\n{}", f.note);
             }
+            let (low, high) = f.usual;
+            if !f.why.is_empty() && f.why != f.note {
+                tip = format!("{tip}\nIn the game: {low} to {high}. {}", f.why);
+            }
             ui.horizontal(|ui| match f.read(save)? {
                 Value::Int(v) => {
                     if let Some(n) = number(ui, v, f.max, &tip) {
@@ -80,7 +84,7 @@ pub fn field_rows(
                 }
                 Value::Float(v) => {
                     let mut n = v;
-                    let field = egui::DragValue::new(&mut n).range(0.0..=f32::MAX).update_while_editing(false);
+                    let field = egui::DragValue::new(&mut n).range(f32::MIN..=f32::MAX).update_while_editing(false);
                     if ui.add(field).on_hover_text(tip).changed() && n != v {
                         f.write(save, Value::Float(n))?;
                     }

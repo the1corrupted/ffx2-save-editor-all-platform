@@ -23,7 +23,7 @@ mod warnings;
 mod widgets;
 
 use eframe::egui;
-use ffx2_core::format::SaveFile;
+use ffx2_core::format::{Platform, SaveFile};
 use ffx2_core::save::Save;
 use history::History;
 use std::path::{Path, PathBuf};
@@ -65,11 +65,30 @@ impl Session {
     }
 }
 
-/// Something that would lose unsaved edits, waiting for an answer.
+/// Something that would lose unsaved edits.
 #[derive(Clone, PartialEq, Debug)]
-enum Ask {
+enum Leave {
     Open(PathBuf),
     Close,
+}
+
+/// Something that writes the open save.
+#[derive(Clone, PartialEq, Debug)]
+enum Write {
+    Save,
+    SaveAs,
+    Export(Platform),
+    /// Save, then go on with this.
+    Then(Leave),
+}
+
+/// What waits for an answer.
+#[derive(Clone, PartialEq, Debug)]
+enum Ask {
+    /// This would lose unsaved edits.
+    Leave(Leave),
+    /// This would write a save with yellow warnings.
+    Write(Write),
 }
 
 /// Everything the app keeps between frames.
@@ -81,6 +100,9 @@ struct App {
     tab: Option<Tab>,
     status: String,
     ask: Option<Ask>,
+    checked: warnings::Checked,
+    /// The yellow warnings the user chose to save with. Only others ask again.
+    accepted: Vec<String>,
     /// The user chose to close anyway, so let the next close through.
     allow_close: bool,
     show_about: bool,
@@ -317,7 +339,7 @@ mod tests {
         app.request_open(a.save());
         set_gil(&mut app, 1);
         app.request_open(b.save());
-        assert_eq!((app.ask.clone(), gil(&app)), (Some(Ask::Open(b.save())), 1));
+        assert_eq!((app.ask.clone(), gil(&app)), (Some(Ask::Leave(Leave::Open(b.save()))), 1));
         app.open(&b.save());
         assert_eq!(gil(&app), 1140);
     }
@@ -357,18 +379,132 @@ mod tests {
 
     #[test]
     fn a_wrong_checksum_is_the_only_warning() {
-        let folder = Folder::new("crc", PC);
+        let folder = Folder::new("crc", SWITCH);
         let mut app = App::default();
         app.open(&folder.save());
         assert!(app.warning_list().is_empty());
         set_gil(&mut app, 5);
         assert!(app.warning_list().is_empty(), "an edit is no damage");
-        let mut raw = PC.to_vec();
+        let mut raw = SWITCH.to_vec();
         raw[0x500] ^= 1;
         std::fs::write(folder.save(), raw).unwrap();
         app.open(&folder.save());
         assert_eq!(app.warning_list().len(), 1);
+        // Saving puts it right, so there is nothing to ask.
         app.save();
+        assert!(app.ask.is_none() && app.warning_list().is_empty());
+    }
+
+    fn set(app: &mut App, name: &str, value: u32) {
+        find(name).unwrap().write(&mut app.session.as_mut().unwrap().file.save, Value::Int(value)).unwrap();
+    }
+
+    #[test]
+    fn every_warning_can_be_fixed_and_the_fix_undone() {
+        let folder = Folder::new("fix", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        let ctx = egui::Context::default();
+        draw(&mut app, &ctx, vec![]);
+        for (name, value) in [("room", 9999), ("yuna_hp", 9999), ("yuna_strength", 200), ("chapter", 5)] {
+            set(&mut app, name, value);
+        }
+        draw(&mut app, &ctx, vec![]);
+        let list = app.warning_list();
+        assert_eq!(list.len(), 4, "{list:#?}");
+        assert!(list.is_sorted_by_key(|w| w.level), "yellow first");
+        let edited = app.session.as_ref().unwrap().file.save.clone();
+        for w in &list {
+            let (repair, does) = w.fix.as_ref().unwrap();
+            app.fix(repair, does);
+            assert!(app.status.starts_with("Fixed: "), "{}", app.status);
+            draw(&mut app, &ctx, vec![]);
+        }
         assert!(app.warning_list().is_empty());
+        for _ in &list {
+            app.undo();
+        }
+        assert!(app.session.as_ref().unwrap().file.save == edited);
+        assert_eq!(app.warning_list(), list);
+    }
+
+    #[test]
+    fn a_risky_save_asks_once_before_it_is_written() {
+        let folder = Folder::new("risk", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        // Grey warnings don't ask.
+        set(&mut app, "yuna_strength", 200);
+        app.save();
+        assert!(app.ask.is_none() && !app.unsaved());
+        let written = std::fs::read(folder.save()).unwrap();
+        set(&mut app, "chapter", 5);
+        app.save();
+        assert_eq!(app.ask, Some(Ask::Write(Write::Save)));
+        assert!(app.unsaved() && std::fs::read(folder.save()).unwrap() == written);
+        app.accept_risks();
+        app.ask = None;
+        app.save();
+        assert!(app.ask.is_none() && !app.unsaved());
+        // The same risk doesn't ask again, but another one does, and also before the save is exported.
+        set_gil(&mut app, 5);
+        app.save();
+        assert!(app.ask.is_none() && !app.unsaved());
+        set(&mut app, "faction", 9);
+        app.export(Platform::Pc);
+        assert_eq!(app.ask, Some(Ask::Write(Write::Export(Platform::Pc))));
+        app.open(&folder.save());
+        assert!(app.accepted.is_empty());
+    }
+
+    /// Click a button by the place of its text. The texts have to be drawn first.
+    fn click_text(app: &mut App, ctx: &egui::Context, text: &str) {
+        let size = egui::vec2(1280.0, 800.0);
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+        let mut output = None;
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect, ..Default::default() };
+            output = Some(ctx.run(input, |ctx| app.frame(ctx)));
+        }
+        fn find_text(shape: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find_text(s, text)),
+                _ => None,
+            }
+        }
+        let shapes = output.unwrap().shapes;
+        let pos = shapes.iter().find_map(|s| find_text(&s.shape, text)).unwrap_or_else(|| panic!("no {text}"));
+        for pressed in [true, false] {
+            let modifiers = Default::default();
+            let click = egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers };
+            draw(app, ctx, vec![egui::Event::PointerMoved(pos), click]);
+        }
+    }
+
+    #[test]
+    fn the_menu_and_the_question_work_by_mouse() {
+        let folder = Folder::new("mouse", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        set(&mut app, "faction", 9);
+        set(&mut app, "rikku_strength", 200);
+        app.request_open(folder.save());
+        click_text(&mut app, &ctx, "Save first");
+        assert_eq!(app.ask, Some(Ask::Write(Write::Then(Leave::Open(folder.save())))));
+        click_text(&mut app, &ctx, "Cancel");
+        assert!(app.ask.is_none() && app.unsaved());
+        click_text(&mut app, &ctx, "⚠ ⏷");
+        click_text(&mut app, &ctx, "Fix");
+        // The yellow one was first, and the list is still open.
+        assert_eq!(app.warning_list().len(), 1);
+        click_text(&mut app, &ctx, "Rikku's stats aren't what the game works out");
+        assert_eq!((app.tab, app.character), (Some(Tab::Characters), 1));
+        set(&mut app, "faction", 9);
+        app.save();
+        click_text(&mut app, &ctx, "Save anyway");
+        assert!(app.ask.is_none() && !app.unsaved(), "{}", app.status);
     }
 }

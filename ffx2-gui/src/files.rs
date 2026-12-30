@@ -1,16 +1,19 @@
 //! Opening, saving and exporting, what the window shows while no save is open, and the questions about unsaved edits.
 
 use crate::history::History;
-use crate::widgets::{self, MUTED};
-use crate::{App, Ask, Session};
+use crate::widgets::{self, MUTED, WARN};
+use crate::{App, Ask, Leave, Session, Write};
 use eframe::egui::{self, RichText};
 use ffx2_core::format::{Platform, SaveFile};
 use std::path::{Path, PathBuf};
 
+/// How many yellow warnings the question before saving names.
+const RISKS_NAMED: usize = 5;
+
 impl App {
     pub fn request_open(&mut self, p: PathBuf) {
         if self.unsaved() {
-            self.ask = Some(Ask::Open(p));
+            self.ask = Some(Ask::Leave(Leave::Open(p)));
         } else {
             self.open(&p);
         }
@@ -27,6 +30,7 @@ impl App {
         match SaveFile::open(p) {
             Ok(file) => {
                 self.history = History::new(&file.save);
+                self.accepted.clear();
                 self.session = Some(Session { path: p.to_path_buf(), saved: file.save.clone(), file });
                 self.status.clear();
             }
@@ -49,20 +53,54 @@ impl App {
     }
 
     pub fn save(&mut self) {
-        if let Some(path) = self.session.as_ref().map(|s| s.path.clone()) {
-            self.write(path);
-        }
+        self.request_write(Write::Save);
     }
 
     pub fn save_as(&mut self) {
-        let Some(s) = self.session.as_ref() else { return };
-        let name = s.path.file_name().unwrap_or_default().to_string_lossy();
-        if let Some(p) = widgets::file_dialog("Save As", s.path.parent()).set_file_name(name).save_file() {
-            self.write(p);
+        self.request_write(Write::SaveAs);
+    }
+
+    /// Write a copy for another platform. The open file stays as it is.
+    pub fn export(&mut self, to: Platform) {
+        self.request_write(Write::Export(to));
+    }
+
+    /// Everything that writes the open save goes through here, and asks first if there are yellow warnings.
+    fn request_write(&mut self, what: Write) {
+        if self.risks().is_empty() {
+            self.write(what);
+        } else {
+            self.ask = Some(Ask::Write(what));
         }
     }
 
-    fn write(&mut self, path: PathBuf) {
+    /// Don't ask again about the yellow warnings there are now.
+    pub fn accept_risks(&mut self) {
+        let risks = self.risks();
+        self.accepted.extend(risks);
+    }
+
+    fn write(&mut self, what: Write) {
+        match what {
+            Write::Save | Write::Then(_) => {
+                if let Some(path) = self.session.as_ref().map(|s| s.path.clone()) {
+                    self.write_to(path);
+                }
+            }
+            Write::SaveAs => self.pick_and_write(),
+            Write::Export(to) => self.pick_and_export(to),
+        }
+    }
+
+    fn pick_and_write(&mut self) {
+        let Some(s) = self.session.as_ref() else { return };
+        let name = s.path.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(p) = widgets::file_dialog("Save As", s.path.parent()).set_file_name(name).save_file() {
+            self.write_to(p);
+        }
+    }
+
+    fn write_to(&mut self, path: PathBuf) {
         let Some(s) = self.session.as_mut() else { return };
         self.history.record(&s.file.save);
         match s.file.write(&path) {
@@ -78,8 +116,7 @@ impl App {
         }
     }
 
-    /// Write a copy for another platform. The open file stays as it is.
-    pub fn export(&mut self, to: Platform) {
+    fn pick_and_export(&mut self, to: Platform) {
         let Some(s) = self.session.as_ref() else { return };
         let name = match to {
             Platform::Pc => "ffx2_001",
@@ -116,39 +153,96 @@ impl App {
     pub fn hold_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.viewport().close_requested()) && self.unsaved() && !self.allow_close {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.ask = Some(Ask::Close);
+            self.ask = Some(Ask::Leave(Leave::Close));
         }
     }
 
     pub fn questions(&mut self, ctx: &egui::Context) {
-        let Some(ask) = self.ask.clone() else { return };
-        let (mut go, mut answered) = (false, false);
+        match self.ask.clone() {
+            Some(Ask::Leave(leave)) => self.ask_about_edits(ctx, leave),
+            Some(Ask::Write(what)) => self.ask_about_risks(ctx, what),
+            None => {}
+        }
+    }
+
+    fn ask_about_edits(&mut self, ctx: &egui::Context, leave: Leave) {
         widgets::dialog(ctx, "Unsaved edits", |ui| {
-            ui.label(match &ask {
-                Ask::Open(p) => format!("Opening {} drops the edits you haven't saved.", p.display()),
-                Ask::Close => "Closing the app drops the edits you haven't saved.".into(),
+            ui.label(match &leave {
+                Leave::Open(p) => format!("Opening {} drops the edits you haven't saved.", p.display()),
+                Leave::Close => "Closing the app drops the edits you haven't saved.".into(),
             });
             ui.horizontal(|ui| {
                 if ui.button("Save first").clicked() {
-                    self.save();
-                    // If that failed, the status bar says why, and nothing is lost.
-                    (go, answered) = (!self.unsaved(), true);
+                    self.ask = None;
+                    self.request_write(Write::Then(leave.clone()));
+                    // Otherwise the next question goes on with it.
+                    if self.ask.is_none() {
+                        self.leave_if_saved(ctx, &leave);
+                    }
                 }
                 if ui.button("Drop them").clicked() {
-                    (go, answered) = (true, true);
+                    self.ask = None;
+                    self.leave(ctx, &leave);
                 }
                 if ui.button("Cancel").clicked() {
-                    answered = true;
+                    self.ask = None;
                 }
             });
         });
-        if answered {
-            self.ask = None;
+    }
+
+    /// The window behind it still works, to look at the warnings or to fix them first.
+    fn ask_about_risks(&mut self, ctx: &egui::Context, what: Write) {
+        let export = matches!(what, Write::Export(_));
+        let risks = self.risks();
+        widgets::dialog(ctx, if export { "Check before exporting" } else { "Check before saving" }, |ui| {
+            ui.set_max_width(460.0);
+            if risks.is_empty() {
+                ui.label("The risky values are fixed.");
+            } else {
+                ui.label("Values that can break something in the game have been set. The ⚠ menu has the details and a Fix for each.");
+                ui.add_space(4.0);
+                for text in risks.iter().take(RISKS_NAMED) {
+                    ui.label(RichText::new(text).color(WARN));
+                }
+                if risks.len() > RISKS_NAMED {
+                    ui.label(RichText::new(format!("and {} more", risks.len() - RISKS_NAMED)).color(WARN));
+                }
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    self.ask = None;
+                }
+                let go = match (export, risks.is_empty()) {
+                    (true, true) => "Export",
+                    (true, false) => "Export anyway",
+                    (false, true) => "Save",
+                    (false, false) => "Save anyway",
+                };
+                if ui.button(go).clicked() {
+                    self.ask = None;
+                    self.accept_risks();
+                    self.write(what.clone());
+                    if let Write::Then(leave) = &what {
+                        self.leave_if_saved(ctx, leave);
+                    }
+                }
+            });
+        });
+    }
+
+    /// If saving failed, the status bar says why, and nothing is lost.
+    fn leave_if_saved(&mut self, ctx: &egui::Context, leave: &Leave) {
+        if !self.unsaved() {
+            self.leave(ctx, leave);
         }
-        match ask {
-            _ if !go => {}
-            Ask::Open(p) => self.open(&p),
-            Ask::Close => {
+    }
+
+    fn leave(&mut self, ctx: &egui::Context, leave: &Leave) {
+        match leave {
+            Leave::Open(p) => self.open(p),
+            Leave::Close => {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }

@@ -41,6 +41,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0xFC | play time in seconds | same as in the header |
 | 0x178 | number of scenes, always 525 | |
 | 0x222C | scenes not seen yet, 0x4000 bytes of bits | the completion they give is the header's |
+| 0x6230 | garment grids: 32 bytes each, a byte for each place with the number of its dressphere, or 0 | consistent in 183 saves |
 | 0x7814 | Al Bhed primers, one bit each | same as the key items |
 | 0x7818 | gil | same as in the header |
 | 0x7844 | garment grids, one bit each | First Steps only, as expected |
@@ -50,6 +51,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0x8160 | key items, one bit each | primers agree with 0x7814 |
 | 0x81F0 | characters, 0x80 bytes each | agrees with Fahrenheit and the header |
 | 0x8D70 | ability points, 0x6A0 bytes per character | agrees with Fahrenheit |
+| 0xC910 | what each girl learns next on each dressphere (u16), 30 per girl | one of its own abilities in 183 saves |
 | 0xCB2C | names, 40 bytes each, in FFX's text encoding | they read correctly |
 
 The names of items, accessories, garment grids, dresspheres and key items were compared with the game's own English
@@ -88,9 +90,48 @@ The party's bag doesn't count the accessories that are worn.
 `layout/data.rs` lists every part of the save once, and the editor works from that list. Its rows with a `place` that
 nothing else uses are names from Fahrenheit alone. They are leads for comparing saves (`compare.rs`), not facts.
 
+## Limits
+
+The rows of `layout/data.rs` say what each number can be: `valid` is what the game itself stores, and `usual` what a normal
+game stays within. `checks.rs` compares a save with that and with the rules below. "183 saves" are the developers' 180, a
+played Steam save and the two samples. None of them gives a yellow warning.
+
+From the game's event scripts:
+
+| Value | Limits |
+|---|---|
+| chapter (0x118C) | 0 in the prologue, then 1 to 5 |
+| story progress (0xC2C) | up to 599 in the prologue, 600 to 1,500 in chapter 1, 2,000 to 2,900 in chapter 2, and so on up to 5,900. 0 in chapter 5 is a save after the ending |
+| faction | 0, 1 or 2 |
+| credits (0x2EC, 0x2F0, 0x4B4) | −1,000,000 to 999,999,999, and anything else is set to the maximum |
+| greens | 9,999 |
+| Gunner's Gauntlet score | 9,999 |
+| hover rides | they stop counting at 10 |
+| O'aka's debt | 100,000 at first, and below 1 once it is paid |
+
+The scripts read most of the four-byte counters as signed, so more than 2,147,483,647 is negative there.
+
+From the game's tables: who can wear each dressphere, the 16 abilities of each, what an ability costs and what has to be
+learned or owned before it (`abilities`). The number of a dressphere is a signed byte.
+
+What goes together:
+
+| Value | Goes with | Known from |
+|---|---|---|
+| worn dressphere | owned, on the worn grid, and the same in the record's second copy (+0x56) | 183 saves |
+| dressphere on a grid | owned, only once on the grid, never a special one | 183 saves |
+| worn garment grid | owned | 183 saves |
+| ability points | the dressphere, other abilities, or a key item such as Twilight Rain | the game's tables |
+| Al Bhed primers | the bits at 0x7814, the count at 0x11A6, and 0x11A7 once all are found | scripts and 183 saves |
+| which primers | the game gives them in one fixed order, by how many the party has | 88 places in the scripts |
+| Calm Lands Discount and Free Pass | bits 0 and 1 of 0x4BF. The rides only look at these | scripts |
+| some dresspheres, grids and key items | a flag that they were given, see `received.rs` | scripts and 183 saves |
+
+No value of the 183 saves shows what the game does with a broken rule. That those are dangerous is inferred from the rule
+alone, until someone tries one in the game.
+
 ## Still to find out
 
-* Both samples are from the start of the game. A late save would check accessories, equipment, events and most minigames.
 * Nothing has been loaded in the game yet.
 * When the game works out a character's stats again. An edit to a total alone may be undone then.
 * Whether the bonuses for HP and MP are added before or after the percentages of accessories. The editor adds them after.

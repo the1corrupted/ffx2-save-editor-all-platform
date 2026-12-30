@@ -6,6 +6,8 @@ use std::path::Path;
 pub const ACCENT: Color32 = Color32::from_rgb(86, 156, 214);
 pub const OK: Color32 = Color32::from_rgb(106, 190, 120);
 pub const WARN: Color32 = Color32::from_rgb(230, 180, 80);
+/// For what is worth a look, but does no harm.
+pub const REVIEW: Color32 = Color32::from_rgb(170, 175, 185);
 pub const RED: Color32 = Color32::from_rgb(224, 108, 108);
 pub const MUTED: Color32 = Color32::from_rgb(130, 136, 148);
 

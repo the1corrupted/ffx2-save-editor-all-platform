@@ -12,6 +12,17 @@ use crate::fields::CHARACTERS;
 use std::mem::offset_of;
 use zerocopy::little_endian::{F32, U16, U32, U64};
 
+/// The bytes the save has for each garment grid. At most 10 of them are places for dresspheres.
+pub const GRID_ROOM: usize = 32;
+
+/// What the credits of the Calm Lands games can be. The game's script sets anything else to the maximum.
+const CREDITS: (i64, i64) = (-1_000_000, 999_999_999);
+const CREDITS_WHY: &str =
+    "The game keeps this between -1,000,000 and 999,999,999, and sets anything else to the maximum.";
+/// The same for greens.
+const GREENS: (i64, i64) = (0, 9999);
+const GREENS_WHY: &str = "The game stops at 9,999, not counting what the ranch uses.";
+
 layout! {
     /// The 91,808 bytes of save data: the header for the load screen, then the game's own `SaveData` structure.
     struct SaveData, 0x166a0 bytes {
@@ -71,51 +82,70 @@ layout! {
         0x0018c gap_0018c,
         0x0022c scenario_list: u8 { place: "Scenario list" },
         0x0022d gap_0022d,
-        0x002ec open_air_credits: U32,
-        0x002f0 argent_credits: U32,
+        0x002ec open_air_credits: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
+        0x002f0 argent_credits: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
         0x002f4 gap_002f4,
-        0x00340 successful_digs: U32,
-        0x00344 failed_digs: U32,
+        0x00340 successful_digs: U32 { signed: true },
+        0x00344 failed_digs: U32 { signed: true },
         0x00348 gap_00348,
         0x003b0 gunner_points: U16 { max: Some(9999) },
         0x003b2 gap_003b2,
-        0x004b4 sl_credits_ch5: U32,
+        0x004b4 sl_credits_ch5: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
         0x004b8 gap_004b8,
-        0x004c1 hover_rides: u8,
+        0x004bf hover_passes: u8 { place: "Hover passes" },
+        0x004c0 gap_004c0,
+        0x004c1 hover_rides: u8 { usual: Some((0, 10)), why: "The tenth ride gives the Discount Pass, and then the game stops counting." },
         0x004c2 gap_004c2,
-        0x004c7 chocobo_success: [u8; 5],
+        0x004c7 chocobo_success: [u8; 5] { usual: Some((0, 3)), why: "The game stops counting at 3." },
         0x004cc gap_004cc,
-        0x00c2c story_progress: U16,
+        0x00c2c story_progress: U16 {
+            valid: Some((0, 5900)),
+            why: "The game's scripts never go above 5900, and later scenes depend on this number.",
+        },
         0x00c2e gap_00c2e,
-        0x00c55 faction: u8 { note: "Youth League or New Yevon" },
+        0x00c55 faction: u8 {
+            valid: Some((0, 2)),
+            reset: Some(0),
+            note: "Youth League or New Yevon",
+            why: "The game's scripts only know 0, 1 and 2.",
+        },
         0x00c56 gap_00c56,
-        0x00d0c pahsana_greens: U32,
-        0x00d10 mimett_greens: U32,
-        0x00d14 sylkis_greens: U32,
-        0x00d18 gysahl_greens: U32,
+        0x00d0c pahsana_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
+        0x00d10 mimett_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
+        0x00d14 sylkis_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
+        0x00d18 gysahl_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d1c gap_00d1c,
-        0x00db8 kimahri_self_esteem_ch2: U32,
-        0x00dbc kimahri_self_esteem: U32,
+        0x00db8 kimahri_self_esteem_ch2: U32 { signed: true },
+        0x00dbc kimahri_self_esteem: U32 { signed: true },
         0x00dc0 gap_00dc0,
-        0x00de4 open_air_points: U32,
-        0x00de8 argent_points: U32,
-        0x00dec marriage_points: U32,
-        0x00df0 sl_credits: U32,
+        0x00de4 open_air_points: U32 { signed: true },
+        0x00de8 argent_points: U32 { signed: true },
+        0x00dec marriage_points: U32 { signed: true },
+        0x00df0 sl_credits: U32 { signed: true },
         0x00df4 gap_00df4,
         0x0113c capture_pod: U64 { place: "Capture pod" },
         0x01144 capture_pod_2: u8 { place: "Capture pod" },
         0x01145 gap_01145,
-        0x0118c chapter: u8 { note: "0 in both sample saves, which are in chapter 1" },
+        0x0118c chapter: u8 {
+            valid: Some((0, 5)),
+            note: "0 in the prologue",
+            why: "The game has a prologue, 0, and five chapters.",
+        },
         0x0118d gap_0118d,
-        0x01194 oaka_debt: F32,
+        0x01194 oaka_debt: F32 {
+            valid: Some((-16_777_216, 16_777_216)),
+            usual: Some((-16_777_216, 100_000)),
+            why: "O'aka owes 100,000 gil at first, and less with everything the party buys from him. Beyond 16,777,216 the \
+                  game can't store single gil here.",
+        },
         0x01198 gap_01198,
         0x011a6 primer_count: u8 { place: "Al Bhed primer count" },
-        0x011a7 al_bhed_master: u8,
+        0x011a7 al_bhed_master: u8 { valid: Some((0, 1)), note: "1 once all primers are found", why: "The game's scripts only know 0 and 1." },
         0x011a8 gap_011a8,
         0x0222c scenes_unseen: [u8; 0x4000] { place: "Voice line or scene" },
         0x0622c gap_0622c,
-        0x06230 result_card: U32 { place: "Result card" },
-        0x06234 gap_06234,
+        0x06230 grid_spheres: [[u8; GRID_ROOM]; 64] { place: "Garment grid", each: Some(each::grid_slot) },
+        0x06a30 gap_06a30,
         0x07010 walk_map: U32 { place: "Walk map" },
         0x07014 gap_07014,
         0x07810 config: U32 { note: "settings, one bit each" },
@@ -178,8 +208,8 @@ layout! {
     /// One of the 23 characters.
     struct Character, 0x80 bytes {
         0x00 gap_00,
-        0x04 hp_bonus: U32,
-        0x08 mp_bonus: U32,
+        0x04 hp_bonus: U32 { max: Some(99_999) },
+        0x08 mp_bonus: U32 { max: Some(99_999) },
         0x0c strength_bonus: u8,
         0x0d defense_bonus: u8,
         0x0e magic_bonus: u8,
@@ -203,7 +233,7 @@ layout! {
         0x32 accuracy: u8,
         0x33 evasion: u8,
         0x34 luck: u8,
-        0x35 level: u8 { max: Some(99), copy: Some(offset_of!(SaveData, shown_level)) },
+        0x35 level: u8 { max: Some(99), valid: Some((1, 99)), copy: Some(offset_of!(SaveData, shown_level)) },
         0x36 dressphere: U16 { copy: Some(offset_of!(SaveData, shown_dressphere)), note: "0x5000 + its number, see `dresspheres`" },
         0x38 garment_grid: U16,
         0x3a accessory_1: U16,
@@ -213,6 +243,8 @@ layout! {
         0x44 kills: U32,
         0x48 deaths: U32,
         0x4c gap_4c,
+        0x56 previous_dressphere: U16 { place: "previous dressphere" },
+        0x58 gap_58,
     }
 }
 
@@ -227,7 +259,7 @@ layout! {
 /// Names for the values in a row.
 mod each {
     use crate::fields::CHARACTERS;
-    use crate::names::DRESSPHERES;
+    use crate::names::{DRESSPHERES, GARMENT_GRIDS};
 
     fn who(n: usize) -> String {
         CHARACTERS.get(n).map_or_else(|| format!("character {}", n + 1), |c| c.to_string())
@@ -239,6 +271,10 @@ mod each {
 
     pub fn guest(n: usize) -> String {
         character(n + CHARACTERS.len())
+    }
+
+    pub fn grid_slot(n: usize) -> String {
+        format!(": {}, place {}", GARMENT_GRIDS[n / super::GRID_ROOM], n % super::GRID_ROOM + 1)
     }
 
     pub fn learning(n: usize) -> String {
