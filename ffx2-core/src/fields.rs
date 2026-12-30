@@ -41,6 +41,7 @@ pub struct Field {
     pub valid: (i64, i64),
     /// What a normal game stays within.
     pub usual: (i64, i64),
+    reset: Option<i64>,
     /// How these limits are known.
     pub why: &'static str,
     signed: bool,
@@ -62,6 +63,7 @@ impl Field {
             note: e.notes.note,
             valid,
             usual: e.notes.usual.unwrap_or(valid),
+            reset: e.notes.reset,
             why: match e.notes.why {
                 "" if e.notes.signed => {
                     "The game reads this as a signed number, so more than 2,147,483,647 is negative."
@@ -103,17 +105,17 @@ impl Field {
         })
     }
 
-    /// Bring the value into this range, if it isn't.
-    pub fn clamp(&self, save: &mut Save, (low, high): (i64, i64)) -> Result<(), String> {
-        let now = self.as_game_reads(save)?;
-        let new = now.clamp(low, high);
-        if new == now {
-            return Ok(());
-        }
+    /// What puts a value outside of this range right.
+    pub fn right_value(&self, now: i64, (low, high): (i64, i64)) -> i64 {
+        self.reset.unwrap_or_else(|| now.clamp(low, high))
+    }
+
+    /// Store a number that `as_game_reads` gives back.
+    pub fn write_as_game_reads(&self, save: &mut Save, value: i64) -> Result<(), String> {
+        let fits = if self.signed { i32::try_from(value).map(i32::cast_unsigned) } else { u32::try_from(value) };
         let value = match self.kind {
-            Kind::F32 => Value::Float(new as f32),
-            // The low 32 bits, which are the two's complement of a negative number.
-            _ => Value::Int(new as u32),
+            Kind::F32 => Value::Float(value as f32),
+            _ => Value::Int(fits.map_err(|_| format!("{} can't be {value}", self.name))?),
         };
         self.write(save, value)
     }

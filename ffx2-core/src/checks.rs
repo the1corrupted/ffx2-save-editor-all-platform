@@ -50,8 +50,8 @@ pub struct Problem {
 /// What puts a problem right.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fix {
-    /// Bring a field into a range.
-    Clamp(&'static Field, (i64, i64)),
+    /// Give a field this number, as the game reads it.
+    Set(&'static Field, i64),
     CurrentHpMp(usize),
     Totals(usize),
     Bonuses(usize),
@@ -143,14 +143,8 @@ fn numbers(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
         let text =
             format!("{} is {}", f.label(), if now == i64::MAX { "not a number".into() } else { now.to_string() });
         let tip = format!("It is {low} to {high} in the game. {}", f.why);
-        out.push(problem(
-            level,
-            place,
-            text,
-            tip,
-            Fix::Clamp(f, (low, high)),
-            format!("Set it to {}", now.clamp(low, high)),
-        ));
+        let right = f.right_value(now, (low, high));
+        out.push(problem(level, place, text, tip, Fix::Set(f, right), format!("Set {} to {right}", f.label())));
     }
     Ok(())
 }
@@ -491,7 +485,7 @@ impl Fix {
 
     fn change(self, save: &mut Save) -> Result<(), String> {
         match self {
-            Fix::Clamp(field, range) => field.clamp(save, range)?,
+            Fix::Set(field, value) => field.write_as_game_reads(save, value)?,
             Fix::CurrentHpMp(who) => {
                 if save.party[who].max_hp.get() == 0 {
                     stats::recalculate(save, who)?;

@@ -105,6 +105,7 @@ layout! {
         0x00c2e gap_00c2e,
         0x00c55 faction: u8 {
             valid: Some((0, 2)),
+            reset: Some(0),
             note: "Youth League or New Yevon",
             why: "The game's scripts only know 0, 1 and 2.",
         },

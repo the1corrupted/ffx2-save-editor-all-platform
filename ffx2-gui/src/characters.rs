@@ -2,7 +2,7 @@
 //! names here, because the game can't rename them, and saves in other languages use letters that `text` doesn't know.
 
 use crate::misc_tab::field_rows;
-use crate::widgets::{self, card, number, MUTED, WARN};
+use crate::widgets::{self, card, number, MUTED, REVIEW};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, Field, Value, CHARACTERS};
 use ffx2_core::inventory;
@@ -139,7 +139,7 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
         .inner?;
     if parts.iter().any(|p| p.total != p.stored) {
         ui.add_space(6.0);
-        ui.label(RichText::new("The save has other totals than the game would work out.").color(WARN));
+        ui.label(RichText::new("The save has other totals than the game would work out.").color(REVIEW));
         if ui.button("Use these totals").on_hover_text("Stores the totals shown here.").clicked() {
             stats::recalculate(save, who)?;
         }
@@ -152,7 +152,7 @@ fn total(ui: &mut Ui, p: &Parts) {
     if p.total == p.stored {
         right(ui, RichText::new(p.total.to_string())).on_hover_text(TOTAL_TIP);
     } else {
-        let text = RichText::new(p.total.to_string()).color(WARN);
+        let text = RichText::new(p.total.to_string()).color(REVIEW);
         right(ui, text).on_hover_text(format!("{TOTAL_TIP}\nThis save has {}.", p.stored));
     }
 }
@@ -288,7 +288,7 @@ fn dressphere(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
             }
         }
     });
-    let tip = "The editor doesn't check that the party has it, or that it is on the garment grid.";
+    let tip = "The ⚠ menu has a warning if the party lacks it, or if it isn't on the garment grid.";
     r.response.on_hover_text(format!("{at}\n{tip}\n{FOLLOW_TIP}"));
     match pick {
         Some(id) if id != now => stats::set_dressphere(save, who, id),

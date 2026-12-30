@@ -23,6 +23,20 @@ On Linux the app needs the usual X11 or Wayland libraries (for example `libxkbco
 [`docs/FORMAT.md`](docs/FORMAT.md) describes the save format and how each part was checked.
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) credits the projects this builds on.
 
+## Warnings
+
+The ⚠ at the right end of the open save's row lists everything the editor finds odd, each with a **Fix**. A click on the text
+shows the value, and undo takes a fix back.
+
+* **Yellow** can break something in the game: a dressphere that isn't on the garment grid, more HP than the maximum, a chapter
+  that the story progress doesn't belong to. Saving asks first if there are any.
+* **Grey** is fine, but not something the game gives: points for the abilities of a dressphere the party doesn't have, a
+  permanent bonus, Al Bhed primers out of order.
+
+![The warnings](docs/screenshots/warnings.png)
+
+`docs/FORMAT.md` has [the limits and how each is known](docs/FORMAT.md#limits).
+
 ## Comparing two saves
 
 **Compare…** in the top bar lists what differs between the open file and another save, from the one with less play time to

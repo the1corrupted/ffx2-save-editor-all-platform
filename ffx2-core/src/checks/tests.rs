@@ -117,6 +117,18 @@ fn a_fix_changes_nothing_else() {
     }
 }
 
+/// The nearest number is right for an amount, but not for a choice in the story.
+#[test]
+fn a_number_goes_back_to_what_makes_sense() {
+    for (name, value, right) in [("faction", 9, 0), ("chapter", 9, 5), ("argent_credits", 0x8000_0000, -1_000_000)] {
+        let (f, mut s) = (find(name).unwrap(), switch());
+        f.write(&mut s, Value::Int(value)).unwrap();
+        let fix = list(&s).unwrap().into_iter().find(|p| matches!(p.fix, Fix::Set(of, _) if of.name == name)).unwrap();
+        fix.fix.apply(&mut s).unwrap();
+        assert_eq!(f.as_game_reads(&s), Ok(right), "{name}");
+    }
+}
+
 /// Whatever numbers someone types, the warnings can all be fixed away.
 #[test]
 fn any_field_can_be_fixed() {

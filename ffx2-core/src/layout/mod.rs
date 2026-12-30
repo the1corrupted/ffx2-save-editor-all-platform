@@ -43,6 +43,8 @@ pub struct Notes {
     pub valid: Option<(i64, i64)>,
     /// What a normal game stays within, if that is less than what is valid.
     pub usual: Option<(i64, i64)>,
+    /// What to put right a value outside of them with, if the nearest one inside isn't a good choice.
+    pub reset: Option<i64>,
     /// How the limits are known, for the warning about a value outside of them.
     pub why: &'static str,
     /// The game reads the number as signed, so the highest bit makes it negative.
@@ -66,6 +68,7 @@ impl Notes {
         max: None,
         valid: None,
         usual: None,
+        reset: None,
         why: "",
         signed: false,
         copy: None,
