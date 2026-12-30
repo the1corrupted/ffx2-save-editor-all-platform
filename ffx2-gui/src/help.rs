@@ -1,0 +1,109 @@
+//! The Help window: how the editor behaves, one topic per tab or window, from `help.md`. It shows the few kinds of
+//! Markdown that the file uses: headings, bullets, **bold** and `code`.
+
+use crate::pop_out::Look;
+use crate::widgets::{self, ACCENT, NORMAL};
+use crate::App;
+use eframe::egui::text::{LayoutJob, TextFormat};
+use eframe::egui::{self, Color32, FontId, RichText, Ui};
+
+const LOOK: Look = Look { id: "help", title: "FFX-2 Save Editor Help", size: [760.0, 540.0], min: [480.0, 300.0] };
+const TEXT: Color32 = Color32::from_gray(200);
+
+#[derive(Default)]
+pub struct State {
+    pub open: bool,
+    topic: usize,
+}
+
+/// The title of each topic with its lines.
+fn topics() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let text = include_str!("help.md").trim_start_matches("# ");
+    text.split("\n# ").filter_map(|t| t.split_once('\n'))
+}
+
+impl App {
+    pub fn help_window(&mut self, ctx: &egui::Context) {
+        if self.help.open {
+            let open = self.pop_out(ctx, &LOOK, |app, ui| show(ui, &mut app.help));
+            self.help.open &= open;
+        }
+    }
+}
+
+pub fn show(ui: &mut Ui, st: &mut State) {
+    egui::Panel::left("topics").resizable(false).exact_size(150.0).show(ui, |ui| {
+        for (i, (title, _)) in topics().enumerate() {
+            if widgets::list_row(ui, st.topic == i, title).clicked() {
+                st.topic = i;
+            }
+        }
+    });
+    egui::CentralPanel::default().show(ui, |ui| {
+        let Some((title, text)) = topics().nth(st.topic) else { return };
+        ui.label(RichText::new(title).heading().color(ACCENT));
+        // One scroll position for each topic, so a new one starts at its top.
+        egui::ScrollArea::vertical().id_salt(st.topic).auto_shrink([false; 2]).show(ui, |ui| {
+            ui.set_max_width(ui.available_width() - 12.0);
+            for line in text.lines().filter(|l| !l.is_empty()) {
+                draw(ui, line);
+            }
+        });
+    });
+}
+
+fn draw(ui: &mut Ui, line: &str) {
+    if let Some(heading) = line.strip_prefix("## ") {
+        ui.add_space(8.0);
+        ui.label(RichText::new(heading).strong().color(ACCENT));
+    } else if let Some(point) = line.strip_prefix("- ") {
+        ui.horizontal_top(|ui| {
+            // The same height for short points and wrapped ones.
+            ui.spacing_mut().interact_size.y = 0.0;
+            ui.label("•");
+            ui.add(egui::Label::new(styled(point)).wrap());
+        });
+    } else {
+        ui.label(styled(line));
+        ui.add_space(4.0);
+    }
+}
+
+/// Text with its **bold** and `code` parts.
+fn styled(text: &str) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    let (body, code) = (FontId::proportional(NORMAL), FontId::monospace(NORMAL));
+    for (i, part) in text.split("**").enumerate() {
+        let color = if i % 2 == 1 { Color32::WHITE } else { TEXT };
+        for (j, piece) in part.split('`').enumerate() {
+            let font = if j % 2 == 1 { &code } else { &body };
+            job.append(piece, 0.0, TextFormat::simple(font.clone(), color));
+        }
+    }
+    job
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_topic_has_text_that_the_window_can_show() {
+        assert_eq!(topics().next().unwrap().0, "Files and saving");
+        assert!(topics().count() >= 10);
+        for (title, text) in topics() {
+            assert!(!title.contains('#') && text.lines().count() > 3, "{title}");
+            for line in text.lines() {
+                assert!(!line.starts_with("###") && !line.starts_with(' ') && !line.contains("]("), "{line}");
+                assert_eq!(line.matches("**").count() % 2, 0, "{line}");
+                assert_eq!(line.matches('`').count() % 2, 0, "{line}");
+            }
+        }
+    }
+
+    #[test]
+    fn bold_marks_are_not_shown() {
+        assert_eq!(styled("a **b** `c`").text, "a b c");
+        assert_eq!(styled("a **b** `c`").sections[1].format.color, Color32::WHITE);
+    }
+}

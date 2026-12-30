@@ -69,6 +69,15 @@ pub fn values() -> &'static [Value] {
     &ALL
 }
 
+/// The values of a group: those with a name, and those without.
+pub fn in_group(group: usize) -> &'static [Vec<&'static Value>; 2] {
+    static ALL: LazyLock<Vec<[Vec<&Value>; 2]>> = LazyLock::new(|| {
+        let of = |g, named| values().iter().filter(|v| v.group == g && v.name.is_empty() != named).collect();
+        (0..GROUPS.len()).map(|g| [of(g, true), of(g, false)]).collect()
+    });
+    &ALL[group]
+}
+
 fn list(covered: &[u8]) -> Vec<Value> {
     let mut out = Vec::new();
     for e in layout::entries() {
@@ -108,6 +117,8 @@ mod tests {
         assert!(fields::all().iter().filter(|f| !people(f)).all(|f| at(f.offset).is_none()));
         // Gil on the load screen, the first item, and the checksum.
         assert!([0x14, 0x7980, 0x16268].into_iter().all(|o| at(o).is_none()));
+        let grouped: usize = (0..GROUPS.len()).flat_map(in_group).map(Vec::len).sum();
+        assert_eq!(grouped, values().len());
         assert_eq!((at(0x1C).unwrap().name.as_str(), at(0x68).unwrap().name.as_str()), ("", "Under water"));
         assert!(values().last().unwrap().offset < SAVE_LEN);
         assert!((0..GROUPS.len()).all(|g| values().iter().any(|v| v.group == g)));

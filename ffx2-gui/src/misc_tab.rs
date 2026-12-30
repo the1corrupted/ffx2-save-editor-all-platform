@@ -1,5 +1,6 @@
 //! Misc tab: whole-save numbers, and the points of minigames and sidequests.
 
+use crate::unmapped_window;
 use crate::widgets::{card, number, offset_tip, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, Value};
@@ -122,7 +123,7 @@ fn settings(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     .inner
 }
 
-pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+pub fn show(ui: &mut Ui, save: &mut Save, unmapped: &mut unmapped_window::State) -> Result<(), String> {
     let mut result = Ok(());
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         ui.add_space(4.0);
@@ -134,6 +135,9 @@ pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                     }
                     ui.add_space(10.0);
                 }
+            }
+            if let [_, ui, _] = ui {
+                unmapped_window::button(ui, unmapped);
             }
             if let Some(ui) = ui.last_mut() {
                 if let Err(e) = card(ui, "Settings", "the game's Config menu", |ui| settings(ui, save)) {

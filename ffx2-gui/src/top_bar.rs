@@ -74,8 +74,8 @@ impl App {
                 }
             });
         });
-        let compare = ui.add_enabled(has, egui::Button::new("Compare…"));
-        if compare.on_hover_text("See what differs between this file and another save").clicked() {
+        let details = ui.add_enabled(has, egui::Button::new("Details…"));
+        if details.on_hover_text("See what differs between this file and another save, and copy from it").clicked() {
             self.compare.open = !self.compare.open;
         }
         ui.add_enabled_ui(has, |ui| chapter_window::button(ui, &mut self.chapters));
@@ -86,6 +86,9 @@ impl App {
     fn bar_end(&mut self, ui: &mut egui::Ui) {
         if ui.button("About").on_hover_text("Version, licence and third-party notices").clicked() {
             self.show_about = !self.show_about;
+        }
+        if ui.button("Help").on_hover_text("How the editor behaves, one topic for each tab and window").clicked() {
+            self.help.open = !self.help.open;
         }
         widgets::divider(ui);
         let revert = ui.add_enabled(self.session.is_some(), egui::Button::new("Revert"));

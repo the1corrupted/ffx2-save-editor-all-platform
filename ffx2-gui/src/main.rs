@@ -15,6 +15,7 @@ mod compare_window;
 mod dresspheres;
 mod files;
 mod grid_window;
+mod help;
 mod history;
 mod items;
 mod misc_tab;
@@ -24,6 +25,7 @@ mod startup;
 mod status_bar;
 mod story_tab;
 mod top_bar;
+mod unmapped_window;
 mod warnings;
 mod widgets;
 
@@ -117,10 +119,12 @@ struct App {
     /// The user chose to close anyway, so let the next close through.
     allow_close: bool,
     show_about: bool,
+    help: help::State,
     history: History,
     /// The unsaved changes in words, and the save they belong to.
     changes: Option<(Save, Vec<String>)>,
     compare: compare_window::State,
+    unmapped: unmapped_window::State,
     grids: grid_window::State,
     chapters: chapter_window::State,
     /// A mouse button is down in one of the other windows.
@@ -165,7 +169,9 @@ impl App {
         self.grid_window(ctx);
         self.chapter_window(ctx);
         self.compare_window(ctx);
+        self.unmapped_window(ctx);
         self.about_window(ctx);
+        self.help_window(ctx);
         self.questions(ctx);
         self.record(ctx);
     }
@@ -200,7 +206,7 @@ impl App {
             Tab::Items => items::show(ui, &mut self.items, save),
             Tab::Dresspheres => dresspheres::show(ui, save, &mut self.grids, waiting),
             Tab::Story => story_tab::show(ui, &mut self.story, save),
-            Tab::Misc => misc_tab::show(ui, save),
+            Tab::Misc => misc_tab::show(ui, save, &mut self.unmapped),
         };
         if let Err(e) = result {
             self.status = format!("That didn't work: {e}");
@@ -510,6 +516,43 @@ mod tests {
         draw(&mut app, &ctx, vec![]);
         assert!(result(&app.compare).is_none());
         assert!(std::fs::read(a.save()).unwrap() == PC);
+    }
+
+    /// Click where the buttons of the first lines in the File Details window are.
+    fn click_lines(app: &mut App, ctx: &egui::Context) {
+        for y in (0..300).step_by(9) {
+            for x in (600..1200).step_by(24) {
+                let pos = egui::pos2(x as f32, y as f32);
+                draw(app, ctx, vec![egui::Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
+                    draw(app, ctx, vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn unsaved_changes_can_be_taken_back_one_by_one() {
+        let folder = Folder::new("back", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        set_gil(&mut app, 77);
+        app.show_unsaved();
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_lines(&mut app, &ctx);
+        assert_eq!((gil(&app), app.unsaved()), (1140, false));
+    }
+
+    #[test]
+    fn unmapped_values_can_be_changed() {
+        let mut save = SaveFile::parse(PC).unwrap().save;
+        let old = save.clone();
+        click_all_over(&mut save, unmapped_window::tests::draw_group);
+        assert!(save != old);
+        let changed = ffx2_core::compare::compare(&old, &save).unwrap();
+        assert!(changed.known.is_empty(), "{}", changed.text());
     }
 
     #[test]

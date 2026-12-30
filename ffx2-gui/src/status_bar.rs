@@ -11,6 +11,7 @@ const NAMED_ON_HOVER: usize = 30;
 impl App {
     pub fn status_bar(&mut self, ui: &mut egui::Ui) {
         self.update_changes();
+        let mut show = false;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let changes = self.changes.as_ref().map_or(&[][..], |(_, list)| list);
             if changes.is_empty() {
@@ -29,9 +30,13 @@ impl App {
                 if changes.len() > NAMED_ON_HOVER {
                     all += &format!("\n… and {} more", changes.len() - NAMED_ON_HOVER);
                 }
-                ui.add(egui::Label::new(changes.join(" · ")).truncate()).on_hover_text(all);
+                let list = egui::Label::new(changes.join(" · ")).truncate().sense(egui::Sense::click());
+                show |= ui.add(list).on_hover_text(all + "\n\nClick for the full list.").clicked();
             });
         });
+        if show {
+            self.show_unsaved();
+        }
     }
 
     /// Work the list of changes out again if the save is another one than last time.
