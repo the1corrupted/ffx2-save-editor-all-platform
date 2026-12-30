@@ -10,6 +10,7 @@ pub mod bestiary;
 pub mod changes;
 pub mod checks;
 pub mod compare;
+pub mod copying;
 pub mod crc;
 pub mod fields;
 pub mod format;
@@ -26,6 +27,7 @@ pub mod stats;
 pub mod story;
 pub mod supplies;
 pub mod text;
+pub mod unmapped;
 
 #[cfg(test)]
 mod fixtures;

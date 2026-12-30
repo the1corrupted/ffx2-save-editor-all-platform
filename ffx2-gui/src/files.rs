@@ -92,8 +92,10 @@ impl App {
     fn write(&mut self, what: Write) {
         match what {
             Write::Save | Write::Then(_) => {
-                if let Some(path) = self.session.as_ref().map(|s| s.path.clone()) {
-                    self.write_to(path);
+                if self.changed_on_disk() {
+                    self.ask = Some(Ask::Changed(what));
+                } else {
+                    self.replace_file();
                 }
             }
             Write::SaveAs => self.pick_and_write(),
@@ -101,9 +103,20 @@ impl App {
         }
     }
 
+    fn replace_file(&mut self) {
+        if let Some(path) = self.session.as_ref().map(|s| s.path.clone()) {
+            self.write_to(path);
+        }
+    }
+
+    /// Whether the file has another save in it than when it was opened or last saved here.
+    fn changed_on_disk(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| SaveFile::open(&s.path).is_ok_and(|now| now.save != s.saved))
+    }
+
     fn pick_and_write(&mut self) {
         let Some(s) = self.session.as_ref() else { return };
-        let name = s.path.file_name().unwrap_or_default().to_string_lossy();
+        let name = new_save::next_name(&s.path);
         if let Some(p) = widgets::file_dialog("Save As", s.path.parent()).set_file_name(name).save_file() {
             self.write_to(p);
         }
@@ -241,8 +254,37 @@ impl App {
         match self.ask.clone() {
             Some(Ask::Leave(leave)) => self.ask_about_edits(ctx, leave),
             Some(Ask::Write(what)) => self.ask_about_risks(ctx, what),
+            Some(Ask::Changed(what)) => self.ask_about_change(ctx, what),
             None => {}
         }
+    }
+
+    fn ask_about_change(&mut self, ctx: &egui::Context, what: Write) {
+        widgets::dialog(ctx, "The file has changed", |ui| {
+            ui.set_max_width(460.0);
+            ui.label(
+                "The game or another program has written this file since you opened it. Saving replaces that version.",
+            );
+            ui.label("Save As keeps both. Revert, at the top, reads the new version and drops your edits.");
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    self.ask = None;
+                }
+                if ui.button("Save As…").clicked() {
+                    self.ask = None;
+                    self.pick_and_write();
+                } else if ui.button("Replace it").clicked() {
+                    self.ask = None;
+                    self.replace_file();
+                } else {
+                    return;
+                }
+                if let Write::Then(leave) = &what {
+                    self.leave_if_saved(ctx, leave);
+                }
+            });
+        });
     }
 
     fn ask_about_edits(&mut self, ctx: &egui::Context, leave: Leave) {

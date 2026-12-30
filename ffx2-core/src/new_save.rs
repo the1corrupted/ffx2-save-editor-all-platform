@@ -212,6 +212,18 @@ pub fn free_name(folder: &Path) -> Option<String> {
     (1..=LAST).map(|n| format!("ffx2_{n:03}")).find(|name| std::fs::symlink_metadata(folder.join(name)).is_err())
 }
 
+/// The next free name above this one in its folder, to save a copy as: `ffx2_005` for `ffx2_002` if 3 and 4 are taken. A
+/// name without a number, or one with no free name above it, is the same again.
+pub fn next_name(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let digits = name.len() - name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let (start, number) = name.split_at(name.len() - digits);
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let above = number.parse::<u16>().ok().filter(|_| digits == 3).unwrap_or(LAST);
+    let mut names = (above.saturating_add(1)..=LAST).map(|n| format!("{start}{n:03}"));
+    names.find(|n| std::fs::symlink_metadata(folder.join(n)).is_err()).unwrap_or_else(|| name.to_string())
+}
+
 /// Write a new file. One that is there already stays as it is, and this fails.
 pub fn write_new(path: &Path, file: &SaveFile) -> Result<(), String> {
     let failed = |e: std::io::Error| format!("{}: {e}", path.display());
@@ -351,6 +363,7 @@ mod tests {
     use super::*;
     use crate::checks::{self, Level};
     use crate::fixtures;
+    use crate::fixtures::Folder;
     use crate::save::CrcStatus;
 
     #[test]
@@ -417,5 +430,16 @@ mod tests {
             );
         }
         assert!(new.config == real.config && new.rooms_when_saved == real.rooms_when_saved);
+    }
+
+    #[test]
+    fn copies_get_the_next_free_number() {
+        let folder = Folder::new("next");
+        for name in ["ffx2_002", "ffx2_003", "ffx2_199", "ffx2_main_001"] {
+            std::fs::write(folder.join(name), "").unwrap();
+        }
+        let next = |name| next_name(&folder.join(name));
+        assert_eq!(["ffx2_002", "ffx2_001", "ffx2_main_001"].map(next), ["ffx2_004", "ffx2_004", "ffx2_main_002"]);
+        assert_eq!(["ffx2_199", "mine", "mine2"].map(next), ["ffx2_199", "mine", "mine2"]);
     }
 }

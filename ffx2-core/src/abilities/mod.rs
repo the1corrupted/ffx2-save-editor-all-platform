@@ -3,10 +3,11 @@
 
 mod data;
 
-use crate::layout::{AbilityPoints, SaveData};
+use crate::layout::{span, AbilityPoints, SaveData};
 use crate::names;
 use crate::save::Save;
 use crate::stats;
+use std::mem::offset_of;
 use zerocopy::little_endian::U16;
 
 pub use data::{ABILITIES, LESSONS, ONLY};
@@ -91,6 +92,17 @@ pub const LEARNERS: usize = 3 + PARTS.len();
 /// The points that one of the first nine characters has for an ability, see `record`.
 pub fn points(save: &SaveData, who: usize, id: u16) -> u16 {
     save.ability_points.get(who).and_then(|lists| slot(lists, id)).map_or(0, |v| v.get())
+}
+
+/// Where these points are, as (offset, length).
+pub(crate) fn points_at(who: usize, id: u16) -> Option<(usize, usize)> {
+    let size = size_of::<AbilityPoints>();
+    let (at, i) = match id {
+        0x3000.. if id < 0x8000 => (offset_of!(AbilityPoints, commands), usize::from(id - 0x3000)),
+        0x8000.. => (offset_of!(AbilityPoints, automatic), usize::from(id - 0x8000)),
+        _ => return None,
+    };
+    Some((span!(ability_points).start + who * size + at + 2 * i, 2))
 }
 
 pub fn set_points(save: &mut Save, who: usize, id: u16, points: u16) -> Result<(), String> {

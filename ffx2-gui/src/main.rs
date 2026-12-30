@@ -98,6 +98,8 @@ enum Ask {
     Leave(Leave),
     /// This would write a save with yellow warnings.
     Write(Write),
+    /// This would replace a file that another program has changed since.
+    Changed(Write),
 }
 
 /// Everything the app keeps between frames.
@@ -440,6 +442,29 @@ mod tests {
         app.leave(&egui::Context::default(), &Leave::Plus);
         assert_eq!(app.session.as_ref().unwrap().path, folder.0.join("ffx2_003"), "{}", app.status);
         assert_eq!(std::fs::read(folder.0.join("ffx2_001")).unwrap(), PC);
+    }
+
+    #[test]
+    fn a_file_the_game_wrote_since_is_not_replaced_unasked() {
+        let folder = Folder::new("changed", PC);
+        let mut app = App::default();
+        app.open(&folder.save());
+        set_gil(&mut app, 5);
+        std::fs::write(folder.save(), SWITCH).unwrap();
+        app.save();
+        assert_eq!(app.ask, Some(Ask::Changed(Write::Save)));
+        assert!(std::fs::read(folder.save()).unwrap() == SWITCH && app.unsaved());
+        // Its own last save is no such change, and neither is a file that is gone.
+        app.ask = None;
+        std::fs::write(folder.save(), PC).unwrap();
+        app.save();
+        set_gil(&mut app, 6);
+        app.save();
+        assert_eq!((app.ask.clone(), app.unsaved()), (None, false));
+        std::fs::remove_file(folder.save()).unwrap();
+        set_gil(&mut app, 7);
+        app.save();
+        assert!(app.ask.is_none() && folder.save().exists());
     }
 
     #[test]

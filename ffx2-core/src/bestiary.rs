@@ -17,7 +17,7 @@ pub enum Known {
 impl Known {
     pub const ALL: [Known; 3] = [Known::Met, Known::Defeated, Known::Oversoul];
 
-    fn offset(self) -> usize {
+    pub(crate) fn offset(self) -> usize {
         match self {
             Known::Met => span!(monsters_met).start,
             Known::Defeated => span!(monsters_defeated).start,
@@ -29,7 +29,7 @@ impl Known {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Monster {
     /// The game's number for it.
-    id: usize,
+    pub(crate) id: usize,
     pub name: &'static str,
 }
 

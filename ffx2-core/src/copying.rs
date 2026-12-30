@@ -1,0 +1,140 @@
+//! Copying single things from one save into another, such as an item or a girl's abilities. `compare` says which of its
+//! lines can be copied. The story can't: Chapter Skip moves a save through it with all that belongs together.
+
+use crate::bestiary::{self, Known};
+use crate::fields::{self, Field, CHARACTERS};
+use crate::inventory::{self, ACCESSORIES, ITEMS};
+use crate::save::Save;
+use crate::settings::SETTINGS;
+use crate::{abilities, stats};
+
+/// The numbers of the General group that mean the same at any point of the story.
+const NUMBERS: [&str; 8] = [
+    "gil",
+    "play_time_seconds",
+    "battles",
+    "atb_speed",
+    "pahsana_greens",
+    "mimett_greens",
+    "sylkis_greens",
+    "gysahl_greens",
+];
+
+/// What can be copied. Most have the index in their list in `names`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum What {
+    Number(&'static Field),
+    /// Level, stats, equipment and record of Yuna, Rikku or Paine. Apart from each other they wouldn't fit together.
+    Girl(usize),
+    Item(usize),
+    Accessory(usize),
+    Dressphere(usize),
+    GarmentGrid(usize),
+    /// The dresspheres on a garment grid.
+    OnGrid(usize),
+    KeyItem(usize),
+    /// The points that one of the learners has for an ability.
+    Ability(usize, u16),
+    Setting(usize),
+    Monster(usize),
+    Person(usize),
+}
+
+impl What {
+    pub(crate) fn field(f: &'static Field) -> Option<What> {
+        let girl = CHARACTERS.iter().position(|c| f.name.starts_with(&(c.to_lowercase() + "_")));
+        girl.map(What::Girl).or_else(|| NUMBERS.contains(&f.name.as_str()).then_some(What::Number(f)))
+    }
+
+    /// Make it the same in `to` as in `from`. `to` stays as it was if that fails.
+    pub fn copy(self, from: &Save, to: &mut Save) -> Result<(), String> {
+        let mut new = to.clone();
+        self.put(from, &mut new)?;
+        *to = new;
+        Ok(())
+    }
+
+    fn put(self, from: &Save, to: &mut Save) -> Result<(), String> {
+        match self {
+            What::Number(f) => f.write(to, f.read(from)?),
+            What::Girl(who) => girl(from, to, who),
+            What::Item(i) => ITEMS.set(to, i, count(&ITEMS, from, i)?),
+            What::Accessory(i) => ACCESSORIES.set(to, i, count(&ACCESSORIES, from, i)?),
+            What::Dressphere(i) => inventory::set_dressphere(to, i, inventory::dressphere(from, i)?),
+            What::GarmentGrid(i) => inventory::set_garment_grid(to, i, inventory::garment_grid(from, i)?),
+            What::OnGrid(i) => {
+                to.grid_spheres[i] = from.grid_spheres[i];
+                Ok(())
+            }
+            What::KeyItem(i) => inventory::set_key_item(to, i, inventory::key_item(from, i)?),
+            What::Ability(who, id) => abilities::set_points(to, who, id, abilities::points(from, who, id)),
+            What::Setting(i) => SETTINGS[i].set(to, SETTINGS[i].get(from)),
+            What::Monster(i) => {
+                let m = &bestiary::MONSTERS[i];
+                m.set_known(to, Known::Met, false)?;
+                Known::ALL
+                    .into_iter()
+                    .try_for_each(|k| if m.known(from, k)? { m.set_known(to, k, true) } else { Ok(()) })
+            }
+            What::Person(i) => bestiary::set_person(to, i, bestiary::person(from, i)?),
+        }
+    }
+
+    /// Whether `to` has it like `from` already, so that a copy would change nothing.
+    pub fn same(self, from: &Save, to: &Save) -> bool {
+        let mut new = to.clone();
+        self.put(from, &mut new).is_ok() && new == *to
+    }
+}
+
+fn count(bag: &inventory::Bag, save: &Save, item: usize) -> Result<u8, String> {
+    Ok(bag.list(save)?.into_iter().find(|e| e.0 == item).map_or(0, |e| e.1))
+}
+
+fn girl(from: &Save, to: &mut Save, who: usize) -> Result<(), String> {
+    let parts: Vec<_> = (3..abilities::LEARNERS).filter(|&c| abilities::owner(c) == who).collect();
+    let agreed: Vec<_> = parts.into_iter().filter(|&c| stats::part_agrees(to, c)).collect();
+    for f in fields::all().iter().filter(|f| What::field(f) == Some(What::Girl(who))) {
+        f.write(to, f.read(from)?)?;
+    }
+    to.party[who].previous_dressphere = from.party[who].previous_dressphere;
+    // The place she stands on goes by the garment grids of the save she comes to.
+    crate::garment_grids::stand_right(to, who);
+    agreed.into_iter().for_each(|c| stats::settle_part(to, c));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::compare::compare;
+    use crate::fixtures::{pc, switch};
+
+    #[test]
+    fn every_line_that_can_be_copied_is_gone_after_it() {
+        let (from, mut to) = (pc(), switch());
+        let lines = |to: &Save| -> Vec<_> {
+            let c = compare(to, &from).unwrap();
+            c.known.into_iter().flat_map(|g| g.lines).filter_map(|l| l.what.map(|w| (w, l.text))).collect()
+        };
+        let before = lines(&to);
+        assert!(before.len() > 20);
+        for (what, text) in before {
+            what.copy(&from, &mut to).unwrap();
+            assert!(what.same(&from, &to), "{text}");
+        }
+        assert_eq!(lines(&to), []);
+    }
+
+    #[test]
+    fn a_copy_takes_nothing_else_along() {
+        let (from, old) = (pc(), switch());
+        let mut to = old.clone();
+        What::Item(0).copy(&from, &mut to).unwrap();
+        let c = compare(&old, &to).unwrap();
+        assert_eq!((c.known.len(), c.known[0].lines.len(), c.unmapped.len()), (1, 1, 0));
+        assert_eq!(c.known[0].title, "Items");
+        let story = fields::find("story_progress").unwrap();
+        assert_eq!(What::field(story), None);
+    }
+}
