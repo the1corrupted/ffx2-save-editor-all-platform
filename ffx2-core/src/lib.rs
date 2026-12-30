@@ -14,6 +14,7 @@ pub mod layout;
 pub mod names;
 pub mod save;
 pub mod saves_folder;
+pub mod stats;
 pub mod story;
 pub mod text;
 

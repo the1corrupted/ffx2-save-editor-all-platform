@@ -62,6 +62,29 @@ they cap the score at 9,999.
 The rest of the fields (minigames, factions, O'aka's debt and so on) come from ffxx2-save-tool alone and are 0 or at
 their starting value in both samples.
 
+## Stats
+
+A character's record has current HP and MP, and next to them the totals of all ten stats: maximum HP and MP, Strength and so
+on. The totals follow from other values, and `stats` works them out:
+
+| Stat | From level `L` and the dressphere's numbers `a` to `e` | Accessories and garment grid | Limit |
+|---|---|---|---|
+| HP | `L×a − 10×L²/b + c` | percent | 9,999, or 99,999 with Break HP Limit |
+| MP | `L×a/10 − L²/b + c` | percent | 999 |
+| the rest | `L×a/10 + L/b + c − L²/(16×d×e)` | points | 1 to 255 |
+
+Each division is rounded down, and a term that would divide by 0 is left out. The numbers come from the game's tables
+`job.bin`, `accessory.bin` and `plate.bin`. The bonuses in the record (0x04 to 0x13) are added on top. They are 0 in all
+saves but one, where the developers had set them to the maximum.
+
+This gives the stored totals in 292 of the 304 different character states in 180 saves of the developers and a played one.
+In the other 12, the developers had raised the level and the totals are still those of a lower one.
+
+The level ends at `L² × (a×(L+1) + b) / 10` experience, with 14 and 20 for Yuna, 13 and 14 for Rikku, 12 and 30 for Paine.
+At level 99 the save has 0 there.
+
+The party's bag doesn't count the accessories that are worn.
+
 `layout/data.rs` lists every part of the save once, and the editor works from that list. Its rows with a `place` that
 nothing else uses are names from Fahrenheit alone. They are leads for comparing saves (`compare.rs`), not facts.
 
@@ -69,5 +92,6 @@ nothing else uses are names from Fahrenheit alone. They are leads for comparing 
 
 * Both samples are from the start of the game. A late save would check accessories, equipment, events and most minigames.
 * Nothing has been loaded in the game yet.
-* The game may work out a character's stats again from level and dressphere, which would undo edits to them.
+* When the game works out a character's stats again. An edit to a total alone may be undone then.
+* Whether the bonuses for HP and MP are added before or after the percentages of accessories. The editor adds them after.
 * Which part of the save, if any, records that an ending was seen or that this is a New Game Plus.
