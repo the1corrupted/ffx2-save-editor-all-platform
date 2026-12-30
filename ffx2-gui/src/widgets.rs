@@ -31,7 +31,7 @@ pub fn arrow_button(ui: &mut Ui, enabled: bool, name: &str, right: bool) -> egui
     ui.add_enabled_ui(enabled, |ui| {
         let size = egui::vec2(36.0, ui.spacing().interact_size.y);
         let r = ui.add(egui::Button::new("").min_size(size));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, name));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
         let color = ui.style().interact(&r).fg_stroke.color;
         let at = |x: f32, y: f32| r.rect.center() + egui::vec2(if right { -x } else { x }, y);
         let stroke = egui::Stroke::new(1.75_f32, color);

@@ -68,6 +68,11 @@ impl Bag {
         [(self.ids + 2 * slot, 2), (self.counts + slot, 1)]
     }
 
+    /// Take everything out.
+    pub fn clear(&self, save: &mut Save) -> Result<(), String> {
+        (0..self.slots).try_for_each(|slot| self.put(save, slot, EMPTY, 0))
+    }
+
     /// Set how many the party has. A new entry goes into the first free slot, and 0 frees the slot.
     pub fn set(&self, save: &mut Save, index: usize, count: u8) -> Result<(), String> {
         if index >= self.names.len() {

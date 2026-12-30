@@ -27,10 +27,10 @@ pub struct State {
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let mut result = Ok(());
-    egui::SidePanel::right("key_items").resizable(false).exact_width(210.0).show_inside(ui, |ui| {
+    egui::Panel::right("key_items").resizable(false).exact_size(210.0).show(ui, |ui| {
         result = key_items(ui, &mut st.key_filter, save);
     });
-    egui::CentralPanel::default().show_inside(ui, |ui| {
+    egui::CentralPanel::default().show(ui, |ui| {
         ui.horizontal(|ui| {
             let pages = [(Page::Bag, "Bag"), (Page::Coins, "Sphere Break coins"), (Page::Pods, "Trap pods")];
             widgets::chips(ui, &mut st.page, &pages.map(|(p, name)| (p, name.to_string())));
@@ -79,7 +79,7 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &str, save: &mut Save) 
                     for (i, name) in bag.names.iter().enumerate() {
                         if !list.iter().any(|&(have, _)| have == i) && ui.button(*name).clicked() {
                             sets.push((i, 1));
-                            ui.close_menu();
+                            ui.close();
                         }
                     }
                 });

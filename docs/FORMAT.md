@@ -42,6 +42,7 @@ CRC-16/CCITT over 0x40 to 0x1626B, stored at 0x1A and 0x16268. See `crc.rs` for 
 | 0x178 | number of scenes, always 525 | |
 | 0x222C | scenes not seen yet, 0x4000 bytes of bits | the completion they give is the header's |
 | 0x6230 | garment grids: 32 bytes each, a byte for each place with the number of its dressphere, or 0 | consistent in 183 saves |
+| 0x6A30 | where each of 23 characters stands on each of the 64 garment grids: a byte, the place counted from 0 | the place on the worn grid has the worn dressphere for all three girls in 183 saves |
 | 0x7814 | Al Bhed primers, one bit each | same as the key items |
 | 0x7818 | gil | same as in the header |
 | 0x7844 | garment grids, one bit each | First Steps only, as expected |

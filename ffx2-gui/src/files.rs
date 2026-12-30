@@ -31,6 +31,7 @@ impl App {
             Ok(file) => {
                 self.history = History::new(&file.save);
                 self.accepted.clear();
+                self.chapters.new_save();
                 self.session = Some(Session { path: p.to_path_buf(), saved: file.save.clone(), file });
                 self.status.clear();
             }

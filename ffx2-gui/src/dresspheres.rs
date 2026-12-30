@@ -1,12 +1,21 @@
 //! Dresspheres tab: how many of each dressphere the party has, and its garment grids.
 
+use crate::grid_window;
 use crate::widgets::{card, columns, number};
 use eframe::egui::{self, Ui};
 use ffx2_core::inventory;
 use ffx2_core::names::{DRESSPHERES, GARMENT_GRIDS};
 use ffx2_core::save::Save;
 
-pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+pub fn show(ui: &mut Ui, save: &mut Save, window: &mut grid_window::State, waiting: usize) -> Result<(), String> {
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        grid_window::button(ui, window, waiting);
+        ui.label(
+            egui::RichText::new("What is on each grid, who wears it, and the abilities of each dressphere.").small(),
+        );
+    });
+    ui.add_space(6.0);
     let mut result = Ok(());
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         result = dresspheres(ui, save).and_then(|()| {
