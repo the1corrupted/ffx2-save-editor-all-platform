@@ -209,6 +209,11 @@ pub fn level_agrees(save: &Save, who: usize) -> bool {
         && c.next_level_exp.get() == end
 }
 
+/// The level of Yuna, Rikku or Paine (0 to 2).
+pub fn level(save: &Save, who: usize) -> u32 {
+    save.party[who].level.into()
+}
+
 /// Set the level, with experience that belongs to it.
 pub fn set_level(save: &mut Save, who: usize, level: u32) -> Result<(), String> {
     if !(1..=MAX_LEVEL).contains(&level) {

@@ -1,7 +1,7 @@
 //! The top of the main window: a row for the app and its files, one for the open save, and one for the tabs.
 
 use crate::widgets::{self, ACCENT, MUTED, OK, WARN};
-use crate::{misc_tab, warnings, App, Tab};
+use crate::{chapter_window, misc_tab, warnings, App, Tab};
 use eframe::egui::{self, Color32, RichText};
 use ffx2_core::fields;
 use ffx2_core::format::Platform;
@@ -77,6 +77,7 @@ impl App {
         if compare.on_hover_text("See what differs between this file and another save").clicked() {
             self.compare.open = !self.compare.open;
         }
+        ui.add_enabled_ui(has, |ui| chapter_window::button(ui, &mut self.chapters));
     }
 
     /// The right end of the top row, from right to left. Files stay on the left, so nothing that takes edits back is

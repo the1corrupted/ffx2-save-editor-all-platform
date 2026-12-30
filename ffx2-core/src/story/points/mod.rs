@@ -40,8 +40,11 @@ pub fn all() -> &'static [Point] {
     POINTS
 }
 
+/// The numbers of the points at which a value changes, each with the value from then on.
+pub(crate) type Changes<T> = &'static [(u8, T)];
+
 /// What a value is at a point: the last change up to there. None if nothing has changed it yet.
-fn at<T: Copy>(changes: &[(u8, T)], point: u8) -> Option<T> {
+pub(crate) fn at<T: Copy>(changes: &[(u8, T)], point: u8) -> Option<T> {
     changes.iter().take_while(|c| c.0 <= point).last().map(|c| c.1)
 }
 

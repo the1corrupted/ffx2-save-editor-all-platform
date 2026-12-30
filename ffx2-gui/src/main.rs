@@ -9,6 +9,7 @@
 
 mod about;
 mod chains_view;
+mod chapter_window;
 mod characters;
 mod compare_window;
 mod dresspheres;
@@ -114,6 +115,7 @@ struct App {
     changes: Option<(Save, Vec<String>)>,
     compare: compare_window::State,
     grids: grid_window::State,
+    chapters: chapter_window::State,
     /// A mouse button is down in one of the other windows.
     busy: bool,
     character: usize,
@@ -154,6 +156,7 @@ impl App {
 
         self.busy = false;
         self.grid_window(ctx);
+        self.chapter_window(ctx);
         self.compare_window(ctx);
         self.about_window(ctx);
         self.questions(ctx);

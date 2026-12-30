@@ -5,6 +5,7 @@
 //! describes the save and how each part was checked.
 
 pub mod abilities;
+pub mod auto_build;
 pub mod changes;
 pub mod checks;
 pub mod compare;
