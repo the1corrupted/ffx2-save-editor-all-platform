@@ -16,7 +16,17 @@ downloaded from the "Artifacts" section of the workflow run.
 
 To prepare a release, bump `version` in both crates' `Cargo.toml` and run `cargo build`, which updates
 `Cargo.lock` to match (the workflow builds with `--locked` and fails if it doesn't). The About window
-shows this version. Once that is on `main`, push a version tag:
+shows this version.
+
+Then rewrite the two texts for the new version. There is one copy of each, and git history keeps the old ones:
+
+* [`RELEASE_NOTES.md`](RELEASE_NOTES.md): the notes for the GitHub release. Paste them there, since the workflow doesn't read this file.
+* [`NEXUSMODS.bbcode`](NEXUSMODS.bbcode): the description of the Nexus Mods page.
+
+Nexus Mods takes `.zip` files. Pack the release's files again for it, the license files with the `.exe` too. Make the
+Linux one on Linux with `zip -r`, so that the programs stay executable.
+
+Once that is on `main`, push a version tag:
 
 ```
 git tag v0.1.0
