@@ -364,15 +364,15 @@ mod tests {
     fn unmapped_values_have_an_address_and_a_name_if_there_is_one() {
         let old = switch();
         let mut new = old.clone();
-        new.set(0x3, &[0x28]).unwrap();
+        new.set(0x1C, &[0x28]).unwrap();
         // Two bytes of one value make one line.
         new.ability_points[0].commands[0x100].set(0x0102);
         let c = compare(&old, &new).unwrap();
         assert!(c.known.is_empty() && c.unmapped.len() == 2);
-        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x00003", ""));
+        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x0001C", ""));
         assert_eq!((c.unmapped[1].new, c.unmapped[1].size), (0x0102, 2));
         let text = c.text();
-        assert!(text.starts_with("Unmapped values:\n0x00003: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
+        assert!(text.starts_with("Unmapped values:\n0x0001C: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
         assert!(text.contains("Ability points: Yuna, ability 0x3100"), "{text}");
     }
 

@@ -31,7 +31,7 @@ fn int(save: &Save, name: &str) -> Result<u32, String> {
 pub fn show(ui: &mut Ui, picked: &mut usize, save: &mut Save) -> Result<(), String> {
     party_order(ui, save)?;
     ui.separator();
-    egui::SidePanel::left("characters").resizable(false).exact_width(200.0).show_inside(ui, |ui| {
+    egui::Panel::left("characters").resizable(false).exact_size(200.0).show(ui, |ui| {
         ui.label(RichText::new("CHARACTERS").small().color(MUTED));
         ui.separator();
         for (i, who) in CHARACTERS.iter().enumerate() {
@@ -42,7 +42,7 @@ pub fn show(ui: &mut Ui, picked: &mut usize, save: &mut Save) -> Result<(), Stri
     });
     let who = *picked;
     let mut result = Ok(());
-    egui::CentralPanel::default().show_inside(ui, |ui| {
+    egui::CentralPanel::default().show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new(CHARACTERS[who]).heading().strong());
             ui.add_space(12.0);

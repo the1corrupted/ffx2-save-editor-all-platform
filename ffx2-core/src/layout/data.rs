@@ -33,9 +33,11 @@ const PART_WHY: &str = "The game's scripts use 0 to 4, and show them as 1 to 5."
 layout! {
     /// The 91,808 bytes of save data: the header for the load screen, then the game's own `SaveData` structure.
     struct SaveData, 0x166a0 bytes {
-        0x00000 gap_00000,
+        0x00000 save_number: U32 { place: "Load screen: number of the save" },
+        0x00004 gap_00004,
+        0x00005 shown_party: [u8; 3] { place: "Load screen: party" },
         0x00008 shown_level: [u8; 3] { place: "Load screen: level" },
-        0x0000b gap_0000b,
+        0x0000b shown_chapter: u8 { place: "Load screen: chapter" },
         0x0000c shown_completion: u8 { place: "Load screen: completion" },
         0x0000d shown_dressphere: [u8; 3] { place: "Load screen: dressphere" },
         0x00010 shown_play_time: U32 { place: "Load screen: play time" },
@@ -43,6 +45,8 @@ layout! {
         0x00018 shown_place: U16 { place: "Load screen: place" },
         0x0001a shown_checksum: U16 { place: "Load screen: checksum" },
         0x0001c gap_0001c,
+        0x00020 shown_times_finished: U32 { place: "Load screen: times the game was finished" },
+        0x00024 gap_00024,
         0x00040 room: U16,
         0x00042 last_room: U16,
         0x00044 event_jump_map_number: [U16; 2] { place: "Event jump: map number" },
@@ -65,8 +69,10 @@ layout! {
         0x000dc gap_000dc,
         0x000f4 item_map_position: [U16; 2] { place: "Item map position" },
         0x000f8 gap_000f8,
+        0x000fa item_map_room: U16 { place: "Item map room" },
         0x000fc play_time_seconds: U32 { copy: Some(offset_of!(SaveData, shown_play_time)), rank: 1 },
-        0x00100 gap_00100,
+        0x00100 rooms_when_saved: [U16; 4] { place: "Room when saved" },
+        0x00108 gap_00108,
         0x00111 al_bhed_rikku: u8 { place: "Al Bhed, Rikku" },
         0x00112 shadow_setting: u8 { place: "Shadow setting" },
         0x00113 gap_00113,
@@ -85,7 +91,7 @@ layout! {
         0x0016c timer: [U32; 3] { place: "Timer" },
         0x00178 scene_counts: [U32; 3] { place: "Scene counts" },
         0x00184 gap_00184,
-        0x00188 times_finished: U32 { place: "Times the game was finished" },
+        0x00188 times_finished: U32 { place: "Times the game was finished, and this one" },
         0x0018c gap_0018c,
         0x0022c scenario_list: u8 { place: "Scenario list" },
         0x0022d gap_0022d,
@@ -201,7 +207,8 @@ layout! {
         0x0222c scenes_unseen: [u8; 0x4000] { place: "Voice line or scene" },
         0x0622c gap_0622c,
         0x06230 grid_spheres: [[u8; GRID_ROOM]; 64] { place: "Garment grid", each: Some(each::grid_slot) },
-        0x06a30 gap_06a30,
+        0x06a30 grid_stand: [[u8; 64]; 23] { place: "Place she stands on, by garment grid", each: Some(each::stand) },
+        0x06ff0 gap_06ff0,
         0x07010 walk_map: U32 { place: "Walk map" },
         0x07014 gap_07014,
         0x07810 config: U32 { note: "settings, one bit each" },
@@ -227,14 +234,13 @@ layout! {
         0x07a08 gap_07a08,
         0x07b80 item_counts: [u8; 0x44] { place: "Item slot count" },
         0x07bc4 gap_07bc4,
-        0x07c80 item_check: U16 { place: "Item check" },
-        0x07c82 gap_07c82,
+        0x07c80 item_check: [u8; 9] { place: "Item check" },
+        0x07c89 gap_07c89,
         0x07ca0 item_use: u8 { place: "Item use" },
         0x07ca1 gap_07ca1,
         0x07cc0 accessories: [U16; 0x80] { place: "Accessory slot" },
         0x07dc0 accessory_counts: [u8; 0x80] { place: "Accessory slot count" },
-        0x07e40 accessory_check: u8 { place: "Accessory check" },
-        0x07e41 gap_07e41,
+        0x07e40 accessory_check: [u8; 16] { place: "Accessory check" },
         0x07e50 accessory_use: u8 { place: "Accessory use" },
         0x07e51 gap_07e51,
         0x08060 monsters_met: [u8; 0x40] { place: "Monsters met" },
@@ -263,7 +269,8 @@ layout! {
 layout! {
     /// One of the 23 characters.
     struct Character, 0x80 bytes {
-        0x00 gap_00,
+        0x00 name_start: U16 { place: "start of the name" },
+        0x02 name_number: U16 { place: "number beside the name" },
         0x04 hp_bonus: U32 { max: Some(99_999) },
         0x08 mp_bonus: U32 { max: Some(99_999) },
         0x0c strength_bonus: u8,
@@ -280,7 +287,7 @@ layout! {
         0x20 mp: U32,
         0x24 max_hp: U32,
         0x28 max_mp: U32,
-        0x2c gap_2c,
+        0x2c party_flags: u8 { place: "party flags" },
         0x2d strength: u8,
         0x2e defense: u8,
         0x2f magic: u8,
@@ -294,11 +301,12 @@ layout! {
         0x38 garment_grid: U16,
         0x3a accessory_1: U16,
         0x3c accessory_2: U16,
-        0x3e gap_3e,
+        0x3e command: U16 { place: "command" },
         0x40 escapes: U32,
         0x44 kills: U32,
         0x48 deaths: U32,
-        0x4c gap_4c,
+        0x4c status: U32 { place: "status" },
+        0x50 ability_type: [U16; 3] { place: "ability type" },
         0x56 previous_dressphere: U16 { place: "previous dressphere" },
         0x58 gap_58,
     }
@@ -331,6 +339,10 @@ mod each {
 
     pub fn grid_slot(n: usize) -> String {
         format!(": {}, place {}", GARMENT_GRIDS[n / super::GRID_ROOM], n % super::GRID_ROOM + 1)
+    }
+
+    pub fn stand(n: usize) -> String {
+        format!(": {}, {}", who(n / 64), GARMENT_GRIDS[n % 64])
     }
 
     pub fn learning(n: usize) -> String {

@@ -61,6 +61,7 @@ pub enum Fix {
     /// Wear a grid that the party has.
     WearOwnedGrid(usize),
     PlaceWorn(usize),
+    Stand(usize),
     PreviousDressphere(usize),
     TakeOffUnknown(usize),
     PartyOrder,
@@ -212,6 +213,12 @@ fn clothes(save: &Save, who: usize, out: &mut Vec<Problem>) {
                    looked at, it is there. What happens without is a guess.";
         let does = "Put it on a free place, or wear one from the grid if it is full";
         out.push(problem(Level::Risk, place, text, tip, Fix::PlaceWorn(who), does));
+    }
+    if !garment_grids::stands_right(save, who) {
+        let text = format!("{name} stands on the wrong place of her garment grid");
+        let tip = "The save remembers where on the grid she is. In all 183 saves looked at, that place has the dressphere she \
+                   wears. What happens otherwise is a guess.";
+        out.push(problem(Level::Risk, place, text, tip, Fix::Stand(who), "Put her where her dressphere is"));
     }
     if garment_grids::can_wear(save, who) && c.previous_dressphere != c.dressphere {
         let text = format!("{name}'s two records of what she wears differ");
@@ -533,6 +540,7 @@ impl Fix {
                 stats::set_garment_grid(save, who, grid)?;
             }
             Fix::PlaceWorn(who) => garment_grids::place_worn(save, who)?,
+            Fix::Stand(who) => garment_grids::stand_right(save, who),
             Fix::PreviousDressphere(who) => save.party[who].previous_dressphere = save.party[who].dressphere,
             Fix::TakeOffUnknown(who) => stats::take_off_unknown(save, who),
             Fix::PartyOrder => (save.party_1, save.party_2, save.party_3) = (0, 1, 2),

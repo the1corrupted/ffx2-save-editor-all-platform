@@ -16,10 +16,10 @@ pub struct State {
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let mut result = Ok(());
-    egui::SidePanel::right("key_items").resizable(false).exact_width(210.0).show_inside(ui, |ui| {
+    egui::Panel::right("key_items").resizable(false).exact_size(210.0).show(ui, |ui| {
         result = key_items(ui, &mut st.key_filter, save);
     });
-    egui::CentralPanel::default().show_inside(ui, |ui| {
+    egui::CentralPanel::default().show(ui, |ui| {
         ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find item…").desired_width(200.0));
         ui.add_space(6.0);
         ui.columns(2, |ui| {
@@ -53,7 +53,7 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &str, save: &mut Save) 
                     for (i, name) in bag.names.iter().enumerate() {
                         if !list.iter().any(|&(have, _)| have == i) && ui.button(*name).clicked() {
                             sets.push((i, 1));
-                            ui.close_menu();
+                            ui.close();
                         }
                     }
                 });

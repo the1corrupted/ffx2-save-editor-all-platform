@@ -4,10 +4,7 @@
 //! changes. Each row has an address and its changes, as pairs of the point's number and the value from then on. Values that
 //! the layout or `chains` has a name for go by that name. What belongs to the player isn't here: scores, credits and greens.
 
-use super::Point;
-
-/// The numbers of the points at which a value changes, each with the value from then on.
-type Changes<T> = &'static [(u8, T)];
+use super::{Changes, Point};
 
 #[rustfmt::skip]
 pub const POINTS: &[Point] = &[

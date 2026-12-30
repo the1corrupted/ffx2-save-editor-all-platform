@@ -41,8 +41,11 @@ pub fn all() -> &'static [Point] {
     POINTS
 }
 
+/// The numbers of the points at which a value changes, each with the value from then on.
+pub(crate) type Changes<T> = &'static [(u8, T)];
+
 /// What a value is at a point: the last change up to there. None if nothing has changed it yet.
-fn at<T: Copy>(changes: &[(u8, T)], point: u8) -> Option<T> {
+pub(crate) fn at<T: Copy>(changes: &[(u8, T)], point: u8) -> Option<T> {
     changes.iter().take_while(|c| c.0 <= point).last().map(|c| c.1)
 }
 
@@ -108,6 +111,10 @@ impl Point {
         new.last_room.set(self.last_room);
         new.event_jump_map_number[0].set(self.map);
         new.event_jump_map_number[1].set(self.last_map);
+        // The save has these again, always the same.
+        new.rooms_when_saved = [self.room, self.last_room, self.map, self.last_map].map(Into::into);
+        new.item_map_room.set(self.room);
+        new.shown_chapter = self.chapter.max(1);
         new.spawn_point = self.spawn_point;
         new.last_spawn_point = self.last_spawn_point;
         new.battle_scene_group = self.scene_group;

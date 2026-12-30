@@ -5,6 +5,7 @@
 //! describes the save and how each part was checked.
 
 pub mod abilities;
+pub mod auto_build;
 pub mod bestiary;
 pub mod changes;
 pub mod checks;
@@ -16,6 +17,7 @@ pub mod garment_grids;
 pub mod inventory;
 pub mod layout;
 pub mod names;
+pub mod new_save;
 pub mod received;
 pub mod save;
 pub mod saves_folder;
