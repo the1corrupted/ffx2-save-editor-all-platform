@@ -6,7 +6,7 @@
 
 mod data;
 
-pub use data::{AbilityPoints, Character, SaveData};
+pub use data::{AbilityPoints, Character, SaveData, GRID_ROOM};
 
 use std::sync::LazyLock;
 use zerocopy::little_endian::{F32, U16, U32, U64};

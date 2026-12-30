@@ -13,9 +13,11 @@ mod characters;
 mod compare_window;
 mod dresspheres;
 mod files;
+mod grid_window;
 mod history;
 mod items;
 mod misc_tab;
+mod pop_out;
 mod startup;
 mod status_bar;
 mod story_tab;
@@ -111,6 +113,9 @@ struct App {
     /// The unsaved changes in words, and the save they belong to.
     changes: Option<(Save, Vec<String>)>,
     compare: compare_window::State,
+    grids: grid_window::State,
+    /// A mouse button is down in one of the other windows.
+    busy: bool,
     character: usize,
     items: items::State,
     story: story_tab::State,
@@ -147,6 +152,8 @@ impl App {
         egui::Panel::bottom("status").exact_size(26.0).show(ui, |ui| self.status_bar(ui));
         egui::CentralPanel::default().show(ui, |ui| self.tab_contents(ui));
 
+        self.busy = false;
+        self.grid_window(ctx);
         self.compare_window(ctx);
         self.about_window(ctx);
         self.questions(ctx);
@@ -176,11 +183,12 @@ impl App {
             self.first_screen(ui);
             return;
         };
+        let waiting = grid_window::waiting(&s.saved, &s.file.save);
         let save = &mut s.file.save;
         let result = match tab {
             Tab::Characters => characters::show(ui, &mut self.character, save),
             Tab::Items => items::show(ui, &mut self.items, save),
-            Tab::Dresspheres => dresspheres::show(ui, save),
+            Tab::Dresspheres => dresspheres::show(ui, save, &mut self.grids, waiting),
             Tab::Story => story_tab::show(ui, &mut self.story, save),
             Tab::Misc => misc_tab::show(ui, save),
         };
@@ -307,6 +315,73 @@ mod tests {
         assert_eq!(app.status, "");
         assert!(std::fs::read(folder.save()).unwrap() == PC);
         assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 1);
+    }
+
+    /// Click all over what a window shows, without the window around it.
+    fn click_all_over(save: &mut Save, mut show: impl FnMut(&mut egui::Ui, &mut Save)) {
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        let mut run = |events| {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 740.0)));
+            let input = egui::RawInput { screen_rect, events, ..Default::default() };
+            let frame = |ui: &mut egui::Ui| egui::CentralPanel::default().show(ui, |ui| show(ui, save)).inner;
+            ctx.run_ui(input, frame).textures_delta.clear();
+        };
+        // Twice, as what is picked at the bottom changes what there is at the top.
+        for y in (5..735).step_by(17).chain((5..735).step_by(17)) {
+            for x in (12..1095).step_by(67) {
+                let pos = egui::pos2(x as f32, y as f32);
+                run(vec![egui::Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
+                    run(vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_garment_grid_window_only_makes_saves_the_game_could_have() {
+        use grid_window::Page;
+        for page in [Page::Grids, Page::Abilities] {
+            let mut old = SaveFile::parse(SWITCH).unwrap().save;
+            for i in 0..64 {
+                ffx2_core::inventory::set_garment_grid(&mut old, i, true).unwrap();
+            }
+            let mut save = old.clone();
+            let mut st = grid_window::State::default();
+            st.page = page;
+            click_all_over(&mut save, |ui, save| {
+                // The clicks also hit the choice of the page.
+                st.page = page;
+                grid_window::show(ui, &mut st, save).unwrap_or_default();
+            });
+            assert!(
+                grid_window::waiting(&old, &save) > 0,
+                "{page:?} {}",
+                ffx2_core::changes::between(&old, &save).join("; ")
+            );
+            let risks = ffx2_core::checks::list(&save).unwrap();
+            let risks: Vec<_> = risks.iter().filter(|p| p.level == ffx2_core::checks::Level::Risk).collect();
+            assert!(risks.is_empty(), "{page:?}: {risks:?}");
+        }
+    }
+
+    #[test]
+    fn the_garment_grid_window_opens_beside_the_main_one() {
+        let folder = Folder::new("grids", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Dresspheres);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Garment Grid…");
+        assert!(app.grids.open);
+        assert!(texts(&mut app, &ctx).contains("Nothing changed here"));
+        assert!(!app.unsaved());
+        app.session = None;
+        draw(&mut app, &ctx, vec![]);
+        assert!(!app.grids.open);
     }
 
     #[test]

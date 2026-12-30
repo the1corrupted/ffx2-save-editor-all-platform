@@ -4,10 +4,14 @@
 //! In all 183 saves looked at, each girl wears a dressphere that is on the grid she wears, the party has both, and no
 //! grid holds the same dressphere twice, a special one, or one the party doesn't have.
 
+mod data;
+
 use crate::inventory;
 use crate::layout::SaveData;
 use crate::names::{self, DRESSPHERES, GARMENT_GRIDS};
 use crate::save::Save;
+
+pub use data::EFFECTS;
 
 /// The places that dresspheres can be put in, as far as they were used in the game's own saves.
 #[rustfmt::skip]
@@ -88,8 +92,76 @@ pub fn spheres(save: &SaveData, grid: usize) -> impl Iterator<Item = usize> + '_
     save.grid_spheres.get(grid).into_iter().flatten().map(|&s| usize::from(s)).filter(|&s| s > 0)
 }
 
+/// The places of a grid that can hold a dressphere, by their number in the save.
+pub fn places(grid: usize) -> &'static [usize] {
+    PLACES.get(grid).copied().unwrap_or_default()
+}
+
+/// The dressphere in a place of a grid, by its number as the party has it. None if the place is empty.
+pub fn sphere_at(save: &SaveData, grid: usize, place: usize) -> Option<usize> {
+    save.grid_spheres.get(grid)?.get(place).map(|&s| usize::from(s)).filter(|&s| s > 0)
+}
+
+/// The dresspheres that the party has and that can be put on a grid.
+pub fn placeable(save: &SaveData) -> impl Iterator<Item = usize> + '_ {
+    (1..DRESSPHERES.len()).filter(|&s| fits(s) && save.dresspheres[s] > 0)
+}
+
+/// Put a dressphere that the party has in a place of a grid, or empty the place. If the grid has the dressphere already, the
+/// two places change contents. Whoever wears the grid and finds her dressphere gone wears another one from it.
+pub fn set_sphere(save: &mut Save, grid: usize, place: usize, sphere: Option<usize>) -> Result<(), String> {
+    if !places(grid).contains(&place) {
+        return Err("the grid has no such place".into());
+    }
+    if sphere.is_some_and(|s| !placeable(save).any(|p| p == s)) {
+        return Err("the party doesn't have this dressphere, or it can't be on a grid".into());
+    }
+    let mut new = save.clone();
+    let row = &mut new.grid_spheres[grid];
+    let old = row[place];
+    let sphere = sphere.unwrap_or(0) as u8;
+    if let Some(other) = row.iter().position(|&s| s == sphere && s > 0) {
+        row[other] = old;
+    }
+    row[place] = sphere;
+    for who in 0..3 {
+        if worn_grid(&new, who) == Some(grid) && worn_is_placed(save, who) && !worn_is_placed(&new, who) {
+            wear_from_grid(&mut new, who).map_err(|_| "someone wears this grid, so it needs a dressphere for her")?;
+        }
+    }
+    *save = new;
+    Ok(())
+}
+
+/// Put dresspheres that the party has, and that the grid lacks, in its empty places.
+pub fn fill(save: &mut Save, grid: usize) -> Result<(), String> {
+    for &place in places(grid) {
+        if sphere_at(save, grid, place).is_none() {
+            let next = placeable(save).find(|&s| !spheres(save, grid).any(|on| on == s));
+            let Some(next) = next else { break };
+            set_sphere(save, grid, place, Some(next))?;
+        }
+    }
+    Ok(())
+}
+
+/// Let a girl wear a grid that the party has. She keeps her dressphere if it is on the grid, or else takes the first one there
+/// that she can wear. An empty grid gets the one she has on.
+pub fn wear_grid(save: &mut Save, who: usize, grid: usize) -> Result<(), String> {
+    if !inventory::garment_grid(save, grid)? {
+        return Err("the party doesn't have this garment grid".into());
+    }
+    let mut new = save.clone();
+    crate::stats::set_garment_grid(&mut new, who, grid)?;
+    if !worn_is_placed(&new, who) && wear_from_grid(&mut new, who).is_err() {
+        place_worn(&mut new, who)?;
+    }
+    *save = new;
+    Ok(())
+}
+
 /// The dressphere a girl wears, by its number from 0x5000.
-fn worn(save: &SaveData, who: usize) -> Option<usize> {
+pub fn worn(save: &SaveData, who: usize) -> Option<usize> {
     usize::from(save.party.get(who)?.dressphere.get()).checked_sub(0x5000)
 }
 
@@ -201,6 +273,49 @@ mod tests {
         place_worn(&mut s, 1).unwrap();
         assert_eq!(s.party[1].dressphere.get(), 0x5001);
         assert_eq!(s.party[1].previous_dressphere.get(), 0x5001);
+    }
+
+    #[test]
+    fn spheres_move_on_a_grid_and_the_wearers_follow() {
+        let mut s = switch();
+        let old = s.clone();
+        // A dressphere moves to the empty place beside it, and leaves its own empty.
+        let first = sphere_at(&s, 0, 0);
+        assert!(first.is_some() && sphere_at(&s, 0, 1).is_none());
+        set_sphere(&mut s, 0, 1, first).unwrap();
+        assert_eq!((sphere_at(&s, 0, 0), sphere_at(&s, 0, 1)), (None, first));
+        assert!((0..3).all(|w| worn_is_placed(&s, w)));
+        // One the party lacks, one that is special, and a place that isn't there.
+        assert!(set_sphere(&mut s, 0, 0, Some(6)).is_err() && set_sphere(&mut s, 0, 0, Some(15)).is_err());
+        assert!(set_sphere(&mut s, 0, 9, None).is_err());
+        // Everyone wears this grid, so the last dressphere stays.
+        let results: Vec<_> = PLACES[0].iter().map(|&p| set_sphere(&mut s, 0, p, None)).collect();
+        assert!(results.iter().any(Result::is_err));
+        assert!((0..3).all(|w| can_wear(&s, w) && worn_is_placed(&s, w)));
+        assert!(old != s);
+    }
+
+    #[test]
+    fn a_new_grid_takes_the_worn_dressphere_along() {
+        let mut s = switch();
+        assert!(wear_grid(&mut s, 0, 1).is_err(), "the party doesn't have it");
+        inventory::set_garment_grid(&mut s, 1, true).unwrap();
+        let worn = worn(&s, 0);
+        wear_grid(&mut s, 0, 1).unwrap();
+        assert_eq!((worn_grid(&s, 0), super::worn(&s, 0)), (Some(1), worn));
+        assert!(worn_is_placed(&s, 0));
+        fill(&mut s, 1).unwrap();
+        let mut on: Vec<_> = spheres(&s, 1).collect();
+        assert_eq!(on.len(), placeable(&s).count().min(PLACES[1].len()));
+        on.sort_unstable();
+        on.dedup();
+        assert_eq!(on.len(), spheres(&s, 1).count());
+        s.grid_spheres[1] = [0; crate::layout::GRID_ROOM];
+        place_worn(&mut s, 0).unwrap();
+        // The next one finds only that on it.
+        wear_grid(&mut s, 1, 1).unwrap();
+        assert_eq!(super::worn(&s, 1), worn);
+        assert!(EFFECTS.iter().filter(|e| e.is_empty()).count() == 2);
     }
 
     #[test]
