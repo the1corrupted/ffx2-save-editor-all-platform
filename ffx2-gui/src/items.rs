@@ -5,6 +5,7 @@ use eframe::egui::{self, RichText, Ui};
 use ffx2_core::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use ffx2_core::names::KEY_ITEMS;
 use ffx2_core::save::Save;
+use ffx2_core::supplies;
 
 const MAX: u32 = 99;
 
@@ -39,14 +40,10 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &str, save: &mut Save) 
     let q = search.to_lowercase();
     // What to set, out of the drawing code.
     let mut sets: Vec<(usize, u8)> = Vec::new();
+    let mut action = None;
     card(ui, title, &note, |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Set owned to 99").clicked() {
-                sets.extend(list.iter().map(|&(i, _)| (i, MAX as u8)));
-            }
-            if ui.button("Get 99 of all").clicked() {
-                sets.extend((0..bag.names.len()).map(|i| (i, MAX as u8)));
-            }
+            widgets::drop_menu(ui, "Actions", |ui| action = actions(ui, bag, save));
             widgets::drop_menu(ui, "Add", |ui| {
                 egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
                     ui.set_min_width(180.0);
@@ -78,16 +75,108 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &str, save: &mut Save) 
             }
         });
     });
+    if let Some(action) = action {
+        action.run(bag, save)?;
+    }
     sets.into_iter().try_for_each(|(i, n)| bag.set(save, i, n))
+}
+
+/// What the Actions menu does to a bag.
+enum Action {
+    /// This many of each of these, by their index. Never less than there is.
+    Add(Vec<(usize, u8)>),
+    Clear,
+    /// In the order of the game's own list, or backwards.
+    Sort(bool),
+}
+
+impl Action {
+    fn run(self, bag: &Bag, save: &mut Save) -> Result<(), String> {
+        match self {
+            Action::Add(list) if *bag == ITEMS => list.into_iter().try_for_each(|(i, n)| supplies::add(save, i, n)),
+            Action::Add(list) => list.into_iter().try_for_each(|(i, n)| bag.set(save, i, n)),
+            Action::Clear => bag.clear(save),
+            Action::Sort(backwards) => bag.sort(save, backwards),
+        }
+    }
+}
+
+fn actions(ui: &mut Ui, bag: &Bag, save: &Save) -> Option<Action> {
+    let mut picked = None;
+    let mut entry = |ui: &mut Ui, enabled: bool, text: &str, tip: &str, action: Action| {
+        if ui.add_enabled(enabled, egui::Button::new(text)).on_hover_text(tip).clicked() {
+            picked = Some(action);
+            ui.close();
+        }
+    };
+    let list = bag.list(save).unwrap_or_default();
+    let (all, some) = ((0..bag.names.len()).map(|i| (i, MAX as u8)).collect(), !list.is_empty());
+    entry(ui, true, "Get 99 of All", "Every kind there is.", Action::Add(all));
+    let owned = list.iter().map(|&(i, _)| (i, MAX as u8)).collect();
+    entry(ui, some, "Set Owned to 99", "Only what the party has already.", Action::Add(owned));
+    if *bag == ITEMS {
+        let lacks = supplies::lacking(save).unwrap_or_default();
+        let tip = match lacks.as_slice() {
+            [] => "The party has all that the developers had at this point of the story.".into(),
+            lacks => lacks.iter().map(|&(i, n)| format!("+{n} {}", bag.names[i])).collect::<Vec<_>>().join("\n"),
+        };
+        let r = ui.add_enabled(!lacks.is_empty(), egui::Button::new("Add Suggested Missing Items"));
+        if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+            picked = Some(Action::Add(lacks));
+            ui.close();
+        }
+        ui.separator();
+        for kind in supplies::KINDS {
+            let items = kind.first..=kind.last;
+            ui.menu_button(format!("{} ⏵", kind.name), |ui| {
+                let all = items.clone().map(|i| (i, kind.count)).collect();
+                if ui.button(RichText::new("All of these").strong()).clicked() {
+                    picked = Some(Action::Add(all));
+                    ui.close();
+                }
+                egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
+                    for i in items {
+                        if ui.button(format!("+{} {}", kind.count, bag.names[i])).clicked() {
+                            picked = Some(Action::Add(vec![(i, kind.count)]));
+                            ui.close();
+                        }
+                    }
+                });
+            });
+        }
+    }
+    ui.separator();
+    let mut entry = |ui: &mut Ui, text: &str, tip: &str, action: Action| {
+        if ui.add_enabled(some, egui::Button::new(text)).on_hover_text(tip).clicked() {
+            picked = Some(action);
+            ui.close();
+        }
+    };
+    let tip = "Moves them in the save too, so the game shows them in this order.";
+    entry(ui, "Sort by Type", tip, Action::Sort(false));
+    entry(ui, "Sort by Type, Backwards", tip, Action::Sort(true));
+    entry(ui, "Clear", "Takes everything out of this list.", Action::Clear);
+    picked
 }
 
 fn key_items(ui: &mut Ui, filter: &mut String, save: &mut Save) -> Result<(), String> {
     ui.add_space(6.0);
     ui.label(RichText::new("Key Items").color(ACCENT));
     ui.add(egui::TextEdit::singleline(filter).hint_text("Filter…").desired_width(f32::INFINITY));
-    if ui.button("Get All Al Bhed Primers").clicked() {
+    let mut get = None;
+    widgets::drop_menu(ui, "Actions", |ui| {
+        for (text, start) in
+            [("Get All Al Bhed Primers", "Al Bhed"), ("Get All Crimson Spheres", "Crimson"), ("Get All Key Items", "")]
+        {
+            if ui.button(text).clicked() {
+                get = Some(start);
+                ui.close();
+            }
+        }
+    });
+    if let Some(start) = get {
         (0..KEY_ITEMS.len())
-            .filter(|&i| KEY_ITEMS[i].starts_with("Al Bhed"))
+            .filter(|&i| KEY_ITEMS[i].starts_with(start))
             .try_for_each(|i| inventory::set_key_item(save, i, true))?;
     }
     ui.separator();

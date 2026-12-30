@@ -2,7 +2,7 @@
 
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::save::{Save, SAVE_LEN};
-use crate::{abilities, crc, fields, garment_grids, names, story};
+use crate::{abilities, crc, fields, garment_grids, names, settings, story};
 
 /// One line for each changed value, such as "Gil: 100 to 5000". Bytes that no line explains are summed up in the last.
 pub fn between(old: &Save, new: &Save) -> Vec<String> {
@@ -22,6 +22,13 @@ pub fn between(old: &Save, new: &Save) -> Vec<String> {
     }
     for (bag, what) in [(&ITEMS, "item"), (&ACCESSORIES, "accessory")] {
         bag_changes(bag, what, old, new, &mut out);
+    }
+    for s in settings::SETTINGS {
+        let (a, b) = (s.text(old), s.text(new));
+        if a != b {
+            out.push(format!("{}: {a} to {b}", s.name));
+            let _ = s.set(&mut known, s.get(new));
+        }
     }
     for (i, name) in names::DRESSPHERES.iter().enumerate() {
         if let (Ok(a), Ok(b)) = (inventory::dressphere(old, i), inventory::dressphere(new, i)) {
@@ -96,6 +103,9 @@ fn bag_changes(bag: &Bag, what: &str, old: &Save, new: &Save, out: &mut Vec<Stri
     };
     let (a, b) = (counts(old), counts(new));
     let changed: Vec<_> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+    if changed.is_empty() && bag.list(old) != bag.list(new) {
+        out.push(format!("Another {what} order"));
+    }
     if changed.len() > 6 {
         out.push(format!("{} {what} counts", changed.len()));
     } else {
@@ -127,16 +137,23 @@ mod tests {
         inventory::set_key_item(&mut new, 10, true).unwrap();
         story::SCENES[20].set_seen(&mut new, true).unwrap();
         story::EVENTS[0].set_happened(&mut new, true).unwrap();
+        settings::SETTINGS[0].set(&mut new, 1).unwrap();
         new.set(0x5000 + 0x1000, &[9]).unwrap();
         new.update_crc();
         let lines = between(&old, &new);
         assert_eq!(lines[0], "Yuna Magic Defense: 32 to 40");
         assert_eq!(
-            lines[1..5],
-            ["Potion: 14 to 20", "Dark Knight dressphere: 0 to 1", "Vanguard: on", "Al Bhed Primer I: on"]
+            lines[1..6],
+            [
+                "Potion: 14 to 20",
+                "ATB Mode: Active to Wait",
+                "Dark Knight dressphere: 0 to 1",
+                "Vanguard: on",
+                "Al Bhed Primer I: on"
+            ]
         );
-        assert!(lines[6].starts_with("Scene seen: "));
-        assert_eq!((lines.len(), lines[7].as_str()), (8, "1 other byte"));
+        assert!(lines[7].starts_with("Scene seen: "));
+        assert_eq!((lines.len(), lines[8].as_str()), (9, "1 other byte"));
     }
 
     #[test]

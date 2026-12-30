@@ -4,6 +4,7 @@ use crate::widgets::{card, number, offset_tip, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, Value};
 use ffx2_core::save::Save;
+use ffx2_core::settings::SETTINGS;
 
 const COLUMNS: [&[(&str, &[&str])]; 3] = [
     &[
@@ -99,6 +100,28 @@ pub fn field_rows(
     .inner
 }
 
+fn settings(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+    let grid = egui::Grid::new("settings").num_columns(2).spacing([16.0, 6.0]);
+    grid.show(ui, |ui| {
+        for s in SETTINGS {
+            ui.label(s.name).on_hover_text(s.note);
+            let mut pick = s.get(save);
+            let list = egui::ComboBox::from_id_salt(s.name).selected_text(s.text(save)).width(90.0);
+            list.show_ui(ui, |ui| {
+                for (i, choice) in s.choices.iter().enumerate() {
+                    ui.selectable_value(&mut pick, i, *choice);
+                }
+            });
+            if pick != s.get(save) {
+                s.set(save, pick)?;
+            }
+            ui.end_row();
+        }
+        Ok(())
+    })
+    .inner
+}
+
 pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let mut result = Ok(());
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
@@ -110,6 +133,11 @@ pub fn show(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                         result = Err(e);
                     }
                     ui.add_space(10.0);
+                }
+            }
+            if let Some(ui) = ui.last_mut() {
+                if let Err(e) = card(ui, "Settings", "the game's Config menu", |ui| settings(ui, save)) {
+                    result = Err(e);
                 }
             }
         });

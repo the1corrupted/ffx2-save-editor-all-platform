@@ -5,7 +5,7 @@ use crate::fields::{self, Kind, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span};
 use crate::save::{Save, SAVE_LEN};
-use crate::{crc, names, story};
+use crate::{crc, names, settings, story};
 use std::ops::Range;
 
 /// Which way a value went.
@@ -270,6 +270,19 @@ impl Diff<'_> {
         Ok(())
     }
 
+    fn settings(&mut self) {
+        let at = span!(config).start;
+        for (i, bits) in settings::known_bits().to_le_bytes().into_iter().enumerate() {
+            self.seen[at + i] |= bits;
+        }
+        for s in settings::SETTINGS {
+            let (a, b) = (s.text(self.old), s.text(self.new));
+            if a != b {
+                self.add("Settings", Sign::Other, format!("{}: {a} to {b}", s.name));
+            }
+        }
+    }
+
     fn unmapped(&self) -> Result<Vec<RawChange>, String> {
         let number = |save: &Save, at, len| -> Result<u64, String> {
             Ok(save.get(at, len)?.iter().rev().fold(0, |n, &b| n << 8 | b as u64))
@@ -311,6 +324,7 @@ pub fn compare(old: &Save, new: &Save) -> Result<Comparison, String> {
     d.fields()?;
     d.inventory()?;
     d.story()?;
+    d.settings();
     Ok(Comparison { unmapped: d.unmapped()?, known: d.known })
 }
 

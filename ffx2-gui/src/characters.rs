@@ -4,6 +4,7 @@
 use crate::misc_tab::field_rows;
 use crate::widgets::{self, card, number, MUTED, REVIEW};
 use eframe::egui::{self, RichText, Ui};
+use ffx2_core::abilities;
 use ffx2_core::fields::{self, Field, Value, CHARACTERS};
 use ffx2_core::inventory;
 use ffx2_core::names::{wearable_dresspheres, worn_dressphere, ACCESSORIES, GARMENT_GRIDS};
@@ -29,7 +30,12 @@ fn int(save: &Save, name: &str) -> Result<u32, String> {
 }
 
 pub fn show(ui: &mut Ui, picked: &mut usize, save: &mut Save) -> Result<(), String> {
-    party_order(ui, save)?;
+    ui.horizontal(|ui| -> Result<(), String> {
+        party_order(ui, save)?;
+        ui.add_space(12.0);
+        everyone(ui, save)
+    })
+    .inner?;
     ui.separator();
     egui::Panel::left("characters").resizable(false).exact_size(200.0).show(ui, |ui| {
         ui.label(RichText::new("CHARACTERS").small().color(MUTED));
@@ -241,6 +247,60 @@ fn equipment_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String
         .inner
 }
 
+/// What the Everyone menu does to one of the three.
+type ForOne = fn(&mut Save, usize) -> Result<(), String>;
+
+fn heal(save: &mut Save, who: usize) -> Result<(), String> {
+    for name in ["hp", "mp"] {
+        let (_, max, _) = field(save, who, &format!("max_{name}"))?;
+        field(save, who, name)?.0.write(save, Value::Int(max))?;
+    }
+    Ok(())
+}
+
+fn highest_level(save: &mut Save, who: usize) -> Result<(), String> {
+    stats::set_level(save, who, stats::MAX_LEVEL)?;
+    heal(save, who)
+}
+
+/// The dresspheres that the party has.
+fn master_owned(save: &mut Save, who: usize) -> Result<(), String> {
+    for sphere in abilities::spheres(who) {
+        if abilities::owned(save, sphere) {
+            abilities::master(save, who, sphere)?;
+        }
+    }
+    Ok(())
+}
+
+/// Changes to all three at once.
+fn everyone(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
+    let list: [(&str, &str, ForOne); 3] = [
+        ("Level 99", "Full HP and MP too. The experience follows.", highest_level),
+        ("Full HP and MP", "", heal),
+        (
+            "Master Owned Dresspheres",
+            "Everyone learns all abilities of the dresspheres that the party has.",
+            master_owned,
+        ),
+    ];
+    let mut picked = None;
+    widgets::drop_menu(ui, "Everyone", |ui| {
+        for (text, tip, run) in list {
+            let r = ui.button(text);
+            let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+            if r.clicked() {
+                picked = Some(run);
+                ui.close();
+            }
+        }
+    });
+    match picked {
+        Some(run) => (0..CHARACTERS.len()).try_for_each(|who| run(save, who)),
+        None => Ok(()),
+    }
+}
+
 /// Three lists. Picking someone from another slot swaps the two.
 fn party_order(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let slots = ["party_1", "party_2", "party_3"];
@@ -293,5 +353,25 @@ fn dressphere(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
     match pick {
         Some(id) if id != now => stats::set_dressphere(save, who, id),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everyone_goes_to_the_top() {
+        let raw = include_bytes!("../../ffx2-core/tests/fixtures/switch_ffx2_main_001");
+        let mut save = ffx2_core::format::SaveFile::parse(raw).unwrap().save;
+        for who in 0..3 {
+            highest_level(&mut save, who).unwrap();
+            master_owned(&mut save, who).unwrap();
+            assert_eq!(field(&save, who, "level").unwrap().1, 99);
+            assert_eq!(field(&save, who, "hp").unwrap().1, field(&save, who, "max_hp").unwrap().1);
+        }
+        // Songstress, which everyone can wear.
+        assert!((0..3).all(|who| abilities::progress(&save, who, 8).0 == abilities::progress(&save, who, 8).1));
+        assert!(ffx2_core::checks::list(&save).unwrap().iter().all(|p| p.level != ffx2_core::checks::Level::Risk));
     }
 }

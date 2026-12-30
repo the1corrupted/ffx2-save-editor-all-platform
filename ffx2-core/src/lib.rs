@@ -21,8 +21,10 @@ pub mod new_save;
 pub mod received;
 pub mod save;
 pub mod saves_folder;
+pub mod settings;
 pub mod stats;
 pub mod story;
+pub mod supplies;
 pub mod text;
 
 #[cfg(test)]

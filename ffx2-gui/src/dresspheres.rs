@@ -29,6 +29,11 @@ pub fn show(ui: &mut Ui, save: &mut Save, window: &mut grid_window::State, waiti
 fn dresspheres(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let mut sets = Vec::new();
     card(ui, "Dresspheres", "how many the party has", |ui| {
+        if ui.button("Get All Dresspheres").on_hover_text("One of each that the party lacks.").clicked() {
+            let lacks = |&i: &usize| inventory::dressphere(save, i) == Ok(0);
+            sets.extend((1..DRESSPHERES.len()).filter(lacks).map(|i| (i, 1)));
+        }
+        ui.add_space(4.0);
         columns(ui, "dresspheres", DRESSPHERES.len() - 1, 200.0, |ui, i| {
             let i = i + 1;
             let Ok(count) = inventory::dressphere(save, i) else { return };

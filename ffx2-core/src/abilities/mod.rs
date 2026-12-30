@@ -115,7 +115,8 @@ fn lessons(who: usize, id: u16) -> impl Iterator<Item = (usize, &'static Lesson)
     spheres(who).flat_map(move |s| LESSONS[s].iter().filter(move |l| l.ability == id).map(move |l| (s, l)))
 }
 
-fn owned(save: &SaveData, sphere: usize) -> bool {
+/// Whether the party has the dressphere, by a number that `spheres` gives.
+pub fn owned(save: &SaveData, sphere: usize) -> bool {
     save.dresspheres.get(names::party_number(sphere)).is_some_and(|&n| n > 0)
 }
 

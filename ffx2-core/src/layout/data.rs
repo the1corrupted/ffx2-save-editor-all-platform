@@ -211,7 +211,7 @@ layout! {
         0x06ff0 gap_06ff0,
         0x07010 walk_map: U32 { place: "Walk map" },
         0x07014 gap_07014,
-        0x07810 config: U32 { note: "settings, one bit each" },
+        0x07810 config: U32 { place: "Settings, a bit or two each" },
         0x07814 primers: U32 { place: "Al Bhed primers, second copy" },
         0x07818 gil: U32 { max: Some(999_999_999), copy: Some(offset_of!(SaveData, shown_gil)), rank: 0 },
         0x0781c play_time_2: U32 { place: "Play time, second copy" },
