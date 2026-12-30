@@ -206,7 +206,8 @@ training raises and lowers, which prize sets which bit at +0x10, and the menu's 
 
 * Nothing has been loaded in the game yet.
 * When the game works out a character's stats again. An edit to a total alone may be undone then.
-* Whether the bonuses for HP and MP are added before or after the percentages of accessories. The editor adds them after.
+* Whether the bonuses of the girls for HP and MP count before the percentages of accessories, as those of creatures do. The
+  editor takes it that they do.
 * Which part of the save, if any, records that an ending was seen or that this is a New Game Plus.
 
 ## Creatures

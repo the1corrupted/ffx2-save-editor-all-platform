@@ -213,7 +213,8 @@ pub fn parts(save: &Save, who: usize) -> Option<[Parts; 10]> {
     let (stored, bonuses, gear) = (stored(c), bonuses(c), gear(save, who));
     Some(std::array::from_fn(|i| {
         let adds: i64 = gear.iter().map(|g| i64::from(g.adds[i])).sum();
-        let gear = if i < 2 { base[i] * adds / 100 } else { adds };
+        // Creatures get their percent of what was added for good too, in the game's own saves. No save shows it for the girls.
+        let gear = if i < 2 { (base[i] + i64::from(bonuses[i])) * adds / 100 } else { adds };
         let limit = [hp_limit(c), 999].get(i).copied().unwrap_or(255);
         // A stat that gear takes below 1 stays at 1, as seen for Magic and Magic Defense.
         let total = (base[i] + gear + i64::from(bonuses[i])).clamp(1, limit) as u32;
@@ -444,7 +445,10 @@ mod tests {
         s.party[0].accessory_1.set(0x9030);
         let t = totals(&s, 0);
         assert_eq!((t[0], t[1], t[4], t[9]), (9_999, 999, 1, 255));
+        // Its 40% less HP and MP count for the bonus too.
         s.party[0].accessory_2.set(0x907E);
+        assert!((60_000..61_000).contains(&totals(&s, 0)[0]));
+        s.party[0].accessory_1.set(0);
         assert_eq!(totals(&s, 0)[0], 99_999);
     }
 
