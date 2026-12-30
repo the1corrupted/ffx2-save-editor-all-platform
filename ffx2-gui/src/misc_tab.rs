@@ -1,7 +1,8 @@
 //! Misc tab: whole-save numbers, and the points of minigames and sidequests.
 
+use crate::side_views;
 use crate::unmapped_window;
-use crate::widgets::{card, number, offset_tip, MUTED};
+use crate::widgets::{card, chips, number, offset_tip, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2_core::fields::{self, Value};
 use ffx2_core::save::Save;
@@ -28,7 +29,14 @@ const COLUMNS: [&[(&str, &[&str])]; 3] = [
         ),
         (
             "Sidequests",
-            &["successful_digs", "failed_digs", "hover_rides", "kimahri_self_esteem_ch2", "kimahri_self_esteem"],
+            &[
+                "successful_digs",
+                "failed_digs",
+                "digger_rank",
+                "hover_rides",
+                "kimahri_self_esteem_ch2",
+                "kimahri_self_esteem",
+            ],
         ),
     ],
     &[(
@@ -123,10 +131,34 @@ fn settings(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     .inner
 }
 
-pub fn show(ui: &mut Ui, save: &mut Save, unmapped: &mut unmapped_window::State) -> Result<(), String> {
+#[derive(Default, Clone, Copy, PartialEq)]
+pub enum Page {
+    #[default]
+    Numbers,
+    Chocobos,
+    Machina,
+}
+
+pub fn show(
+    ui: &mut Ui,
+    page: &mut Page,
+    save: &mut Save,
+    unmapped: &mut unmapped_window::State,
+) -> Result<(), String> {
     let mut result = Ok(());
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let pages =
+            [(Page::Numbers, "Numbers"), (Page::Chocobos, "Chocobo ranch"), (Page::Machina, "Machina assemblies")];
+        chips(ui, page, &pages.map(|(p, name)| (p, name.to_string())));
+    });
+    ui.add_space(6.0);
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-        ui.add_space(4.0);
+        match page {
+            Page::Numbers => {}
+            Page::Chocobos => return result = side_views::ranch(ui, save),
+            Page::Machina => return result = side_views::machina(ui, save),
+        }
         ui.columns(COLUMNS.len(), |ui| {
             for (ui, cards) in ui.iter_mut().zip(COLUMNS) {
                 for (title, list) in cards {

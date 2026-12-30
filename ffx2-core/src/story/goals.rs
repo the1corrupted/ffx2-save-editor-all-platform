@@ -7,6 +7,7 @@ use super::Event;
 use crate::bestiary::{self, Known};
 use crate::fields;
 use crate::save::Save;
+use crate::tales;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Measure {
@@ -15,6 +16,8 @@ enum Measure {
     /// How many of the lightning towers have a best run of at least this.
     Towers(i64),
     Oversouls,
+    /// Fiend tales.
+    Tales,
     /// How many places ended with Episode Complete.
     Complete,
     Completion,
@@ -93,6 +96,7 @@ impl Goal {
             Measure::Field(f) => read(save, f),
             Measure::Towers(run) => count((0..10).map(|i| Ok(read(save, &format!("tower_runs_{i}"))? >= run))),
             Measure::Oversouls => Ok(bestiary::count(save, Known::Oversoul)? as i64),
+            Measure::Tales => Ok(tales::count(save)? as i64),
             Measure::Complete => count(PLACES.iter().map(|e| e.happened(save))),
             Measure::Completion => Ok(super::percent(save)?.into()),
         }
@@ -216,6 +220,18 @@ pub const GOALS: &[Goal] = &[
         measure: Measure::Field("marriage_points"),
         taken: Taken::Unknown,
         tiers: &[Tier { need: 30, reward: "Speed Bracer instead of an Elixir", taken: None }],
+    },
+    Goal {
+        name: "Digs that found something, if there are fewer that didn't",
+        place: "Bikanel",
+        until: 0,
+        measure: Measure::Field("successful_digs"),
+        taken: Taken::InOrder("digger_rank"),
+        tiers: &[
+            Tier { need: 15, reward: "Digger rank 1", taken: None },
+            Tier { need: 30, reward: "Digger rank 2", taken: None },
+            Tier { need: 60, reward: "Digger rank 3", taken: None },
+        ],
     },
     Goal {
         name: "Lightning tower 1: best run",
@@ -381,6 +397,159 @@ pub const GOALS: &[Goal] = &[
             Tier { need: 70, reward: "A scene on the airship", taken: Some(AIRSHIP_70) },
             Tier { need: 80, reward: "Another scene", taken: Some(AIRSHIP_80) },
             Tier { need: 95, reward: "A third scene, after the other two", taken: Some(AIRSHIP_95) },
+        ],
+    },
+    Goal {
+        name: "Fiend tales told",
+        place: "Creature Creator",
+        until: 0,
+        measure: Measure::Tales,
+        taken: Taken::Unknown,
+        tiers: &[Tier { need: 184, reward: "The last ending of the Creature Creator", taken: None }],
+    },
+    Goal {
+        name: "Standard Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_0"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Psychic dressphere", taken: None },
+            Tier { need: 2, reward: "4x X-Potion", taken: None },
+            Tier { need: 3, reward: "Intrepid garment grid, and the Standard Hard Cup opens", taken: None },
+            Tier { need: 4, reward: "4x X-Potion", taken: None },
+            Tier { need: 5, reward: "8x Ether", taken: None },
+            Tier { need: 6, reward: "Titanium Bangle", taken: None },
+            Tier { need: 7, reward: "Silver Bracer", taken: None },
+        ],
+    },
+    Goal {
+        name: "Standard Hard Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_1"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Power Wrist, and the Grand Cup opens", taken: None },
+            Tier { need: 2, reward: "Tarot Card", taken: None },
+            Tier { need: 3, reward: "Defense Veil", taken: None },
+            Tier { need: 4, reward: "Mythril Gloves", taken: None },
+            Tier { need: 5, reward: "Mythril Bangle", taken: None },
+            Tier { need: 6, reward: "Gold Bracer", taken: None },
+            Tier { need: 7, reward: "Hyper Wrist", taken: None },
+            Tier { need: 8, reward: "Talisman", taken: None },
+        ],
+    },
+    Goal {
+        name: "Grand Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_2"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Festivalist dressphere", taken: None },
+            Tier { need: 2, reward: "4x Mega-Potion", taken: None },
+            Tier { need: 3, reward: "4x Mega Phoenix, and the Grand Hard Cup opens", taken: None },
+            Tier { need: 4, reward: "2x Elixir", taken: None },
+            Tier { need: 5, reward: "30x Remedy", taken: None },
+        ],
+    },
+    Goal {
+        name: "Grand Hard Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_3"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Abominable garment grid, and the Chocobo Cup opens", taken: None },
+            Tier { need: 2, reward: "Crimson Ring", taken: None },
+            Tier { need: 3, reward: "Snow Ring", taken: None },
+            Tier { need: 4, reward: "Ochre Ring", taken: None },
+            Tier { need: 5, reward: "Cerulean Ring", taken: None },
+            Tier { need: 6, reward: "Black Ring, and the Youth League Tournament opens", taken: None },
+            Tier { need: 7, reward: "Tetra Guard", taken: None },
+            Tier { need: 8, reward: "Tetra Gloves", taken: None },
+            Tier { need: 9, reward: "Megalixir", taken: None },
+        ],
+    },
+    Goal {
+        name: "Chocobo Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_4"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Regal Crown", taken: None },
+            Tier { need: 2, reward: "Champion Belt", taken: None },
+            Tier { need: 3, reward: "Rabite's Foot", taken: None },
+            Tier { need: 4, reward: "Minerva's Plate", taken: None },
+        ],
+    },
+    Goal {
+        name: "Cactuar Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_5"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Power Gloves", taken: None },
+            Tier { need: 2, reward: "Crystal Gloves", taken: None },
+            Tier { need: 3, reward: "Pixie Dust", taken: None },
+            Tier { need: 4, reward: "Oath Veil", taken: None },
+        ],
+    },
+    Goal {
+        name: "Youth League Tournament: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_6"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Mascot dressphere", taken: None },
+            Tier { need: 2, reward: "Tetra Bracelet", taken: None },
+            Tier { need: 3, reward: "Defense Bracer", taken: None },
+            Tier { need: 4, reward: "Speed Bracer", taken: None },
+            Tier { need: 5, reward: "Shmooth Shailing", taken: None },
+        ],
+    },
+    Goal {
+        name: "Aeon Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_7"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Kaiser Knuckles", taken: None },
+            Tier { need: 2, reward: "Crystal Ball", taken: None },
+            Tier { need: 3, reward: "Peerless garment grid", taken: None },
+            Tier { need: 4, reward: "Rune Bracer", taken: None },
+            Tier { need: 5, reward: "Rune Bracer", taken: None },
+        ],
+    },
+    Goal {
+        name: "Demon Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_8"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "AP Egg", taken: None },
+            Tier { need: 2, reward: "Gold Hairpin", taken: None },
+            Tier { need: 3, reward: "Soul of Thamasa", taken: None },
+            Tier { need: 4, reward: "Adamantite", taken: None },
+        ],
+    },
+    Goal {
+        name: "Farplane Cup: wins",
+        place: "Fiend Arena",
+        until: 0,
+        measure: Measure::Field("arena_wins_9"),
+        taken: Taken::Unknown,
+        tiers: &[
+            Tier { need: 1, reward: "Ragnarok", taken: None },
+            Tier { need: 2, reward: "Key to Success", taken: None },
+            Tier { need: 3, reward: "Force of Nature", taken: None },
+            Tier { need: 4, reward: "Iron Duke", taken: None },
         ],
     },
 ];

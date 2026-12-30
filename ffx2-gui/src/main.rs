@@ -21,6 +21,7 @@ mod items;
 mod misc_tab;
 mod pop_out;
 mod records_view;
+mod side_views;
 mod startup;
 mod status_bar;
 mod story_tab;
@@ -131,6 +132,7 @@ struct App {
     busy: bool,
     character: usize,
     items: items::State,
+    misc: misc_tab::Page,
     story: story_tab::State,
 }
 
@@ -206,7 +208,7 @@ impl App {
             Tab::Items => items::show(ui, &mut self.items, save),
             Tab::Dresspheres => dresspheres::show(ui, save, &mut self.grids, waiting),
             Tab::Story => story_tab::show(ui, &mut self.story, save),
-            Tab::Misc => misc_tab::show(ui, save, &mut self.unmapped),
+            Tab::Misc => misc_tab::show(ui, &mut self.misc, save, &mut self.unmapped),
         };
         if let Err(e) = result {
             self.status = format!("That didn't work: {e}");
@@ -737,10 +739,56 @@ mod tests {
         click_text(&mut app, &ctx, "Goals");
         click_text(&mut app, &ctx, "Show spoilers");
         assert!(texts(&mut app, &ctx).contains("131: The End garment grid, reached"));
+        click_text(&mut app, &ctx, "Fiend tales");
+        assert!(texts(&mut app, &ctx).contains("0 of 184 complete"));
+        click_text(&mut app, &ctx, "Mark listed as complete");
+        assert!(texts(&mut app, &ctx).contains("184 of 184 complete"));
         assert_eq!(app.status, "");
         app.undo();
         app.undo();
+        app.undo();
         assert!(!app.unsaved());
+    }
+
+    #[test]
+    fn coins_can_be_given() {
+        let folder = Folder::new("coins", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Items);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Sphere Break coins");
+        assert!(texts(&mut app, &ctx).contains("0 of 64 kinds") && !app.unsaved());
+        click_text(&mut app, &ctx, "Get 99 of all");
+        assert!(texts(&mut app, &ctx).contains("64 of 64 kinds"));
+        click_text(&mut app, &ctx, "Trap pods");
+        click_text(&mut app, &ctx, "Add a pod");
+        assert!(texts(&mut app, &ctx).contains("1 of 8, for the Fiend Arena"));
+        app.undo();
+        app.undo();
+        assert!(!app.unsaved());
+    }
+
+    #[test]
+    fn chocobos_and_machina_can_be_changed() {
+        let folder = Folder::new("ranch", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.tab = Some(Tab::Misc);
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        click_text(&mut app, &ctx, "Chocobo ranch");
+        let before = texts(&mut app, &ctx);
+        assert!(!app.unsaved());
+        click_text(&mut app, &ctx, "Add a chocobo");
+        assert_ne!(texts(&mut app, &ctx), before);
+        click_text(&mut app, &ctx, "All at level 5");
+        click_text(&mut app, &ctx, "Machina assemblies");
+        assert!(texts(&mut app, &ctx).contains("Assembly Z"));
+        while app.unsaved() {
+            app.undo();
+        }
     }
 
     #[test]

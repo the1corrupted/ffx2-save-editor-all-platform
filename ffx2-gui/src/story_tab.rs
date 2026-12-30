@@ -23,6 +23,7 @@ enum Show {
     Chests,
     Monsters,
     People,
+    Tales,
     Events,
 }
 
@@ -40,7 +41,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     let seen = story::seen_count(save)?;
     ui.add_space(4.0);
     // The other pages have no chapters.
-    let by_chapter = !matches!(st.show, Show::Goals | Show::Monsters | Show::People);
+    let by_chapter = !matches!(st.show, Show::Goals | Show::Monsters | Show::People | Show::Tales);
     ui.add_enabled_ui(by_chapter, |ui| {
         ui.horizontal_wrapped(|ui| {
             let mut chapters = vec![(0, "All chapters".to_string())];
@@ -65,6 +66,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             (Show::Chests, "Chests"),
             (Show::Monsters, "Monsters"),
             (Show::People, "People"),
+            (Show::Tales, "Fiend tales"),
             (Show::Events, "Events"),
         ];
         chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
@@ -92,6 +94,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         Show::Chests => return records_view::chests(ui, save, st.chapter, &q, st.spoilers),
         Show::Monsters => return records_view::monsters(ui, save, &q),
         Show::People => return records_view::people(ui, save, &q, st.spoilers),
+        Show::Tales => return records_view::tales(ui, save, &q, st.spoilers),
         _ => {}
     }
     if st.show == Show::Events {

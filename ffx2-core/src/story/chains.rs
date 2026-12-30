@@ -9,6 +9,7 @@
 
 use super::data::*;
 use super::Event;
+use crate::experiment;
 use crate::fields;
 use crate::inventory;
 use crate::layout::span;
@@ -296,9 +297,10 @@ pub const CHAINS: &[Chain] = &[
     Chain {
         part: Part::Side,
         name: "Maechen in Zanarkand",
-        lost: "His last scene in Chapter 5",
+        lost: "His last scene in Chapter 5, or the part of it that looks back at the first handshake",
         order: Order::Fixed,
         steps: &[
+            event(5, "Mushroom Rock", "Shake his hand on the road, after his tale there", MAECHEN_ROAD),
             event(3, "Guadosalam", "Shake Maechen's hand after his tale", MAECHEN_HAND),
             count(5, "Zanarkand", "Talk to him before leaving", "maechen_seen_in_zanarkand", 1),
         ],
@@ -348,6 +350,20 @@ pub const CHAINS: &[Chain] = &[
             event(5, "Chateau Leblanc", "Crimson Sphere 4, in the hidden passage", CRIMSON_4),
             event(5, "Via Infinito", "Crimson Sphere 6", CRIMSON_6),
             event(5, "Via Infinito", "Crimson Sphere 8, on floor 20", CRIMSON_8),
+        ],
+        record: None,
+    },
+    Chain {
+        part: Part::Side,
+        name: "Via Infinito",
+        lost: "The lift to each twentieth floor, and Trema's prize at the bottom",
+        order: Order::Fixed,
+        steps: &[
+            event(5, "Via Infinito", "Beat the guardian of Cloister 20", INFINITO_20),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 40", INFINITO_40),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 60", INFINITO_60),
+            event(5, "Via Infinito", "Beat the guardian of Cloister 80", INFINITO_80),
+            event(5, "Via Infinito", "Beat the last guardian", INFINITO_100),
         ],
         record: None,
     },
@@ -436,7 +452,12 @@ fn set_count(save: &mut Save, field: &str, need: i64, on: bool) -> Result<(), St
     if (now >= need) == on {
         return Ok(());
     }
-    f.write_as_game_reads(save, if on { need } else { need - 1 })
+    let to = if on { need } else { need - 1 };
+    // The game works these out again from the machina parts.
+    if let Some(side) = experiment::Side::of(field) {
+        return experiment::set_level(save, side, u32::try_from(to).unwrap_or(0));
+    }
+    f.write_as_game_reads(save, to)
 }
 
 impl Step {

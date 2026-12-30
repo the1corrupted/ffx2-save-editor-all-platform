@@ -606,6 +606,12 @@ mod linked {
     pub const COVETOUS: Event = Event { offset: 0x0399, bit: 5, chapter: 2, place: "Luca", text: "Got the Covetous grid" };
     pub const BITTER_FAREWELL: Event = Event { offset: 0x0386, bit: 3, chapter: 2, place: "Macalania", text: "Got the Bitter Farewell grid" };
     pub const BLOOD_OF_THE_BEAST: Event = Event { offset: 0x038f, bit: 1, chapter: 3, place: "Bevelle", text: "Got the Blood of the Beast grid" };
+    pub const INFINITO_20: Event = Event { offset: 0x039c, bit: 3, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 20" };
+    pub const INFINITO_40: Event = Event { offset: 0x039c, bit: 5, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 40" };
+    pub const INFINITO_60: Event = Event { offset: 0x039c, bit: 7, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 60" };
+    pub const INFINITO_80: Event = Event { offset: 0x039d, bit: 1, chapter: 5, place: "Via Infinito", text: "Beat the guardian of Cloister 80" };
+    pub const INFINITO_100: Event = Event { offset: 0x039d, bit: 4, chapter: 5, place: "Via Infinito", text: "Beat the last guardian of Via Infinito" };
+    pub const MAECHEN_ROAD: Event = Event { offset: 0x0c95, bit: 0, chapter: 1, place: "Mushroom Rock", text: "Shook Maechen's hand on the road" };
     pub const RUIN_DEPTHS: Event = Event { offset: 0x0327, bit: 4, chapter: 5, place: "Calm Lands", text: "The Ruin Depths are open" };
     pub const CHAOS_MAELSTROM: Event = Event { offset: 0x0470, bit: 6, chapter: 5, place: "Kilika", text: "Got the prize for all the monkeys" };
     pub const TOWERS_PRIZE: Event = Event { offset: 0x0300, bit: 2, chapter: 3, place: "Thunder Plains", text: "Got the prize for five towers" };
@@ -711,6 +717,12 @@ pub const EVENTS: &[Event] = &[
     CRIMSON_6,
     CRIMSON_7,
     CRIMSON_8,
+    MAECHEN_ROAD,
+    INFINITO_20,
+    INFINITO_40,
+    INFINITO_60,
+    INFINITO_80,
+    INFINITO_100,
     CRIMSON_9,
     CRIMSON_10,
     RESTLESS_SLEEP,

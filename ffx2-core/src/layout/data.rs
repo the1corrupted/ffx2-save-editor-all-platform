@@ -10,7 +10,7 @@
 use super::layout;
 use crate::fields::CHARACTERS;
 use std::mem::offset_of;
-use zerocopy::little_endian::{F32, U16, U32, U64};
+use zerocopy::little_endian::{F32, U16, U32};
 
 /// The bytes the save has for each garment grid. At most 10 of them are places for dresspheres.
 pub const GRID_ROOM: usize = 32;
@@ -128,6 +128,10 @@ layout! {
         0x00455 gap_00455,
         0x0046c kilika_monkeys: u8 { valid: Some((0, 13)), why: "Kilika has 13 monkeys to catch." },
         0x0046d gap_0046d,
+        0x0046e digger_rank: u8 { usual: Some((0, 3)), why: "The game's scripts stop at rank 3." },
+        0x0046f gap_0046f,
+        0x0048d arena_wins: [u8; 10] { note: "wins in each cup of the Fiend Arena" },
+        0x00497 gap_00497,
         0x004b2 miihen_rin: u8 { valid: Some(SWITCH), note: "1 if Rin was named", why: SWITCH_WHY },
         0x004b3 gap_004b3,
         0x004b4 sl_credits_ch5: U32 { valid: Some(CREDITS), signed: true, why: CREDITS_WHY },
@@ -150,13 +154,21 @@ layout! {
             why: "The game's scripts only know 0, 1 and 2.",
         },
         0x00c56 gap_00c56,
+        0x00cc8 chocobo_greens: [U32; 14] { note: "greens fed since the last level", signed: true },
+        0x00d00 gap_00d00,
         0x00d0c pahsana_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d10 mimett_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d14 sylkis_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d18 gysahl_greens: U32 { usual: Some(GREENS), signed: true, why: GREENS_WHY },
         0x00d1c gap_00d1c,
         0x00d27 ranch_chocobos: u8 { valid: Some((0, 14)), why: "The ranch has room for 14 chocobos." },
-        0x00d28 gap_00d28,
+        0x00d28 chocobo_levels: [u8; 14] { usual: Some((0, 5)), why: "Level 5 is the highest." },
+        0x00d36 chocobo_max_levels: [u8; 14] { usual: Some((0, 5)), why: "Level 5 is the highest." },
+        0x00d44 chocobo_trips: [u8; 4] { note: "how the trip of each runner goes, 0 for none" },
+        0x00d48 chocobo_places: [u8; 4] { note: "where each runner is" },
+        0x00d4c chocobo_natures: [u8; 14] { valid: Some((0, 3)), note: "1 Bold, 2 Normal, 3 Timid", why: "The game knows three natures." },
+        0x00d5a chocobo_hearts: [u8; 14] { usual: Some((0, 100)), why: "A chocobo comes with 100, and only loses some on trips." },
+        0x00d68 gap_00d68,
         0x00d88 musicians_found: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
         0x00d89 gap_00d89,
         0x00da0 experiment_attack: U32 { valid: Some(PART), signed: true, why: PART_WHY },
@@ -166,6 +178,8 @@ layout! {
         0x00db8 kimahri_self_esteem_ch2: U32 { signed: true },
         0x00dbc kimahri_self_esteem: U32 { signed: true },
         0x00dc0 gap_00dc0,
+        0x00dc4 machina_parts: [U16; 9] { note: "assemblies A, S and Z for attack, defense and special" },
+        0x00dd6 gap_00dd6,
         0x00dde isaaru_watched: u8 { valid: Some(SWITCH), why: SWITCH_WHY },
         0x00ddf gap_00ddf,
         0x00de4 open_air_points: U32 { signed: true },
@@ -173,8 +187,14 @@ layout! {
         0x00dec marriage_points: U32 { signed: true },
         0x00df0 sl_credits: U32 { signed: true },
         0x00df4 gap_00df4,
-        0x0113c capture_pod: U64 { place: "Capture pod" },
-        0x01144 capture_pod_2: u8 { place: "Capture pod" },
+        0x01000 coin_prices: [U16; 64] { note: "gil for each Sphere Break coin that is sold" },
+        0x01080 coins: [u8; 64] { max: Some(99), note: "how many of each Sphere Break coin" },
+        0x010c0 coin_numbers: [u8; 64] { note: "the number on each Sphere Break coin" },
+        0x01100 gap_01100,
+        0x01115 coins_known: [u8; 8] { note: "a bit for each Sphere Break coin the party has had" },
+        0x0111d gap_0111d,
+        0x0113c trap_pod_count: u8 { usual: Some((0, 8)), why: "The party can carry eight trap pods." },
+        0x0113d trap_pods: [u8; 8] { note: "20 for size S, 30 for M, 50 for L, 80 for SP, 0 for none" },
         0x01145 gap_01145,
         0x0118c chapter: u8 {
             valid: Some((0, 5)),
@@ -204,6 +224,9 @@ layout! {
         0x011ae gap_011ae,
         0x011c5 gunner_prizes: u8 { valid: Some((0, 9)), note: "how many prizes were given", why: "There are nine prizes." },
         0x011c6 gap_011c6,
+        0x011f4 tales_complete: [u8; 25] { note: "the fiend tales of the Creature Creator" },
+        0x0120d tales_count: u8 { valid: Some((0, 184)), why: "There are 184 fiend tales." },
+        0x0120e gap_0120e,
         0x0222c scenes_unseen: [u8; 0x4000] { place: "Voice line or scene" },
         0x0622c gap_0622c,
         0x06230 grid_spheres: [[u8; GRID_ROOM]; 64] { place: "Garment grid", each: Some(each::grid_slot) },
