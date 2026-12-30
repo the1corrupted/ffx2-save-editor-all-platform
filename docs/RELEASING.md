@@ -23,6 +23,9 @@ Then rewrite the two texts for the new version. There is one copy of each, and g
 * [`RELEASE_NOTES.md`](RELEASE_NOTES.md): the notes for the GitHub release. Paste them there, since the workflow doesn't read this file.
 * [`NEXUSMODS.bbcode`](NEXUSMODS.bbcode): the description of the Nexus Mods page.
 
+Nexus Mods takes `.zip` files. Pack the release's files again for it, the license files with the `.exe` too. Make the
+Linux one on Linux with `zip -r`, so that the programs stay executable.
+
 Once that is on `main`, push a version tag:
 
 ```
