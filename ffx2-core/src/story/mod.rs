@@ -15,6 +15,7 @@
 //! * 0x439 bit 0 (the Al Bhed girl) is no scene. It is listed as an event, next to the other one in that byte.
 
 pub mod chains;
+pub mod chests;
 pub(crate) mod data;
 pub mod goals;
 pub mod points;

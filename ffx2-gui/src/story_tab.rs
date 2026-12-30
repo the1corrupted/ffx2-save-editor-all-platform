@@ -20,6 +20,7 @@ enum Show {
     Paths,
     Side,
     Goals,
+    Chests,
     Monsters,
     People,
     Events,
@@ -61,13 +62,14 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             (Show::Paths, "Story paths"),
             (Show::Side, "Side content"),
             (Show::Goals, "Goals"),
+            (Show::Chests, "Chests"),
             (Show::Monsters, "Monsters"),
             (Show::People, "People"),
             (Show::Events, "Events"),
         ];
         chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
         ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or line…").desired_width(220.0));
-        if matches!(st.show, Show::Paths | Show::Side | Show::Goals | Show::People | Show::Events) {
+        if !matches!(st.show, Show::All | Show::Seen | Show::Unseen | Show::Monsters) {
             ui.checkbox(&mut st.spoilers, "Show spoilers");
         }
     });
@@ -87,6 +89,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     }
     match st.show {
         Show::Goals => return records_view::goals(ui, save, &q, st.spoilers),
+        Show::Chests => return records_view::chests(ui, save, st.chapter, &q, st.spoilers),
         Show::Monsters => return records_view::monsters(ui, save, &q),
         Show::People => return records_view::people(ui, save, &q, st.spoilers),
         _ => {}

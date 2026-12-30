@@ -5,6 +5,7 @@ use eframe::egui::{self, RichText, Ui};
 use ffx2_core::bestiary::{self, Known, MONSTERS, PEOPLE};
 use ffx2_core::fields;
 use ffx2_core::save::Save;
+use ffx2_core::story::chests::CHESTS;
 use ffx2_core::story::goals::{Goal, TierState, GOALS};
 
 pub fn goals(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
@@ -72,6 +73,53 @@ fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<(), St
     });
     ui.add_space(8.0);
     r
+}
+
+pub fn chests(ui: &mut Ui, save: &mut Save, chapter: u8, search: &str, spoilers: bool) -> Result<(), String> {
+    let mut result = Ok(());
+    let now = fields::find("chapter")?.as_game_reads(save)?;
+    let shown: Vec<_> = CHESTS
+        .iter()
+        .filter(|c| [0, c.chapter].contains(&chapter) || c.chapter == 0)
+        .filter(|c| c.place.to_lowercase().contains(search) || (spoilers && c.contents.to_lowercase().contains(search)))
+        .collect();
+    let opened = shown.iter().filter(|c| c.opened(save) == Ok(true)).count();
+    card(ui, "Treasure chests", &format!("{opened} of {} opened", shown.len()), |ui| {
+        let note =
+            "Most chests are filled again in a later chapter. Changing one here doesn't give or take what is in it: \
+                    the party can open it again in the game, if its chapter isn't over. Untested in the game.";
+        ui.label(RichText::new(note).small().color(MUTED));
+        ui.horizontal(|ui| {
+            for (name, on) in [("Mark listed as opened", true), ("Mark listed as not opened", false)] {
+                if ui.add_enabled(!shown.is_empty(), egui::Button::new(name)).clicked() {
+                    result = shown.iter().try_for_each(|c| c.set_opened(save, on));
+                }
+            }
+        });
+        ui.add_space(4.0);
+        let scroll = egui::ScrollArea::vertical().auto_shrink([false; 2]);
+        scroll.show_rows(ui, ui.spacing().interact_size.y, shown.len(), |ui, rows| {
+            for c in &shown[rows] {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(ui.spacing().interact_size.y);
+                    let mut on = c.opened(save) == Ok(true);
+                    if ui.checkbox(&mut on, "").changed() {
+                        result = c.set_opened(save, on);
+                    }
+                    cell(ui, 190.0, RichText::new(format!("{}, chest {}", c.place, c.number)));
+                    let when = if c.chapter == 0 { "Any chapter".into() } else { format!("Chapter {}", c.chapter) };
+                    cell(ui, 110.0, RichText::new(when).color(MUTED));
+                    if spoilers {
+                        cell(ui, 190.0, RichText::new(c.contents));
+                    }
+                    if !on && c.chapter > 0 && now > c.chapter.into() {
+                        ui.label(RichText::new("missed").color(WARN));
+                    }
+                });
+            }
+        });
+    });
+    result
 }
 
 const KNOWN: [(Known, &str); 3] =

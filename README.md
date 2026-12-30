@@ -44,7 +44,8 @@ each can be made. Changing a choice also changes a result that is recorded alrea
 **Side content** is apart: it lists what can be missed, with progress such as "9 of 10", but never decides a story path.
 
 **Goals** lists the counts that give something once they are high enough, such as the best score in the Gunner's Gauntlet
-or the runs at the lightning towers, with what each gives and what was given already. **Monsters** and **People** are the
+or the runs at the lightning towers, with what each gives and what was given already. **Chests** has the treasure chests
+of each place and chapter, and which were opened. **Monsters** and **People** are the
 lists that Shinra's computer on the airship keeps.
 
 What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
