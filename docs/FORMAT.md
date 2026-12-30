@@ -126,6 +126,7 @@ What goes together:
 | which primers | the game gives them in one fixed order, by how many the party has | 88 places in the scripts |
 | Calm Lands Discount and Free Pass | bits 0 and 1 of 0x4BF. The rides only look at these | scripts |
 | some dresspheres, grids and key items | a flag that they were given, see `received.rs` | scripts and 183 saves |
+| place saved at (0x4E, and 0x18 for the load screen) | an index into the game's list of 279 places, `names::SAVE_PLACES` | 182 saves |
 | how a place ended (0xC33 to 0xC4F) | the choices before it, see `story/chains.rs` | scripts, and all 109 results in 181 of the saves |
 
 The good ending of Bevelle is in none of the saves. The ending clears 0xC2C to 0x118B, so a finished save has no results.
@@ -139,3 +140,15 @@ alone, until someone tries one in the game.
 * When the game works out a character's stats again. An edit to a total alone may be undone then.
 * Whether the bonuses for HP and MP are added before or after the percentages of accessories. The editor adds them after.
 * Which part of the save, if any, records that an ending was seen or that this is a New Game Plus.
+
+## Story points
+
+`story/points` can move a save to 152 points of the story. Its data says at which point each flag and counter of the event
+scripts (0x22C to 0x118B) changes in one playthrough of the developers, which sides with New Yevon. Put together again, it
+gives the same values there as their 152 saves, byte for byte, except for what belongs to the player. It leaves alone:
+
+* levels, gil, items, abilities, clothes and garment grids,
+* credits, publicity and matchmaking points, greens, digs, the best scores of the towers and of the Gunner's Gauntlet,
+* O'aka's debt, Al Bhed primers, captured creatures, Sphere Break and blitzball (0x1194 to 0x222B).
+
+That the game plays on well from a save moved like this is untested.

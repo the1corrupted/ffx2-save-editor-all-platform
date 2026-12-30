@@ -16,6 +16,7 @@
 
 pub mod chains;
 pub(crate) mod data;
+pub mod points;
 
 use crate::layout::{bit, set_bit, span};
 use crate::save::Save;
