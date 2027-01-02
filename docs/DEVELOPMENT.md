@@ -85,6 +85,12 @@ names of programs and folders.
 The pictures in `docs/screenshots` come from a release build at 1180 x 800, or the size a window opens with. Words in their
 names are joined with `_`. Take them again when a screen changes.
 
+They show a sample that nobody played, never somebody's own save: a new save, skipped with Auto-Build to point 64, with a few
+creatures, a blitzball team and minigame points added. `warnings.png` is a copy of it with odd values.
+
+    ffx2se-cli new sample
+    ffx2se-cli skip sample 64 build -o ffx2_001
+
 ## Working on the app
 
 ### Names

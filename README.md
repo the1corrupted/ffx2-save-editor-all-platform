@@ -32,8 +32,9 @@ If it doesn't open, see [Troubleshooting](#troubleshooting).
 ## Getting started
 
 1. Close the game and copy your save.
-2. Choose "Open detected saves folder", or Open. No save yet? Make a new one there.
-3. Make your changes. Point at almost anything for an explanation.
+2. Choose "Open detected saves folder", or Open. No save yet? Choose "Generate me a save".
+3. Make your changes. A (?) explains what something does or how it is worked out. Other windows, such as Garment Grid and
+   Creatures, open from the blue buttons at the right.
 4. Save with Ctrl+S. The first time, the original is kept beside it as a `.bak` file.
 
 The Help button explains every tab and window. You can also [read it here](ffx2se-gui/src/help.md).
@@ -42,7 +43,8 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 | | | |
 | --- | --- | --- |
-| [![The opening screen](docs/screenshots/opening_screen.png)](docs/screenshots/opening_screen.png) | [![Items, accessories and key items](docs/screenshots/items.png)](docs/screenshots/items.png) | [![The Garment Grid window](docs/screenshots/garment_grid.png)](docs/screenshots/garment_grid.png) |
+| [![The opening screen](docs/screenshots/opening_screen.png)](docs/screenshots/opening_screen.png) | [![Items, accessories and key items](docs/screenshots/items.png)](docs/screenshots/items.png) | [![The dresspheres and garment grids of the party](docs/screenshots/dresspheres.png)](docs/screenshots/dresspheres.png) |
+| [![A garment grid with its dresspheres and who wears it](docs/screenshots/garment_grid.png)](docs/screenshots/garment_grid.png) | [![The abilities of a dressphere](docs/screenshots/abilities.png)](docs/screenshots/abilities.png) | [![Creatures](docs/screenshots/creatures.png)](docs/screenshots/creatures.png) |
 | [![Story paths](docs/screenshots/story_paths.png)](docs/screenshots/story_paths.png) | [![Chapter Skip](docs/screenshots/chapter_skip.png)](docs/screenshots/chapter_skip.png) | [![Blitzball](docs/screenshots/blitzball.png)](docs/screenshots/blitzball.png) |
 | [![Minigames](docs/screenshots/misc.png)](docs/screenshots/misc.png) | [![The list of warnings](docs/screenshots/warnings.png)](docs/screenshots/warnings.png) | [![Help](docs/screenshots/help.png)](docs/screenshots/help.png) |
 
@@ -53,10 +55,10 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 * Dresspheres: how many you have, what is on each garment grid, who wears it, and the abilities of each dressphere.
 * Story: the scenes that count toward completion, the choices that decide how each place ends, treasure chests, and what can be
   missed. Spoilers stay hidden until you ask for them.
-* Creatures: the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
-  that no trap catches, or release one.
+* Creatures: the eight creatures of the party, with level, stats, abilities, equipment and names. Rename them, release them, or
+  add any of 191 kinds, also some that no trap catches.
 * Blitzball: the party's team, its players and contracts, wins and prizes.
-* Misc: gil, play time, the faction, settings, the chocobo ranch and the other minigames.
+* Misc: gil, play time, the faction, settings, the chocobo ranch and the other minigames with their prizes.
 
 ### Change where you are
 
@@ -71,7 +73,8 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
   takes back everything.
 * Warnings: the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
   if the file changed since you opened it.
-* Details: see what you have changed, and compare the save with another one.
+* Autosave: opening the game's own `ffx2_000` offers to go on under another name.
+* Details: a summary of the save, a list of what you have changed, and a comparison with another save to copy things from.
 
 ## Known limits
 
