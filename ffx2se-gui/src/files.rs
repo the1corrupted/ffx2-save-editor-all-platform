@@ -80,7 +80,7 @@ impl App {
     }
 
     /// Read the open file again, dropping unsaved edits. That is a step to undo like any other.
-    pub fn revert(&mut self) {
+    pub fn discard_all(&mut self) {
         let Some(s) = self.session.as_mut() else { return };
         self.history.record(&s.file.save, self.edited_in);
         match SaveFile::open(&s.path) {
@@ -89,7 +89,7 @@ impl App {
                 s.file = file;
                 self.history.record(&s.saved, Window::Main);
                 self.history.saved(&s.saved);
-                self.status = "Reloaded the file. Undo brings the edits back.".into();
+                self.status = "Discarded all unsaved changes. Undo brings them back.".into();
             }
             Err(e) => self.status = format!("Could not reload the file: {e}"),
         }
@@ -235,7 +235,7 @@ impl App {
 
     /// The menu for new saves, on the first screen and in the top bar.
     pub fn new_menu(&mut self, ui: &mut egui::Ui) {
-        if ui.button("New game").on_hover_text(NEW_TIP).clicked() {
+        if ui.button("New Game").on_hover_text(NEW_TIP).clicked() {
             ui.close();
             self.request_new(Leave::New);
         }
@@ -327,7 +327,7 @@ impl App {
             ui.label(PLUS_RESETS);
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.button("Make it").clicked() {
+                if ui.button("Make It").clicked() {
                     self.ask = None;
                     self.request_new(Leave::Plus(from.clone()));
                 }
@@ -409,11 +409,11 @@ impl App {
             ui.label(
                 "The game or another program has written this file since you opened it. Saving replaces that version.",
             );
-            ui.label("Save As keeps both. Revert, at the top, reads the new version and drops your edits.");
+            ui.label("Save As keeps both. Discard All, at the top, reads the new version and drops your edits.");
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let copy = ui.button("Save As…").clicked();
-                let replace = ui.button("Replace it").clicked();
+                let replace = ui.button("Replace It").clicked();
                 if ui.button("Cancel").clicked() {
                     self.ask = None;
                 }
@@ -434,7 +434,7 @@ impl App {
     }
 
     fn ask_about_edits(&mut self, ctx: &egui::Context, leave: Leave) {
-        widgets::dialog(ctx, "Unsaved edits", |ui| {
+        widgets::dialog(ctx, "Unsaved Changes", |ui| {
             ui.label(match &leave {
                 Leave::Open(p) => format!("Opening {} drops the edits you haven't saved.", p.display()),
                 Leave::New | Leave::Plus(_) => {
@@ -443,7 +443,7 @@ impl App {
                 Leave::Close => "Closing the app drops the edits you haven't saved.".into(),
             });
             ui.horizontal(|ui| {
-                if ui.button("Save first").clicked() {
+                if ui.button("Save First").clicked() {
                     self.ask = None;
                     self.request_write(Write::Then(leave.clone()));
                     // Otherwise the next question goes on with it.
@@ -451,7 +451,7 @@ impl App {
                         self.leave_if_saved(ctx, &leave);
                     }
                 }
-                if ui.button("Discard").clicked() {
+                if ui.button("Discard All").clicked() {
                     self.ask = None;
                     self.leave(ctx, &leave);
                 }
@@ -484,9 +484,9 @@ impl App {
             ui.horizontal(|ui| {
                 let go = match (export, risks.is_empty()) {
                     (true, true) => "Export",
-                    (true, false) => "Export anyway",
+                    (true, false) => "Export Anyway",
                     (false, true) => "Save",
-                    (false, false) => "Save anyway",
+                    (false, false) => "Save Anyway",
                 };
                 if ui.button(go).clicked() {
                     self.ask = None;

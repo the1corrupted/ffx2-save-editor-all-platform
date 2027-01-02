@@ -56,7 +56,7 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 * Creatures: the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
   that no trap catches, or release one.
 * Blitzball: the party's team, its players and contracts, wins and prizes.
-* Misc: gil, play time, settings, the chocobo ranch and the other minigames.
+* Misc: gil, play time, the faction, settings, the chocobo ranch and the other minigames.
 
 ### Change where you are
 
@@ -67,7 +67,8 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 ### Stay safe
 
-* Undo and redo: every change can be taken back, and each window has a Discard for its own changes.
+* Undo and redo: every change can be taken back, and each window has a Discard for its own changes. Discard All
+  takes back everything.
 * Warnings: the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
   if the file changed since you opened it.
 * Details: see what you have changed, and compare the save with another one.

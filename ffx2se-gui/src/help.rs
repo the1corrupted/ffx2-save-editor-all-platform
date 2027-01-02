@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn every_topic_has_text_that_the_window_can_show() {
-        assert_eq!(topics().next().unwrap().0, "Files and saving");
+        assert_eq!(topics().next().unwrap().0, "Files and Saving");
         assert!(topics().count() >= 10);
         for (title, text) in topics() {
             assert!(!title.contains('#') && !text.trim().is_empty(), "{title}");

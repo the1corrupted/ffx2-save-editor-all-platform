@@ -2,7 +2,7 @@
 
 use crate::chains_view::{self, Filter};
 use crate::records_view;
-use crate::widgets::{self, card, cell, chips, MUTED};
+use crate::widgets::{self, card_with_hint, cell, chips, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2se_core::raw;
 use ffx2se_core::save::Save;
@@ -30,13 +30,13 @@ enum Page {
 impl Page {
     const ALL: [(Page, &'static str); 9] = [
         (Page::Scenes, "Scenes"),
-        (Page::Paths, "Story paths"),
-        (Page::Side, "Side content"),
+        (Page::Paths, "Story Paths"),
+        (Page::Side, "Side Content"),
         (Page::Goals, "Goals"),
         (Page::Chests, "Chests"),
         (Page::Monsters, "Monsters"),
         (Page::People, "People"),
-        (Page::Tales, "Fiend tales"),
+        (Page::Tales, "Fiend Tales"),
         (Page::Events, "Events"),
     ];
 
@@ -56,11 +56,6 @@ impl Page {
     fn has_chapters(self) -> bool {
         matches!(self, Page::Scenes | Page::Paths | Page::Side | Page::Chests | Page::Events)
     }
-
-    /// Whether something on it is hidden until the user asks for spoilers.
-    fn has_spoilers(self) -> bool {
-        !matches!(self, Page::Scenes | Page::Monsters)
-    }
 }
 
 /// Which scenes to list.
@@ -79,8 +74,6 @@ pub struct State {
     chapter: u8,
     show: Show,
     search: String,
-    /// Say what the steps and results are.
-    spoilers: bool,
 }
 
 impl State {
@@ -112,10 +105,10 @@ fn page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     widgets::search(ui, &mut st.search, st.page.searches());
     if st.page.has_chapters() {
         ui.horizontal_wrapped(|ui| {
-            let mut chapters = vec![(0, "All chapters".to_string())];
+            let mut chapters = vec![(0, "All Chapters".to_string())];
             // Scenes that need a certain choice in an earlier chapter have numbers above 5.
             chapters.extend([1, 2, 3, 4, 5, OTHER].map(|c| {
-                let name = if c == OTHER { "Other choices".into() } else { format!("Chapter {c}") };
+                let name = if c == OTHER { "Other Choices".into() } else { format!("Chapter {c}") };
                 if st.page != Page::Scenes {
                     return (c, name);
                 }
@@ -128,16 +121,14 @@ fn page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     }
     ui.horizontal_wrapped(|ui| {
         if st.page == Page::Scenes {
-            let show = [(Show::All, "All"), (Show::Seen, "Seen"), (Show::Unseen, "Not seen")];
+            let show = [(Show::All, "All"), (Show::Seen, "Seen"), (Show::Unseen, "Not Seen")];
             chips(ui, &mut st.show, &show.map(|(s, n)| (s, n.to_string())));
         }
-        if st.page.has_spoilers() {
-            ui.checkbox(&mut st.spoilers, "Show spoilers");
-        }
+        widgets::spoilers_box(ui);
     });
     ui.add_space(4.0);
     let chapter = if st.page.has_chapters() { st.chapter } else { 0 };
-    let filter = Filter { chapter, search: &st.search.trim().to_lowercase(), spoilers: st.spoilers };
+    let filter = Filter { chapter, search: &st.search.trim().to_lowercase(), spoilers: widgets::spoilers(ui.ctx()) };
     let none = match st.page {
         Page::Paths => chains_view::show(ui, save, Part::Story, &filter)?,
         Page::Side => chains_view::show(ui, save, Part::Side, &filter)?,
@@ -155,12 +146,20 @@ fn page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     Ok(())
 }
 
+/// A scene without what it is about.
+fn hidden(scene: &Scene) -> String {
+    let here = || SCENES.iter().filter(|s| (s.chapter, s.place) == (scene.chapter, scene.place));
+    let number = here().take_while(|s| s.line != scene.line).count() + 1;
+    format!("Scene {number} of {} here", here().count())
+}
+
 /// Returns whether there was nothing to list, like the other pages.
 fn scenes(ui: &mut Ui, save: &mut Save, filter: &Filter, which: Show) -> Result<bool, String> {
     let seen = story::seen_count(save)?;
+    let text = |s: &Scene| if filter.spoilers { s.text.to_string() } else { hidden(s) };
     let shown: Vec<&Scene> = SCENES
         .iter()
-        .filter(|s| filter.fits(&[s.chapter.min(OTHER)], &[s.place, s.text]))
+        .filter(|s| filter.fits(&[s.chapter.min(OTHER)], &[s.place, &text(s)]))
         .filter(|s| which == Show::All || s.seen(save) == Ok(which == Show::Seen))
         .collect();
     if shown.is_empty() {
@@ -168,22 +167,20 @@ fn scenes(ui: &mut Ui, save: &mut Save, filter: &Filter, which: Show) -> Result<
     }
     let mut result = Ok(());
     let note = format!("{seen} of {} seen, {}% completion", SCENES.len(), story::percent(save)?);
-    card(ui, "Scenes", &note, |ui| {
+    let about = "These count toward completion. Marking them changes only that, not how far the story has got.";
+    card_with_hint(ui, "Scenes", &note, about, |ui| {
         ui.horizontal(|ui| {
-            for (name, on) in [("Mark listed as seen", true), ("Mark listed as not seen", false)] {
-                if ui.add_enabled(!shown.is_empty(), egui::Button::new(name)).clicked() {
-                    result = shown.iter().try_for_each(|s| s.set_seen(save, on));
-                }
+            let choices = [("Seen", true), ("Not Seen", false)];
+            if let Some(on) = widgets::mark_all(ui, shown.len(), SCENES.len(), &choices) {
+                result = shown.iter().try_for_each(|s| s.set_seen(save, on));
             }
-            let note = "This changes the completion only, not how far the story has got.";
-            ui.label(RichText::new(note).color(MUTED));
         });
         ui.add_space(4.0);
         let scroll = egui::ScrollArea::vertical().auto_shrink([false; 2]);
         scroll.show_rows(ui, ui.spacing().interact_size.y, shown.len(), |ui, rows| {
             for s in &shown[rows] {
                 let mut on = s.seen(save) == Ok(true);
-                if line(ui, &mut on, s.chapter, s.place, s.text) {
+                if line(ui, &mut on, s.chapter, s.place, &text(s)) {
                     result = s.set_seen(save, on);
                 }
             }
@@ -199,7 +196,10 @@ fn events(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String>
     if shown.is_empty() {
         return Ok(true);
     }
-    card(ui, "Events", "later scenes depend on these. Untested in the game", |ui| {
+    let happened = EVENTS.iter().filter(|e| e.happened(save) == Ok(true)).count();
+    let about = "What happened in the story. Later scenes depend on these.";
+    card_with_hint(ui, "Events", &format!("{happened} of {} happened", EVENTS.len()), about, |ui| {
+        ui.label(RichText::new(widgets::UNTRIED).color(MUTED));
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
             for e in shown {
                 let mut on = e.happened(save) == Ok(true);

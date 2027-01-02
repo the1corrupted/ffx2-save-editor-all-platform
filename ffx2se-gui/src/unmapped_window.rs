@@ -79,7 +79,7 @@ fn table(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
             (NUMBER, "Decimal"),
             (NUMBER, "Hex"),
             (8.0 * BIT, "Bits 7 to 0"),
-            (200.0, "Might be"),
+            (200.0, "Might Be"),
         ] {
             cell(ui, width, RichText::new(title).small().color(MUTED));
         }

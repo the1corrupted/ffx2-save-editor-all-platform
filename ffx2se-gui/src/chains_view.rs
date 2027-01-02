@@ -1,8 +1,8 @@
 //! Story paths and side content: which choices lead to which result, and until when they can be made.
 
-use crate::widgets::{blocks, card, chips, MUTED, OK, RED, WARN};
+use crate::widgets::{self, blocks, card, chips, MUTED, OK, RED, WARN};
 use eframe::egui::{self, Color32, RichText, Ui};
-use ffx2se_core::fields::{self, Value};
+use ffx2se_core::fields;
 use ffx2se_core::save::Save;
 use ffx2se_core::story::chains::{self, Chain, Outcome, Part, StepState, CHAINS, CULPRITS};
 
@@ -42,28 +42,24 @@ pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result
         }
     };
     let list: Vec<_> = CHAINS.iter().filter(|c| c.part == part && filter.chain(c)).collect();
-    let has_faction = part == Part::Story && filter.fits(&[2], &["Faction", "Youth League", "New Yevon"]);
     let has_mystery = part == Part::Story && filter.fits(&[5], &["Mi'ihen Highroad"]);
-    if list.is_empty() && !has_faction && !has_mystery {
+    if list.is_empty() && !has_mystery {
         return Ok(true);
     }
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-        let note = match part {
+        let about = match part {
             Part::Story => {
                 "How the story of each place ends. A result that is recorded already follows when a choice before it \
-                 changes. That comes from the game's scripts, and is untested in the game."
+                 changes. That comes from the game's scripts.\n\nYouth League or New Yevon is on the Misc tab, under General."
             }
             Part::Side => "Optional content that can be missed. It never leads to the lesser ending of a place.",
         };
-        ui.label(RichText::new(note).color(MUTED));
+        widgets::untried(ui, about);
         ui.add_space(4.0);
         // Room for the scroll bar.
         ui.set_max_width(ui.available_width() - 12.0);
         ui.columns(2, |ui| {
             let mut side = 0;
-            if has_faction {
-                keep(faction(&mut ui[0], save));
-            }
             if has_mystery {
                 keep(mystery(&mut ui[1], save, filter.spoilers));
             }
@@ -158,26 +154,6 @@ fn words(outcome: Outcome, part: Part) -> (&'static str, Color32) {
 fn chapter(save: &Save) -> Result<u8, String> {
     let n = fields::find("chapter")?.as_game_reads(save)?;
     Ok(u8::try_from(n).unwrap_or(u8::MAX))
-}
-
-fn faction(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
-    let f = fields::find("faction")?;
-    let r = card(ui, "Faction", "chosen in Chapter 2", |ui| {
-        let now = f.as_game_reads(save)?;
-        let mut picked = now;
-        ui.horizontal_wrapped(|ui| {
-            chips(ui, &mut picked, &[(0, "None yet".into()), (1, "Youth League".into()), (2, "New Yevon".into())]);
-        });
-        if picked != now {
-            f.write(save, Value::Int(picked as u32))?;
-        }
-        let note =
-            "The choice locks out the missions and scenes of the other one. Those that were seen already stay seen.";
-        ui.label(RichText::new(note).color(MUTED));
-        Ok(())
-    });
-    ui.add_space(8.0);
-    r
 }
 
 fn mystery(ui: &mut Ui, save: &mut Save, spoilers: bool) -> Result<(), String> {

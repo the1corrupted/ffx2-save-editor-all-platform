@@ -56,6 +56,8 @@ pub enum Open {
     Grid(usize),
     /// The abilities of a character's dressphere.
     Sphere(usize, usize),
+    /// The Dresspheres tab of the main window.
+    Dresspheres,
 }
 
 /// Ask for a window from anywhere in the code that draws. It opens with the next frame.
@@ -99,12 +101,18 @@ impl App {
     pub fn open_windows(&mut self, ctx: &egui::Context) {
         let asked = ctx.data_mut(|d| d.remove_temp::<Option<Open>>(request_id()).flatten());
         let Some(asked) = asked.filter(|_| self.session.is_some()) else { return };
+        if asked == Open::Dresspheres {
+            self.tab = Some(crate::Tab::Dresspheres);
+            ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Focus);
+            return;
+        }
         let window = match asked {
             Open::Window(w) | Open::Show(w) => w,
             Open::Grid(_) | Open::Sphere(..) => Window::Grids,
+            Open::Dresspheres => Window::Main,
         };
         match asked {
-            Open::Window(_) | Open::Show(_) => {}
+            Open::Window(_) | Open::Show(_) | Open::Dresspheres => {}
             Open::Grid(g) => self.grids.show_grid(g),
             Open::Sphere(who, s) => self.grids.show_sphere(who, s),
         }
@@ -191,18 +199,36 @@ impl App {
                 if ui.button(widgets::window_text("Help")).on_hover_text("Opens Help at this window").clicked() {
                     self.help.open_at(window.name());
                 }
-                let save = ui.add_enabled(self.unsaved(), egui::Button::new("Save"));
-                let tip = "Ctrl+S. Writes the whole file, with the changes of every window and tab.";
-                if save.on_hover_text(tip).on_disabled_hover_text("Everything is saved").clicked() {
-                    self.save();
-                }
-                if window != Window::Details {
+                self.save_button(ui);
+                // That window lists the changes of all the others.
+                if window == Window::Details {
+                    self.discard_all_button(ui);
+                } else {
                     self.discard_button(ui, window);
                 }
                 self.undo_buttons(ui);
             });
         });
         ui.add_space(4.0);
+    }
+
+    pub fn save_button(&mut self, ui: &mut Ui) {
+        let save = ui.add_enabled(self.unsaved(), egui::Button::new("Save"));
+        let tip = "Ctrl+S. Writes the whole file, with the changes of every window and tab. The first time, the original is kept \
+                   beside it as .bak.";
+        if save.on_hover_text(tip).on_disabled_hover_text("Everything is saved").clicked() {
+            self.save();
+        }
+    }
+
+    /// Discard is for the changes of one window, and this for those of all of them.
+    pub fn discard_all_button(&mut self, ui: &mut Ui) {
+        let r = ui.add_enabled(self.unsaved(), egui::Button::new("Discard All"));
+        let tip = "Takes back every unsaved change, whichever tab or window it was made in, by reading the file again. Undo brings \
+                   them back.";
+        if r.on_hover_text(tip).on_disabled_hover_text("Everything is saved").clicked() {
+            self.discard_all();
+        }
     }
 
     fn discard_button(&mut self, ui: &mut Ui, window: Window) {

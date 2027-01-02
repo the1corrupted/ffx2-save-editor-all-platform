@@ -12,7 +12,10 @@ Version 0.1.1 makes the editor easier to read and use, and adds to creatures, wa
 
 * Every tab and window has the same look: larger text, one search box, and headings that stand out by size. Blue text opens a window. The colors are the Mocha palette of [Catppuccin](https://catppuccin.com/palette).
 * A (?) beside items, accessories, garment grids and creature abilities says what they do, in the game's own words. Beside each stat, it shows how the game works that stat out.
-* Undo, Redo, Discard, Save and Help are in every window. Discard takes back what you changed in that window only.
+* Undo, Redo, Discard, Save and Help are in every window, in the same order. Discard takes back what you changed in that window only. Discard All, which used to be Revert, takes back everything.
+* Each value has one place. The faction and ATB Mode are on the General page of Misc, and the goals of the minigames are on its Minigames page. Which dresspheres and garment grids the party owns is set on the Dresspheres tab.
+* One Show spoilers box works for the whole editor, and now also covers scenes, monsters and the people among the creatures.
+* Everything that needed a right click also has a button.
 * Nothing overlaps anymore when the window is small.
 * Details opens with a summary of the save. Raw bytes shows where each value is stored.
 * On Linux with Wayland, such as SteamOS, the editor is a Wayland window. Files can't be dropped on it there, so use "Open detected saves folder".

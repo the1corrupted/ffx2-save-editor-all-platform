@@ -43,8 +43,7 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         );
         return Ok(());
     }
-    let note = "Worked out from the game's scripts and not tried in the game yet, so use Save As with a free slot.";
-    ui.label(RichText::new(note).color(MUTED));
+    widgets::untried(ui, "What this window does was worked out from the game's scripts.");
     ui.add_space(6.0);
     egui::ScrollArea::both()
         .auto_shrink([false; 2])
@@ -53,7 +52,9 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
             ui.add_space(10.0);
             let count = blitzball::gullwings(save).len();
             let title = format!("{count} players, at least {} for a match", blitzball::FEWEST);
-            widgets::card(ui, TEAMS[5], &title, |ui| {
+            let about = "Limits differ by player. Intensive training doubles the limit of an attribute, which then is green. The Training \
+                         menu of a player has it, and so has a right-click on an attribute.";
+            widgets::card_with_hint(ui, TEAMS[5], &title, about, |ui| {
                 bulk(ui, save)?;
                 ui.add_space(6.0);
                 players(ui, save)?;
@@ -68,23 +69,23 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
 fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     ui.columns(2, |ui| {
         let left =
-            widgets::card(&mut ui[0], "Command points and wins", "", |ui| {
+            widgets::card(&mut ui[0], "Command Points and Wins", "", |ui| {
                 egui::Grid::new("club").num_columns(3).spacing([16.0, 6.0]).show(ui, |ui| {
                 let most = blitzball::most_points(save);
-                ui.label("Command points");
+                ui.label("Command Points");
                 let mut points = blitzball::points(save);
                 if ui.add(DragValue::new(&mut points).range(0..=most).update_while_editing(false)).changed() {
                     blitzball::set_points(save, points)?;
                 }
                 ui.label(RichText::new(format!("of {most} at this team level")).color(MUTED));
                 ui.end_row();
-                ui.label("Wins");
+                let about = "The game goes by the wins for the team level, the scout level and the most command points, so these \
+                             change with them. The best scout level comes with 58 wins.";
+                widgets::cell_with_hint(ui, 100.0, "Wins", Some(about));
                 let old = blitzball::wins(save);
                 let mut wins = old;
                 let field = DragValue::new(&mut wins).range(0..=blitzball::TOP_WINS).update_while_editing(false);
-                let tip = "The game goes by the wins for the team level, the scout level and the most command points, \
-                           so these change with them. The best scout level comes with 58 wins.";
-                ui.add(field).on_hover_text(tip);
+                ui.add(field);
                 if wins != old {
                     blitzball::set_wins(save, wins)?;
                 }
@@ -100,7 +101,7 @@ fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                 .num_columns(2)
                 .spacing([16.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label("Extra training commands");
+                    ui.label("Extra Training Commands");
                     let old = blitzball::extra_training(save);
                     let mut count = old;
                     let text = |n: usize| if n == 0 { "None".into() } else { EXTRA_TRAINING[..n].join(", ") };
@@ -115,8 +116,8 @@ fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                     }
                     ui.end_row();
                     for (which, name, hidden) in [
-                        (Extra::Aurochs, TEAMS[6], "First extra opponent"),
-                        (Extra::Abes, TEAMS[7], "Second extra opponent"),
+                        (Extra::Aurochs, TEAMS[6], "First Extra Opponent"),
+                        (Extra::Abes, TEAMS[7], "Second Extra Opponent"),
                     ] {
                         let old = blitzball::opponent(save, which);
                         let mut now = old;
@@ -207,6 +208,7 @@ fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
             head(ui, "OUT", "Matches until an injury has healed");
             head(ui, "CNT", "Matches left in the contract");
             SHOTS.into_iter().for_each(|s| head(ui, s, "Learned from a prize"));
+            head(ui, "Training", "Intensive training doubles the limit of an attribute");
             head(ui, "", "");
             ui.end_row();
             for id in team.iter().copied() {
@@ -228,6 +230,7 @@ fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                 if c != old {
                     blitzball::set_condition(save, id, c)?;
                 }
+                training(ui, save, id)?;
                 let enough = team.len() > blitzball::FEWEST;
                 let release = ui.add_enabled(enough, egui::Button::new("Release").small());
                 let release = release.on_hover_text("Ends the contract. A player from another team goes back there.");
@@ -239,9 +242,24 @@ fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
             Ok::<(), String>(())
         })
         .inner?;
-    let note = "Right-click an attribute for intensive training, which doubles its limit. Limits differ by player.";
-    ui.label(RichText::new(note).color(MUTED));
     gone.map_or(Ok(()), |id| blitzball::release(save, id))
+}
+
+/// The menu with the attributes that had intensive training. A right-click on one does the same.
+fn training(ui: &mut Ui, save: &mut Save, id: u8) -> Result<(), String> {
+    let count = Attribute::ALL.iter().filter(|&&a| blitzball::is_raised(save, id, a)).count();
+    let mut result = Ok(());
+    let stay = egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let button = egui::Button::new(format!("{count} of {} ⏷", Attribute::ALL.len())).small();
+    egui::containers::menu::MenuButton::from_button(button).config(stay).ui(ui, |ui| {
+        for a in Attribute::ALL {
+            let mut on = blitzball::is_raised(save, id, a);
+            if ui.checkbox(&mut on, a.label()).on_hover_text(a.tip()).changed() {
+                result = blitzball::set_raised(save, id, a, on);
+            }
+        }
+    });
+    result
 }
 
 fn attribute(ui: &mut Ui, save: &mut Save, id: u8, a: Attribute) -> Result<(), String> {
@@ -275,7 +293,7 @@ fn signing(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let Some(id) = st.picked else { return Ok(()) };
     let name = |id| blitzball::name(id).unwrap_or("?");
     ui.horizontal_wrapped(|ui| {
-        ui.label("Player without a team");
+        ui.label("Player Without a Team");
         egui::ComboBox::from_id_salt("sign").selected_text(name(id)).height(420.0).show_ui(ui, |ui| {
             for &f in &free {
                 ui.selectable_value(&mut st.picked, Some(f), name(f));

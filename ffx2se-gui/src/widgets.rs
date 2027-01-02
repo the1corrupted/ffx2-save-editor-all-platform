@@ -223,8 +223,59 @@ pub fn file_dialog(title: impl Into<String>, folder: Option<&Path>) -> rfd::File
     }
 }
 
-/// A titled card that fills the width it is given.
+/// Above everything that nobody has tried in the game.
+pub const UNTRIED: &str = "Not tried in the game yet, so use Save As with a free slot.";
+
+/// That line, with a (?) for what else there is to know.
+pub fn untried(ui: &mut Ui, about: &str) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(UNTRIED).color(MUTED));
+        hint(ui, about);
+    });
+}
+
+/// Whether texts that give the story away are shown. This is one choice for all of the app, until it is closed.
+pub fn spoilers(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(spoilers_id())).unwrap_or(false)
+}
+
+/// The checkbox for that.
+pub fn spoilers_box(ui: &mut Ui) {
+    let mut on = spoilers(ui.ctx());
+    let r = ui.checkbox(&mut on, "Show spoilers");
+    if r.on_hover_text("Shows names and texts that give something away, in every tab and window.").changed() {
+        ui.ctx().data_mut(|d| d.insert_temp(spoilers_id(), on));
+    }
+}
+
+fn spoilers_id() -> egui::Id {
+    egui::Id::unique("show spoilers")
+}
+
+/// The buttons, or the lines of an Actions menu, that tick or untick a whole list. `listed` says how many of `total` the search and
+/// the filters leave. Returns the value of the one that was clicked.
+pub fn mark_all<T: Copy>(ui: &mut Ui, listed: usize, total: usize, choices: &[(&str, T)]) -> Option<T> {
+    let (which, tip) = if listed == total {
+        ("All", format!("All {total}"))
+    } else {
+        ("Listed", format!("Only the {listed} that the list shows now"))
+    };
+    let mut picked = None;
+    for &(name, value) in choices {
+        if ui.button(format!("Mark {which} as {name}")).on_hover_text(&tip).clicked() {
+            picked = Some(value);
+        }
+    }
+    picked
+}
+
+/// A titled card that fills the width it is given. The note is for a count or a state, never for an explanation.
 pub fn card<R>(ui: &mut Ui, title: &str, note: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    card_with_hint(ui, title, note, "", add)
+}
+
+/// A card with a (?) for what there is to know about it.
+pub fn card_with_hint<R>(ui: &mut Ui, title: &str, note: &str, about: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::group(ui.style())
         .fill(ui.visuals().faint_bg_color)
         .corner_radius(8.0)
@@ -236,6 +287,9 @@ pub fn card<R>(ui: &mut Ui, title: &str, note: &str, add: impl FnOnce(&mut Ui) -
                     ui.label(subheading(title));
                     if !note.is_empty() {
                         ui.label(RichText::new(note).color(MUTED));
+                    }
+                    if !about.is_empty() {
+                        hint(ui, about);
                     }
                 });
                 ui.add_space(4.0);
@@ -299,10 +353,17 @@ pub fn columns(ui: &mut Ui, id: &str, count: usize, min_width: f32, mut cell: im
 
 /// Text on the left of a cell of this width, cut off if it is longer.
 pub fn cell(ui: &mut Ui, width: f32, text: impl Into<egui::WidgetText>) {
+    cell_of(ui, width, |ui| {
+        ui.add(egui::Label::new(text).truncate());
+    });
+}
+
+/// Something on the left of a cell of this width.
+pub fn cell_of(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui)) {
     let size = egui::vec2(width, ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_min_width(width);
-        ui.add(egui::Label::new(text).truncate());
+        add(ui);
     });
 }
 

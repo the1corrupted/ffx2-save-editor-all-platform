@@ -194,7 +194,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Story,
-        name: "The ending",
+        name: "The Ending",
         lost: "The Fayth's question at the end, and with it the good and the perfect ending",
         order: Order::Any,
         steps: &[
@@ -213,7 +213,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "O'aka's shop",
+        name: "O'aka's Shop",
         lost: "O'aka's shop on the airship, and his low prices once his debt is paid",
         order: Order::Any,
         steps: &[event(1, "Macalania", "Let O'aka hide on the airship", OAKA_ABOARD)],
@@ -221,7 +221,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Trainer dressphere",
+        name: "Trainer Dressphere",
         lost: "The Trainer dressphere, which Kimahri gives in Chapter 3",
         order: Order::Any,
         steps: &[count(
@@ -235,7 +235,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Berserker dressphere",
+        name: "Berserker Dressphere",
         lost: "The Berserker dressphere",
         order: Order::Any,
         steps: &[event(3, "Macalania", "Win six battles in a row at the lake", BERSERKER_WON)],
@@ -243,7 +243,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Kilika's cameraman",
+        name: "Kilika's Cameraman",
         lost: "The Invincible accessory in Chapter 5",
         order: Order::Any,
         steps: &[
@@ -254,7 +254,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Rest in the cabin",
+        name: "Rest in the Cabin",
         lost: "A scene on the airship in Chapter 5",
         order: Order::Any,
         steps: &[
@@ -268,7 +268,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Djose: the Experiment",
+        name: "Djose: The Experiment",
         lost: "Episode Complete in Djose. Winning once before all parts are at the top also gives a scene",
         order: Order::Any,
         steps: &[
@@ -282,7 +282,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Calm Lands: publicity",
+        name: "Calm Lands: Publicity",
         lost: "Episode Complete in the Calm Lands",
         order: Order::Any,
         steps: &[Step {
@@ -308,7 +308,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Paine's special dressphere",
+        name: "Paine's Special Dressphere",
         lost: "The Full Throttle dressphere",
         order: Order::Any,
         steps: &[Step {
@@ -369,7 +369,7 @@ pub const CHAINS: &[Chain] = &[
     },
     Chain {
         part: Part::Side,
-        name: "Garment grids that can be missed",
+        name: "Garment Grids That Can Be Missed",
         lost: "Each of these garment grids by itself",
         order: Order::Apart,
         steps: &[
@@ -833,7 +833,7 @@ mod tests {
         fields::find("tickets_sold").unwrap().write(&mut s, Value::Int(9)).unwrap();
         assert_eq!(tickets.progress(&s), Ok(Some((9, 10))));
         assert_eq!(chain("Bevelle").steps[0].progress(&s), Ok(None));
-        let c = chain("Calm Lands: publicity");
+        let c = chain("Calm Lands: Publicity");
         fields::find("argent_points").unwrap().write(&mut s, Value::Int(422)).unwrap();
         assert_eq!((c.steps[0].progress(&s), c.outcome(&s)), (Ok(Some((422, 400))), Ok(Outcome::WillBeGood)));
         // It is done already, so there is nothing to change.
@@ -849,9 +849,9 @@ mod tests {
         let mut s = in_chapter(5);
         s.story_progress.set(0);
         assert_eq!(chain("Guadosalam").outcome(&s), Ok(Outcome::Cleared));
-        assert_eq!(chain("The ending").outcome(&s), Ok(Outcome::Cleared));
+        assert_eq!(chain("The Ending").outcome(&s), Ok(Outcome::Cleared));
         assert_eq!(mystery_outcome(&s), Ok(Outcome::Cleared));
-        assert_eq!(chain("Berserker dressphere").outcome(&s), Ok(Outcome::WillBeLesser));
+        assert_eq!(chain("Berserker Dressphere").outcome(&s), Ok(Outcome::WillBeLesser));
     }
 
     #[test]

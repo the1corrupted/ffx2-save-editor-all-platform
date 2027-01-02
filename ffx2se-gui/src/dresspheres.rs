@@ -1,10 +1,11 @@
 //! Dresspheres tab: how many of each dressphere the party has, and its garment grids.
 
-use crate::pop_out::{self, Open, Window};
-use crate::widgets::{card, columns, found, nothing_matches, number, search};
+use crate::pop_out::{self, Open};
+use crate::widgets::{card_with_hint, cell_of, columns, found, nothing_matches, number, search};
 use eframe::egui::{self, Ui};
 use ffx2se_core::abilities;
 use ffx2se_core::fields::CHARACTERS;
+use ffx2se_core::garment_grids;
 use ffx2se_core::inventory;
 use ffx2se_core::names::{party_number, DRESSPHERES, GARMENT_GRIDS};
 use ffx2se_core::save::Save;
@@ -17,11 +18,6 @@ pub struct State {
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     ui.add_space(4.0);
     search(ui, &mut st.search, "dresspheres and garment grids");
-    ui.horizontal_wrapped(|ui| {
-        ui.label("Click a name to see it in the");
-        pop_out::link(ui, Window::Grids);
-        ui.label("window: what is on each grid, who wears it, and the abilities of each dressphere.");
-    });
     ui.add_space(6.0);
     let mut result = Ok(());
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
@@ -32,7 +28,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         }
         result = dresspheres(ui, save, fits).and_then(|()| {
             ui.add_space(10.0);
-            garment_grids(ui, save, fits)
+            grid_card(ui, save, fits)
         });
     });
     result
@@ -69,7 +65,8 @@ fn dresspheres(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> Res
         return Ok(());
     }
     let note = format!("{} of {}", all.iter().filter(|i| has(i)).count(), all.len());
-    card(ui, "Dresspheres", &note, |ui| {
+    let about = "Click a name for its abilities, and for who has learned them. That opens the Garment Grid window.";
+    card_with_hint(ui, "Dresspheres", &note, about, |ui| {
         if ui.button("Get All").on_hover_text("One of each dressphere that the party lacks").clicked() {
             sets.extend(all.iter().filter(|i| !has(i)).map(|&i| (i, 1)));
         }
@@ -77,23 +74,25 @@ fn dresspheres(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> Res
         columns(ui, "dresspheres", shown.len(), 200.0, |ui, i| {
             let i = shown[i];
             let Ok(count) = inventory::dressphere(save, i) else { return };
+            cell_of(ui, 130.0, |ui| name(ui, DRESSPHERES[i], wearer(i)));
             if let Some(n) = number(ui, count as u32, 255, "How many the party has. A new one is 1.") {
                 sets.push((i, n as u8));
             }
-            name(ui, DRESSPHERES[i], wearer(i));
         });
     });
     sets.into_iter().try_for_each(|(i, n)| inventory::set_dressphere(save, i, n))
 }
 
-fn garment_grids(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> Result<(), String> {
+fn grid_card(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> Result<(), String> {
     let mut sets = Vec::new();
     let owned = (0..GARMENT_GRIDS.len()).filter(|&i| inventory::garment_grid(save, i) == Ok(true)).count();
     let shown: Vec<usize> = (0..GARMENT_GRIDS.len()).filter(|&i| fits(GARMENT_GRIDS[i])).collect();
     if shown.is_empty() {
         return Ok(());
     }
-    card(ui, "Garment Grids", &format!("{owned} of {}", GARMENT_GRIDS.len()), |ui| {
+    let about =
+        "Click a name for what is on the grid, who wears it, and what it does. That opens the Garment Grid window.";
+    card_with_hint(ui, "Garment Grids", &format!("{owned} of {}", GARMENT_GRIDS.len()), about, |ui| {
         if ui.button("Get All").on_hover_text("Every garment grid").clicked() {
             sets.extend((0..GARMENT_GRIDS.len()).map(|i| (i, true)));
         }
@@ -101,7 +100,10 @@ fn garment_grids(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> R
         columns(ui, "garment grids", shown.len(), 200.0, |ui, i| {
             let i = shown[i];
             let mut on = inventory::garment_grid(save, i).unwrap_or_default();
-            if ui.checkbox(&mut on, "").on_hover_text("Whether the party has it").changed() {
+            let worn = on && (0..CHARACTERS.len()).any(|w| garment_grids::worn_grid(save, w) == Some(i));
+            let r =
+                ui.add_enabled(!worn, egui::Checkbox::without_text(&mut on)).on_hover_text("Whether the party has it");
+            if r.on_disabled_hover_text("Someone wears it. Give her another one first.").changed() {
                 sets.push((i, on));
             }
             name(ui, GARMENT_GRIDS[i], Some(Open::Grid(i)));

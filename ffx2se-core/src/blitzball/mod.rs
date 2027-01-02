@@ -75,7 +75,7 @@ impl Attribute {
 }
 
 /// The special shots, by their bit in the save.
-pub const SHOTS: [&str; 2] = ["Overhead volley", "Corkscrew shot"];
+pub const SHOTS: [&str; 2] = ["Overhead Volley", "Corkscrew Shot"];
 
 pub const TEAMS: [&str; 8] = [
     "Luca Goers",

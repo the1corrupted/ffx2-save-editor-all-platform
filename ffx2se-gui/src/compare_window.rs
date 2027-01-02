@@ -5,7 +5,7 @@ use crate::misc_tab::clock;
 use crate::pop_out::{self, Look, Window};
 use crate::top_bar::place_name;
 use crate::warnings::{self, Warning};
-use crate::widgets::{card, chips, file_dialog, grouped, offset_tip, subheading, MUTED, OK, RED, WARN};
+use crate::widgets::{self, card, chips, file_dialog, grouped, offset_tip, subheading, MUTED, OK, RED, WARN};
 use crate::{App, Session};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use ffx2se_core::compare::{compare, Comparison, Group, Line, RawChange, Sign};
@@ -99,7 +99,7 @@ impl App {
                 let pages = [
                     (Page::Summary, "Summary".into()),
                     (Page::AnotherSave, "Compare".into()),
-                    (Page::File, "Unsaved changes".into()),
+                    (Page::File, "Unsaved Changes".into()),
                 ];
                 chips(ui, &mut st.page, &pages);
             });
@@ -146,11 +146,7 @@ impl State {
 
     fn unsaved_header(&mut self, ui: &mut Ui, s: &Session) {
         self.compare(&s.saved, &s.file.save);
-        let text = if s.unsaved() {
-            "What Save would write to the file. Point at a line to take it back."
-        } else {
-            "Everything is saved."
-        };
+        let text = if s.unsaved() { "What Save would write to the file." } else { "Everything is saved." };
         ui.label(RichText::new(text).color(MUTED));
         ui.separator();
     }
@@ -178,19 +174,20 @@ impl State {
                 ui.label(RichText::new("This compares the files, so your unsaved changes aren't in it.").color(MUTED));
             }
             ui.horizontal_wrapped(|ui| {
-                let how = "Point at a line to copy it into the open save. The story can't be copied: use";
+                let how = "Copy takes a line over into the open save. The story can't be copied: use";
                 ui.label(RichText::new(how).color(MUTED));
                 pop_out::link(ui, Window::Chapters);
             });
         } else {
             self.made = None;
-            ui.label("See what differs between the open file and another save.");
-            let how = "To find out what a value does: save in the game, do one thing, save in another slot, and \
-                       compare the two.";
-            ui.label(RichText::new(how).color(MUTED));
+            ui.horizontal(|ui| {
+                ui.label("See what differs between the open file and another save.");
+                let about = "To find out what a value does: save in the game, do one thing, save in another slot, and compare the two.";
+                widgets::hint(ui, about);
+            });
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Choose a save…").on_hover_text("It is only read, never changed.").clicked() {
+            if ui.button("Choose a Save…").on_hover_text("It is only read, never changed.").clicked() {
                 let beside = self.other.as_ref().map_or(&s.path, |(p, _)| p);
                 if let Some(p) = file_dialog("Compare with", beside.parent()).pick_file() {
                     self.choose(&p);
@@ -198,7 +195,7 @@ impl State {
             }
             if let Some(Made { result: Ok(c), .. }) = &self.made {
                 self.swapped ^= ui.button("Swap").on_hover_text("Compare in the other direction").clicked();
-                let copy = ui.add_enabled(!c.is_empty(), egui::Button::new("Copy list"));
+                let copy = ui.add_enabled(!c.is_empty(), egui::Button::new("Copy List"));
                 if copy.on_hover_text("Copy every difference as text").clicked() {
                     ui.ctx().copy_text(c.text());
                 }
@@ -243,8 +240,8 @@ impl State {
         }
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(subheading("Unmapped values"));
-            ui.label(RichText::new("what the editor has no field for").color(MUTED));
+            ui.label(subheading("Unmapped Values"));
+            widgets::hint(ui, "What the editor has no field for.");
         });
         let (named, unknown): (Vec<_>, Vec<_>) = c.unmapped.iter().partition(|r| !r.name.is_empty());
         for (title, rows) in [("Someone has an idea", named), ("Nobody knows", unknown)] {
@@ -263,9 +260,9 @@ impl State {
             return;
         }
         let text = match (self.page, all.as_slice()) {
-            (Page::AnotherSave, [What::Girl(_)]) => format!("Copy all of {}", g.title),
-            (Page::AnotherSave, _) => format!("Copy these {}", all.len()),
-            _ => "Take these back".into(),
+            (Page::AnotherSave, [What::Girl(_)]) => format!("Copy All of {}", g.title),
+            (Page::AnotherSave, _) => format!("Copy These {}", all.len()),
+            _ => "Take These Back".into(),
         };
         ui.horizontal(|ui| {
             ui.add_space(18.0);
@@ -319,7 +316,6 @@ fn line(ui: &mut Ui, l: &Line, page: Page, same: impl FnOnce(What) -> bool) -> O
         Sign::Down => RED,
         Sign::Other => MUTED,
     };
-    let row = ui.max_rect();
     let text = RichText::new(format!("{} {}", l.sign.mark(), l.text)).color(color);
     let what = l.what.filter(|w| !matches!(w, What::Girl(_)));
     let mut clicked = false;
@@ -327,8 +323,8 @@ fn line(ui: &mut Ui, l: &Line, page: Page, same: impl FnOnce(What) -> bool) -> O
         if let Some(what) = what {
             if page == Page::AnotherSave && same(what) {
                 ui.label(RichText::new("✔").color(OK)).on_hover_text("The open save has this already.");
-            } else if ui.rect_contains_pointer(row) {
-                clicked = ui.small_button(if page == Page::File { "Take back" } else { "Copy" }).clicked();
+            } else {
+                clicked = ui.small_button(if page == Page::File { "Take Back" } else { "Copy" }).clicked();
             }
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(text).truncate()));
@@ -390,17 +386,17 @@ fn summary(ui: &mut Ui, s: &Session, warnings: &[Warning]) -> Result<(), String>
     let creatures = (0..creatures::SLOTS).filter(|&i| creatures::taken(save, i)).count();
     let rows = [
         ("Story", format!("{chapter}, {}% completion", story::percent(save)?)),
-        ("Saved at", place_name(int("save_place")?).to_string()),
-        ("Play time", clock(int("play_time_seconds")?)),
+        ("Saved At", place_name(int("save_place")?).to_string()),
+        ("Play Time", clock(int("play_time_seconds")?)),
         ("Gil", grouped(int("gil")?)),
         ("Party", party.join("\n")),
         ("Dresspheres", format!("{has_sphere} of {}", spheres.len())),
-        ("Garment grids", format!("{has_grid} of {}", GARMENT_GRIDS.len())),
+        ("Garment Grids", format!("{has_grid} of {}", GARMENT_GRIDS.len())),
         ("Creatures", format!("{creatures} of {}", creatures::SLOTS)),
         ("Platform", s.file.platform().name().to_string()),
     ];
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-        card(ui, "This save", "", |ui| {
+        card(ui, "This Save", "", |ui| {
             egui::Grid::new("summary").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                 for (name, text) in rows {
                     ui.label(RichText::new(name).color(MUTED));

@@ -115,6 +115,22 @@ impl Goal {
         }
     }
 
+    /// Whether it is a minigame or sidequest with other numbers of its own, so that all of them are on the Misc tab.
+    pub fn is_minigame(&self) -> bool {
+        const FIELDS: [&str; 6] =
+            ["gunner_best", "open_air_points", "argent_points", "marriage_points", "successful_digs", "hover_rides"];
+        self.field().is_some_and(|f| FIELDS.contains(&f))
+    }
+
+    /// What else there is to know about the count.
+    pub fn about(&self) -> &'static str {
+        match self.field() {
+            Some("gunner_best") => "The prizes go by the best score, not by Gunner Points.",
+            Some("successful_digs") => "These only count while there are more of them than of failed digs.",
+            _ => "",
+        }
+    }
+
     /// Whether the prizes of all tiers were given, or the only one that can be taken.
     pub fn finished(&self, save: &Save) -> Result<bool, String> {
         match self.taken {
@@ -146,7 +162,7 @@ impl Goal {
 
 pub const GOALS: &[Goal] = &[
     Goal {
-        name: "Gunner's Gauntlet: best score",
+        name: "Gunner's Gauntlet: Best Score",
         place: "Besaid",
         until: 0,
         measure: Measure::Field("gunner_best"),
@@ -164,7 +180,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Machina beaten in the mission",
+        name: "Machina Beaten in the Mission",
         place: "Mi'ihen",
         until: 3,
         measure: Measure::Field("miihen_machina_own"),
@@ -172,7 +188,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 7, reward: "Undying Storm garment grid", taken: None }],
     },
     Goal {
-        name: "Monkeys caught",
+        name: "Monkeys Caught",
         place: "Kilika",
         until: 0,
         measure: Measure::Field("kilika_monkeys"),
@@ -180,7 +196,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 13, reward: "Chaos Maelstrom garment grid", taken: None }],
     },
     Goal {
-        name: "Rides on a hover",
+        name: "Hover Rides",
         place: "Mi'ihen",
         until: 0,
         measure: Measure::Field("hover_rides"),
@@ -188,7 +204,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 10, reward: "Calm Lands Discount Pass", taken: None }],
     },
     Goal {
-        name: "Publicity for Open Air",
+        name: "Open Air Points",
         place: "Calm Lands",
         until: 0,
         measure: Measure::Field("open_air_points"),
@@ -201,7 +217,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Publicity for Argent",
+        name: "Argent Points",
         place: "Calm Lands",
         until: 0,
         measure: Measure::Field("argent_points"),
@@ -214,7 +230,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Matchmaking points",
+        name: "Matchmaking Points",
         place: "Calm Lands",
         until: 0,
         measure: Measure::Field("marriage_points"),
@@ -222,7 +238,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 30, reward: "Speed Bracer instead of an Elixir", taken: None }],
     },
     Goal {
-        name: "Digs that found something, if there are fewer that didn't",
+        name: "Successful Digs",
         place: "Bikanel",
         until: 0,
         measure: Measure::Field("successful_digs"),
@@ -234,7 +250,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 1: best run",
+        name: "Lightning Tower 1: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_0"),
@@ -247,7 +263,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 2: best run",
+        name: "Lightning Tower 2: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_1"),
@@ -260,7 +276,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 3: best run",
+        name: "Lightning Tower 3: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_2"),
@@ -273,7 +289,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 4: best run",
+        name: "Lightning Tower 4: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_3"),
@@ -286,7 +302,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 5: best run",
+        name: "Lightning Tower 5: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_4"),
@@ -299,7 +315,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 6: best run",
+        name: "Lightning Tower 6: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_5"),
@@ -312,7 +328,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 7: best run",
+        name: "Lightning Tower 7: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_6"),
@@ -325,7 +341,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 8: best run",
+        name: "Lightning Tower 8: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_7"),
@@ -338,7 +354,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 9: best run",
+        name: "Lightning Tower 9: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_8"),
@@ -351,7 +367,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Lightning tower 10: best run",
+        name: "Lightning Tower 10: Best Run",
         place: "Thunder Plains",
         until: 3,
         measure: Measure::Field("tower_runs_9"),
@@ -372,7 +388,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 5, reward: "Samurai's Honor garment grid", taken: None }],
     },
     Goal {
-        name: "Monsters defeated in Oversoul",
+        name: "Monsters Defeated in Oversoul",
         place: "Airship",
         until: 0,
         measure: Measure::Oversouls,
@@ -380,7 +396,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 131, reward: "The End garment grid", taken: None }],
     },
     Goal {
-        name: "Places with Episode Complete",
+        name: "Places With Episode Complete",
         place: "Airship",
         until: 0,
         measure: Measure::Complete,
@@ -388,7 +404,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 15, reward: "Mascot dressphere", taken: None }],
     },
     Goal {
-        name: "Story completion in percent",
+        name: "Story Completion in Percent",
         place: "Airship",
         until: 0,
         measure: Measure::Completion,
@@ -400,7 +416,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Fiend tales told",
+        name: "Fiend Tales Told",
         place: "Creature Creator",
         until: 0,
         measure: Measure::Tales,
@@ -408,7 +424,7 @@ pub const GOALS: &[Goal] = &[
         tiers: &[Tier { need: 184, reward: "The last ending of the Creature Creator", taken: None }],
     },
     Goal {
-        name: "Standard Cup: wins",
+        name: "Standard Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_0"),
@@ -424,7 +440,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Standard Hard Cup: wins",
+        name: "Standard Hard Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_1"),
@@ -441,7 +457,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Grand Cup: wins",
+        name: "Grand Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_2"),
@@ -455,7 +471,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Grand Hard Cup: wins",
+        name: "Grand Hard Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_3"),
@@ -473,7 +489,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Chocobo Cup: wins",
+        name: "Chocobo Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_4"),
@@ -486,7 +502,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Cactuar Cup: wins",
+        name: "Cactuar Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_5"),
@@ -499,7 +515,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Youth League Tournament: wins",
+        name: "Youth League Tournament: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_6"),
@@ -513,7 +529,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Aeon Cup: wins",
+        name: "Aeon Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_7"),
@@ -527,7 +543,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Demon Cup: wins",
+        name: "Demon Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_8"),
@@ -540,7 +556,7 @@ pub const GOALS: &[Goal] = &[
         ],
     },
     Goal {
-        name: "Farplane Cup: wins",
+        name: "Farplane Cup: Wins",
         place: "Fiend Arena",
         until: 0,
         measure: Measure::Field("arena_wins_9"),
@@ -588,7 +604,7 @@ mod tests {
 
     #[test]
     fn prizes_in_order_are_given_from_the_first() {
-        let g = goal("Gunner's Gauntlet: best score");
+        let g = goal("Gunner's Gauntlet: Best Score");
         let mut s = switch();
         set(&mut s, "gunner_best", 900);
         set(&mut s, "gunner_prizes", 2);
@@ -611,7 +627,7 @@ mod tests {
 
     #[test]
     fn the_mascot_needs_every_place() {
-        let g = goal("Places with Episode Complete");
+        let g = goal("Places With Episode Complete");
         let mut s = switch();
         for e in PLACES {
             assert!(!g.finished(&s).unwrap());

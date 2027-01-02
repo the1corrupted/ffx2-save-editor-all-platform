@@ -64,10 +64,6 @@ impl App {
         }
         widgets::drop_menu(ui, "New", |ui| self.new_menu(ui));
         let has = self.session.is_some();
-        let save = ui.add_enabled(self.unsaved(), egui::Button::new("Save"));
-        if save.on_hover_text("Ctrl+S. A .bak of the original is kept the first time.").clicked() {
-            self.save();
-        }
         if ui.add_enabled(has, egui::Button::new("Save As…")).clicked() {
             self.save_as();
         }
@@ -82,8 +78,7 @@ impl App {
         }
     }
 
-    /// The right end of the top row, from right to left. Files stay on the left, so nothing that takes edits back is
-    /// beside something that writes them.
+    /// The right end of the top row, from right to left: the same buttons in the same order as in every other window, and About.
     fn bar_end(&mut self, ui: &mut egui::Ui) {
         if ui.button(widgets::window_text("About")).on_hover_text("Version, licence and third-party notices").clicked()
         {
@@ -96,12 +91,8 @@ impl App {
         {
             self.help.open = !self.help.open;
         }
-        widgets::divider(ui);
-        let revert = ui.add_enabled(self.session.is_some(), egui::Button::new("Revert"));
-        if revert.on_hover_text("Reload the file from disk, dropping unsaved edits. Undo brings them back.").clicked() {
-            self.revert();
-        }
-        widgets::divider(ui);
+        self.save_button(ui);
+        self.discard_all_button(ui);
         self.undo_buttons(ui);
     }
 
@@ -137,14 +128,14 @@ impl App {
         }
         ui.separator();
         if let Ok(fields::Value::Int(t)) = fields::find("play_time_seconds").and_then(|f| f.read(save)) {
-            ui.label(RichText::new(format!("Play time: {}", misc_tab::clock(t))).color(MUTED));
+            ui.label(RichText::new(format!("Play Time: {}", misc_tab::clock(t))).color(MUTED));
         }
         ui.separator();
         let place = fields::find("save_place").and_then(|f| f.read(save));
         if let Ok(fields::Value::Int(place)) = place {
             completion(ui, save);
             ui.separator();
-            let place = egui::Label::new(RichText::new(format!("Saved at: {}", place_name(place))).color(MUTED));
+            let place = egui::Label::new(RichText::new(format!("Saved At: {}", place_name(place))).color(MUTED));
             ui.add(place.truncate());
         } else {
             completion(ui, save);

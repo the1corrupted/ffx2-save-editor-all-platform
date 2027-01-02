@@ -1,6 +1,6 @@
 //! Items tab: items, accessories, key items and the coins of Sphere Break.
 
-use crate::widgets::{self, card, number, MUTED};
+use crate::widgets::{self, card, card_with_hint, number, MUTED};
 use eframe::egui::{self, RichText, Ui};
 use ffx2se_core::about;
 use ffx2se_core::coins;
@@ -59,7 +59,7 @@ const TWO_COLUMNS: f32 = 560.0;
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     ui.add_space(4.0);
-    let pages = [(Page::Bag, "Bag"), (Page::Coins, "Sphere Break coins"), (Page::Pods, "Trap pods")];
+    let pages = [(Page::Bag, "Bag"), (Page::Coins, "Sphere Break Coins"), (Page::Pods, "Trap Pods")];
     ui.horizontal(|ui| widgets::chips(ui, &mut st.page, &pages.map(|(p, name)| (p, name.to_string()))));
     ui.add_space(6.0);
     match st.page {
@@ -197,9 +197,9 @@ fn actions(ui: &mut Ui, bag: &Bag, save: &Save) -> Option<Action> {
     };
     let list = bag.list(save).unwrap_or_default();
     let (all, some) = ((0..bag.names.len()).map(|i| (i, MAX as u8)).collect(), !list.is_empty());
-    entry(ui, true, "Get 99 of All", "Every kind there is.", Action::Add(all));
+    entry(ui, true, "Max All", "99 of every kind there is.", Action::Add(all));
     let owned = list.iter().map(|&(i, _)| (i, MAX as u8)).collect();
-    entry(ui, some, "Set Owned to 99", "Only what the party has already.", Action::Add(owned));
+    entry(ui, some, "Max Owned", "99 of each kind that the party has already.", Action::Add(owned));
     if *bag == ITEMS {
         let lacks = supplies::lacking(save).unwrap_or_default();
         let tip = match lacks.as_slice() {
@@ -216,7 +216,7 @@ fn actions(ui: &mut Ui, bag: &Bag, save: &Save) -> Option<Action> {
             let items = kind.first..=kind.last;
             ui.menu_button(format!("{} ⏵", kind.name), |ui| {
                 let all = items.clone().map(|i| (i, kind.count)).collect();
-                if ui.button("All of these").clicked() {
+                if ui.button("All of These").clicked() {
                     picked = Some(Action::Add(all));
                     ui.close();
                 }
@@ -249,8 +249,8 @@ fn coins_card(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let counts: Vec<u8> = (0..coins::COUNT).map(|i| coins::count(save, i)).collect::<Result<_, _>>()?;
     let kinds = counts.iter().filter(|&&n| n > 0).count();
     let mut sets: Vec<(usize, u8)> = Vec::new();
-    card(ui, "Sphere Break coins", &format!("{kinds} of {}", coins::COUNT), |ui| {
-        if ui.button("Get 99 of All").clicked() {
+    card(ui, "Sphere Break Coins", &format!("{kinds} of {}", coins::COUNT), |ui| {
+        if ui.button("Max All").on_hover_text("99 of every coin").clicked() {
             sets.extend((0..coins::COUNT).map(|i| (i, coins::MOST)));
         }
         ui.add_space(4.0);
@@ -277,7 +277,8 @@ fn coins_card(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
 fn pods_card(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let mut list = pods::list(save);
     let had = list.clone();
-    card(ui, "Trap pods", &format!("{} of {} for the Fiend Arena", list.len(), pods::ROOM), |ui| {
+    let about = "These catch creatures for the Fiend Arena.";
+    card_with_hint(ui, "Trap Pods", &format!("{} of {}", list.len(), pods::ROOM), about, |ui| {
         let mut gone = None;
         for (i, size) in list.iter_mut().enumerate() {
             ui.horizontal(|ui| {
@@ -291,7 +292,7 @@ fn pods_card(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
         if let Some(i) = gone {
             list.remove(i);
         }
-        if ui.add_enabled(list.len() < pods::ROOM, egui::Button::new("Add a pod")).clicked() {
+        if ui.add_enabled(list.len() < pods::ROOM, egui::Button::new("Add a Pod")).clicked() {
             list.push(pods::SIZES[pods::SIZES.len() - 1].0);
         }
     });

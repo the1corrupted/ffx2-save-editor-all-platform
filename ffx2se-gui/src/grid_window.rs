@@ -56,16 +56,13 @@ pub fn waiting(saved: &Save, now: &Save) -> usize {
         garment_grids::places(g).iter().map(|&p| garment_grids::sphere_at(s, g, p)).collect()
     };
     let grids = (0..GARMENT_GRIDS.len()).filter(|&g| row(saved, g) != row(now, g)).count();
-    let owned = (0..GARMENT_GRIDS.len())
-        .filter(|&g| inventory::garment_grid(saved, g) != inventory::garment_grid(now, g))
-        .count();
     let girls = 0..CHARACTERS.len();
     let worn = girls.filter(|&w| garment_grids::worn_grid(saved, w) != garment_grids::worn_grid(now, w)).count();
     let differs = |w, id| abilities::points(saved, w, id) != abilities::points(now, w, id);
     let learned = (0..abilities::LEARNERS)
         .map(|w| abilities::ABILITIES.iter().filter(|a| differs(w, a.id)).count())
         .sum::<usize>();
-    grids + owned + worn + learned
+    grids + worn + learned
 }
 
 impl State {
@@ -167,7 +164,7 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         widgets::search(ui, &mut st.search, "grids");
         let n = (0..GARMENT_GRIDS.len()).filter(|&g| owned(save, g)).count();
         ui.label(RichText::new(format!("{n} of {}", GARMENT_GRIDS.len())).small().color(MUTED));
-        ui.checkbox(&mut st.only_owned, "Only those the party has");
+        ui.checkbox(&mut st.only_owned, "Hide those the party lacks");
         ui.separator();
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
             let mut none = true;
@@ -196,18 +193,15 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let inner = egui::CentralPanel::default().show(ui, |ui| -> Result<(), String> {
         ui.horizontal(|ui| {
             ui.label(crate::widgets::heading(GARMENT_GRIDS[g]));
-            ui.add_space(12.0);
-            let mut has = owned(save, g);
-            let worn = (0..CHARACTERS.len()).any(|w| garment_grids::worn_grid(save, w) == Some(g));
-            let r = ui.add_enabled(!(has && worn), egui::Checkbox::new(&mut has, "The party has it"));
-            if r.on_disabled_hover_text("Someone wears it. Give her another one first.").changed() {
-                inventory::set_garment_grid(save, g, has)?;
+            let about = "Click a place to choose a dressphere that the party has. One that is on this grid already trades places.\n\n\
+                         The letters show who wears what. The shape isn't the one in the game.";
+            widgets::hint(ui, about);
+            if !owned(save, g) {
+                lacking(ui);
             }
-            Ok::<(), String>(())
-        })
-        .inner?;
+        });
         ui.horizontal(|ui| {
-            ui.label("Worn by");
+            ui.label("Worn By");
             for (w, name) in CHARACTERS.iter().enumerate() {
                 let on = garment_grids::worn_grid(save, w) == Some(g);
                 // The dot has her color, as on the grids. The name is white, as on every button that does something.
@@ -227,7 +221,7 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
             }
             widgets::divider(ui);
             if ui
-                .button("Fill empty places")
+                .button("Fill Empty Places")
                 .on_hover_text("With dresspheres the party has, in the order of their numbers.")
                 .clicked()
             {
@@ -306,11 +300,7 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
                 }
             });
         });
-        r.on_hover_text(
-            "Click to choose a dressphere that the party has. One that is on this grid already trades places.",
-        );
     }
-    ui.label(RichText::new("The letters show who wears what. The shape isn't the one in the game.").color(MUTED));
     match set {
         Some((place, sphere)) => garment_grids::set_sphere(save, grid, place, sphere),
         None => Ok(()),
@@ -329,7 +319,7 @@ fn gate_color(name: &str) -> Option<Color32> {
 
 fn effects(ui: &mut Ui, grid: usize) {
     ui.add_space(8.0);
-    widgets::card(ui, "What it does", "gates are passed by changing dresspheres in battle", |ui| {
+    widgets::card_with_hint(ui, "What It Does", "", "**Gates** are passed by changing dresspheres in battle.", |ui| {
         if EFFECTS[grid].is_empty() {
             ui.label(RichText::new("Nothing beyond the dresspheres on it.").color(MUTED));
         }
@@ -401,26 +391,28 @@ fn ability_page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), Stri
             if ui.add_enabled(known < all, egui::Button::new("Learn All")).clicked() {
                 abilities::master(save, who, sphere)?;
             }
+            let about = "Click an ability to learn or forget it. What it needs is learned with it, and what needs it is forgotten with \
+                         it.\n\nThe three dots of an ability, or a right-click, set its points and what she learns next.";
+            widgets::hint(ui, about);
             if !has_sphere(save, sphere) {
-                ui.label(RichText::new("The party doesn't have it yet.").color(WARN));
-                if ui.button("Give it").clicked() {
-                    inventory::set_dressphere(save, names::party_number(sphere), 1)?;
-                }
+                lacking(ui);
             }
             Ok::<(), String>(())
         })
         .inner?;
-        ui.label(
-            RichText::new(
-                "Click to learn or forget. What an ability needs is learned with it, and what needs it is forgotten with it. \
-                 Right-click for points.",
-            )
-            .color(MUTED),
-        );
         ui.add_space(6.0);
         egui::ScrollArea::both().auto_shrink([false; 2]).show(ui, |ui| tree(ui, save, who, sphere)).inner
     });
     inner.inner
+}
+
+/// What the party has is edited in one place, on the Dresspheres tab.
+fn lacking(ui: &mut Ui) {
+    ui.label(RichText::new("The party doesn't have it yet. Add it on the").color(WARN));
+    if ui.link("Dresspheres").on_hover_text("Opens that tab of the main window").clicked() {
+        crate::pop_out::open(ui.ctx(), crate::pop_out::Open::Dresspheres);
+    }
+    ui.label(RichText::new("tab.").color(WARN));
 }
 
 /// The abilities in tiers from left to right, with lines from what each needs.
@@ -452,6 +444,23 @@ fn tree(ui: &mut Ui, save: &mut Save, who: usize, sphere: usize) -> Result<(), S
         ability_box(ui, save, who, sphere, s, at(s), next)?;
     }
     Ok(())
+}
+
+/// How wide the button with the three dots is.
+const DOTS: f32 = 18.0;
+
+/// The button at the top right of an ability, for what a right-click opens too.
+fn dots(ui: &Ui, ability: Rect, id: impl std::hash::Hash + std::fmt::Debug) -> egui::Response {
+    let rect = Rect::from_min_size(ability.right_top() + vec2(-DOTS - 2.0, 2.0), vec2(DOTS, DOTS));
+    let r = ui.interact(rect, ui.scope_id().with(id), Sense::click());
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Points"));
+    if r.hovered() {
+        ui.painter().rect_filled(rect, 4.0, palette::SURFACE2);
+    }
+    for y in [-4.5, 0.0, 4.5] {
+        ui.painter().circle_filled(rect.center() + vec2(0.0, y), 1.4, palette::SUBTEXT1);
+    }
+    r.on_hover_text("Points, and what she learns next")
 }
 
 fn ability_box(
@@ -488,7 +497,9 @@ fn ability_box(
     let dim = !done && !needs.is_empty();
     let color = if dim { palette::SUBTEXT0 } else { palette::TEXT };
     let clipped = paint.with_clip_rect(rect.shrink(4.0));
-    clipped.text(
+    let mut name_room = rect.shrink(4.0);
+    name_room.max.x -= if l.start { 0.0 } else { DOTS };
+    paint.with_clip_rect(name_room).text(
         rect.left_top() + vec2(8.0, 4.0),
         Align2::LEFT_TOP,
         a.name,
@@ -518,22 +529,24 @@ fn ability_box(
     }
     let clicked = r.clicked() && !l.start;
     let mut result = Ok(());
-    r.context_menu(|ui| {
+    let mut menu = |ui: &mut Ui| {
         ui.label(widgets::bold(a.name));
-        ui.add_enabled_ui(!l.start, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("AP");
-                if let Some(n) = widgets::number(ui, points.into(), a.cost.into(), "Points towards the ability") {
-                    result = abilities::put_points(save, who, sphere, id, n as u16);
-                }
-            });
+        ui.horizontal(|ui| {
+            ui.label("AP");
+            if let Some(n) = widgets::number(ui, points.into(), a.cost.into(), "Points towards the ability") {
+                result = abilities::put_points(save, who, sphere, id, n as u16);
+            }
         });
         let can = !done && needs.is_empty() && next != Some(id);
-        if ui.add_enabled(can, egui::Button::new("Learn this next")).clicked() {
+        if ui.add_enabled(can, egui::Button::new("Learn This Next")).clicked() {
             result = abilities::set_learning(save, who, sphere, id);
             ui.close();
         }
-    });
+    };
+    if !l.start {
+        egui::Popup::context_menu(&r).show(&mut menu);
+        egui::Popup::menu(&dots(ui, rect, ("dots", who, sphere, id))).show(&mut menu);
+    }
     r.on_hover_text(tip.join("\n"));
     result?;
     match (clicked, done) {

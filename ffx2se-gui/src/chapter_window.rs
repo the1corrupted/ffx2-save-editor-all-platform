@@ -2,7 +2,7 @@
 
 use crate::palette;
 use crate::pop_out::{Look, Window};
-use crate::widgets::{cell, confirm, found, grouped, hint, nothing_matches, search, MUTED, OK, WARN};
+use crate::widgets::{self, cell, confirm, found, grouped, hint, nothing_matches, search, MUTED, OK, WARN};
 use crate::App;
 use eframe::egui::{self, Color32, RichText, Sense, Ui};
 use ffx2se_core::auto_build::{self, Added, Goal};
@@ -25,9 +25,6 @@ const SETS: &str =
 const KEEPS: &str =
     "Keeps levels, abilities, gil, items, accessories, scores and play time. Going forward, what you did and \
     chose apart from that playthrough stays too. Going back undoes it, as it hasn't happened yet.";
-const UNTESTED: &str =
-    "No save moved like this has been loaded in the game yet. Use Save As with a free slot, so that your own \
-    save stays as it is.";
 
 #[derive(Default)]
 pub struct State {
@@ -113,6 +110,7 @@ fn skip(save: &mut Save, point: &Point, build: bool) -> Result<Added, String> {
 }
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
+    st.spoilers = widgets::spoilers(ui.ctx());
     let (here, early) = at(save);
     ui.horizontal(|ui| match here.map(|i| &points::all()[i]) {
         Some(_) if early => {
@@ -144,7 +142,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     if st.going_back {
         let text = "Going back undoes what happened after that point of the story, and closes the chests of later \
                     chapters. The party, its items and its gil stay. Undo takes the whole skip back.";
-        if let Some(yes) = confirm(ui.ctx(), text, "Go back") {
+        if let Some(yes) = confirm(ui.ctx(), text, "Go Back") {
             st.going_back = false;
             if yes {
                 result = st.skip_now(save);
@@ -157,7 +155,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             ui.label("Moves the story and the place. The party, its items and its gil stay.");
             hint(ui, &format!("{SETS}\n\n{KEEPS}"));
         });
-        ui.label(RichText::new(UNTESTED).color(MUTED));
+        ui.label(RichText::new(widgets::UNTRIED).color(MUTED));
         ui.add_space(4.0);
         let picked = st.picked.map(|i| &points::all()[i]);
         if let Some(p) = picked.or(here.map(|i| &points::all()[i])) {
@@ -166,11 +164,11 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             let text = picked
-                .map_or("Pick a point above".into(), |p| format!("Skip to {}: {}", p.number, place(p, st.spoilers)));
+                .map_or("Pick a Point Above".into(), |p| format!("Skip to {}: {}", p.number, place(p, st.spoilers)));
             if ui.add_enabled(picked.is_some(), egui::Button::new(text)).clicked() {
                 result = st.start(save, here);
             }
-            let build = ui.add_enabled(here.is_some(), egui::Button::new("Auto-Build here"));
+            let build = ui.add_enabled(here.is_some(), egui::Button::new("Auto-Build Here"));
             let tip =
                 "Doesn't move the save. Brings the party up to what the developers had at the point where the save is \
                 now, and never takes anything away.";
@@ -226,8 +224,7 @@ impl State {
 fn list(ui: &mut Ui, st: &mut State, here: Option<usize>) {
     search(ui, &mut st.search, "places and chapters");
     ui.horizontal(|ui| {
-        ui.checkbox(&mut st.spoilers, "Show spoilers")
-            .on_hover_text("Shows the names of places that give something away.");
+        widgets::spoilers_box(ui);
     });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -326,7 +323,7 @@ fn ask(ui: &mut Ui, point: &Point, added: &Added, spoilers: bool) -> Option<Opti
         ui.horizontal(|ui| {
             for (text, a, tip) in [
                 ("Skip with Auto-Build", Some(true), "Moves the save and adds everything listed."),
-                ("Skip and add nothing", Some(false), "Moves the save. The party stays as it is, to build yourself."),
+                ("Skip and Add Nothing", Some(false), "Moves the save. The party stays as it is, to build yourself."),
                 ("Cancel", None, "Changes nothing."),
             ] {
                 if ui.button(text).on_hover_text(tip).clicked() {
@@ -338,7 +335,7 @@ fn ask(ui: &mut Ui, point: &Point, added: &Added, spoilers: bool) -> Option<Opti
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         egui::Grid::new("added").num_columns(2).striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
             for (title, text) in lines(added) {
-                ui.strong(title);
+                ui.label(title);
                 ui.add(egui::Label::new(text).wrap());
                 ui.end_row();
             }

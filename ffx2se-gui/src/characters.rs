@@ -160,7 +160,7 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
     if parts.iter().any(|p| p.total != p.stored) {
         ui.add_space(6.0);
         ui.label(RichText::new("The save has other totals than the game would work out.").color(REVIEW));
-        if ui.button("Use these totals").on_hover_text("Stores the totals shown here.").clicked() {
+        if ui.button("Use These Totals").on_hover_text("Stores the totals shown here.").clicked() {
             stats::recalculate(save, who)?;
         }
     }
@@ -309,20 +309,18 @@ fn master_owned(save: &mut Save, who: usize) -> Result<(), String> {
 /// Changes to all three at once.
 fn everyone(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let list: [(&str, &str, ForOne); 3] = [
-        ("Level 99", "Full HP and MP too. The experience follows.", highest_level),
-        ("Full HP and MP", "", heal),
+        ("Max Everyone's Level", "Level 99, with full HP and MP too. The experience follows.", highest_level),
+        ("Heal Everyone", "Full HP and MP.", heal),
         (
-            "Master Owned Dresspheres",
+            "Learn All for Everyone",
             "Everyone learns all abilities of the dresspheres that the party has.",
             master_owned,
         ),
     ];
     let mut picked = None;
-    widgets::drop_menu(ui, "Everyone", |ui| {
+    widgets::drop_menu(ui, "Actions", |ui| {
         for (text, tip, run) in list {
-            let r = ui.button(text);
-            let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
-            if r.clicked() {
+            if ui.button(text).on_hover_text(tip).clicked() {
                 picked = Some(run);
                 ui.close();
             }

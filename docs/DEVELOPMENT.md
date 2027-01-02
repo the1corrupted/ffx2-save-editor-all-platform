@@ -111,6 +111,31 @@ address, or open Raw bytes at the bottom of a screen for all of them.
 * What can't be seen again at a glance asks first, through `widgets::confirm`: clearing a bag, going back in the story.
 * Nothing may overlap in the smallest window, 900 x 600. A test draws every tab and looks.
 
+### One way for each thing
+
+These keep the app coherent. Follow them for everything new, and add to them when a case comes up that they don't cover.
+
+* One place for each value. Another screen may show it, or link to where it is edited, but never has a second field for it.
+  What the party owns is on the Items and Dresspheres tabs. A window edits what is done with it, such as the places of a
+  garment grid. A test looks for values that are in two places.
+* One order of buttons at the top right: Undo, Redo, Discard, Save, Help. Discard is for the changes of that window. In the main
+  window and in File Details it is Discard All, for the whole save. They are grey when there is nothing to take back or to save.
+* One wording for changing many at once. Get All adds what is lacking, Max All raises numbers to their highest, Learn All is
+  for abilities, and Mark All as … is for ticks. With a search or filter on, it is Mark Listed as …, and only changes those.
+* An Actions menu from three such buttons on. One or two are plain buttons. Both stand at the top of the card that they
+  change, under its title.
+* Explanations go into a (?) behind the name, with `widgets::hint` or `card_with_hint`. A line that is always visible is
+  for a warning, for a state, or for what someone must know first. Beside the title of a card there is only a count or a state.
+* What hasn't been tried in the game says so with `widgets::untried`, always in the same words.
+* A right click is only a shortcut. What it does is also behind something visible, such as a button or three dots. The
+  same goes for what shows only when pointed at.
+* In lists the name comes first and then the number. A field stands right of its name, a checkbox left of it.
+* Names that give the story away are hidden until Show spoilers is ticked. There is one such switch for the whole app,
+  `widgets::spoilers`, and each page that hides something has the box.
+* Capitals: Title Case for names, which are tabs, pages, cards, columns, fields, buttons and menu entries. Sentence case for
+  checkboxes, notes, questions and everything else that reads as a sentence. The two long buttons of the opening screen
+  are sentences too.
+
 ### Text sizes and emphasis
 
 Headings stand out by their size, not by a color: `widgets::heading` for a page or window, and `widgets::subheading`, a little
