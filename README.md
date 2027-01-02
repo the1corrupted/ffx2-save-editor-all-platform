@@ -15,19 +15,19 @@ Get the latest version from the
 
 * **Windows (64-bit):** download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
   your PC" the first time. Choose "More info", then "Run anyway".
-* **Linux (64-bit):** extract the `.tar.gz` and run `ffx2-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or
-  later). The command-line tool `ffx2-save-editor` is in there too.
+* **Linux (64-bit):** extract the `.tar.gz` and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or
+  later). The command-line tool `ffx2se-cli` is in there too.
 
 ## Build it yourself
 
-* `ffx2-gui`: the desktop app.
-* `ffx2-core`: everything that touches bytes, and the command-line tool `ffx2-save-editor`.
+* `ffx2se-gui`: the desktop app.
+* `ffx2se-core`: everything that touches bytes, and the command-line tool `ffx2se-cli`.
 
 ```
-cargo run --release -p ffx2-gui -- [save-file]
-cargo run --release -p ffx2-core -- info ffx2_001
-cargo run --release -p ffx2-core -- compare ffx2_001 ffx2_002
-cargo run --release -p ffx2-core -- new ffx2_010
+cargo run --release -p ffx2se-gui -- [save-file]
+cargo run --release -p ffx2se-core -- info ffx2_001
+cargo run --release -p ffx2se-core -- compare ffx2_001 ffx2_002
+cargo run --release -p ffx2se-core -- new ffx2_010
 cargo test
 ```
 

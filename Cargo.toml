@@ -1,12 +1,24 @@
 [workspace]
 resolver = "2"
-members = ["ffx2-core", "ffx2-gui"]
+members = ["ffx2se-core", "ffx2se-gui"]
+
+[workspace.lints]
+rust.unsafe_code = "forbid"
+# Tests may unwrap (clippy.toml).
+clippy.unwrap_used = "deny"
 
 [profile.release]
 opt-level = 3
 
-# Debug builds draw slowly without this.
+# Debug builds draw slowly without this, and the tests draw every screen.
 [profile.dev.package]
 egui = { opt-level = 2 }
 epaint = { opt-level = 2 }
 emath = { opt-level = 2 }
+# Text shaping and glyphs.
+glifo = { opt-level = 2 }
+harfrust = { opt-level = 2 }
+read-fonts = { opt-level = 2 }
+skrifa = { opt-level = 2 }
+vello_common = { opt-level = 2 }
+vello_cpu = { opt-level = 2 }

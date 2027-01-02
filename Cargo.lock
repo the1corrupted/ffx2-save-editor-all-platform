@@ -1057,18 +1057,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "ffx2-core"
+name = "ffx2se-core"
 version = "0.1.0"
 dependencies = [
  "zerocopy",
 ]
 
 [[package]]
-name = "ffx2-gui"
+name = "ffx2se-gui"
 version = "0.1.0"
 dependencies = [
  "eframe",
- "ffx2-core",
+ "ffx2se-core",
  "rfd",
  "winit",
 ]

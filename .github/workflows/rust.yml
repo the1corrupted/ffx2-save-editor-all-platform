@@ -10,8 +10,8 @@ on:
     branches: [ "main" ]
     tags: [ "v*" ]
     paths:
-      - "ffx2-core/**"
-      - "ffx2-gui/**"
+      - "ffx2se-core/**"
+      - "ffx2se-gui/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "tools/**"
@@ -20,8 +20,8 @@ on:
     branches: [ "main" ]
     # Keep in step with the list above.
     paths:
-      - "ffx2-core/**"
-      - "ffx2-gui/**"
+      - "ffx2se-core/**"
+      - "ffx2se-gui/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "tools/**"
@@ -94,12 +94,12 @@ jobs:
           ref="${GITHUB_REF_NAME//\//-}"
           if [ "${{ runner.os }}" = "Windows" ]; then
             # Windows gets the app alone, as one .exe. Its About box carries the licence and notices.
-            asset="ffx2-save-editor-${ref}-${{ matrix.name }}.exe"
-            cp target/release/ffx2-gui.exe "$asset"
+            asset="ffx2se-gui-${ref}-${{ matrix.name }}.exe"
+            cp target/release/ffx2se-gui.exe "$asset"
           else
-            dir="ffx2-save-editor-${ref}-${{ matrix.name }}"
+            dir="ffx2se-${ref}-${{ matrix.name }}"
             mkdir "$dir"
-            cp target/release/ffx2-gui target/release/ffx2-save-editor "$dir/"
+            cp target/release/ffx2se-gui target/release/ffx2se-cli "$dir/"
             cp README.md LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt "$dir/"
             asset="$dir.tar.gz"
             tar -czf "$asset" "$dir"

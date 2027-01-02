@@ -8,7 +8,7 @@ The first release of FFX-2 Save Editor, a save editor for *Final Fantasy X-2* fr
 There is nothing to install.
 
 * **Windows (64-bit):** the `.exe`. It isn't code-signed, so Windows may show "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
-* **Linux (64-bit):** the `.tar.gz`. Extract it and run `ffx2-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later). The command-line tool `ffx2-save-editor` is in there too.
+* **Linux (64-bit):** the `.tar.gz`. Extract it and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later). The command-line tool `ffx2se-cli` is in there too.
 
 ## What it can do
 
@@ -29,4 +29,4 @@ There is nothing to install.
 
 Close the game before you edit. If Steam Cloud reports a conflict afterwards, keep the local files.
 
-The Help button explains every tab. You can also [read it here](https://github.com/the1corrupted/ffx2-save-editor-all-platform/blob/main/ffx2-gui/src/help.md).
+The Help button explains every tab. You can also [read it here](https://github.com/the1corrupted/ffx2-save-editor-all-platform/blob/main/ffx2se-gui/src/help.md).

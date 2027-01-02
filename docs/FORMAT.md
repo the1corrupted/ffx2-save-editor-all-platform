@@ -1,6 +1,6 @@
 # The FFX-2 save format
 
-What `ffx2-core` knows about saves of *Final Fantasy X-2 HD Remaster*, and how sure each part is.
+What `ffx2se-core` knows about saves of *Final Fantasy X-2 HD Remaster*, and how sure each part is.
 
 ## Files
 

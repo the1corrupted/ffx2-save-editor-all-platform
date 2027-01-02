@@ -1,14 +1,14 @@
 # Releases
 
 GitHub Actions (`.github/workflows/rust.yml`) runs the tests and builds release binaries for pushes
-to `main` and pull requests that change code: `ffx2-core/`, `ffx2-gui/`, `Cargo.toml`, `Cargo.lock`,
+to `main` and pull requests that change code: `ffx2se-core/`, `ffx2se-gui/`, `Cargo.toml`, `Cargo.lock`,
 `tools/` or the workflow itself. README, licence and other doc-only changes skip it. Version tags always build,
 and *Run workflow* on the Actions tab builds on demand. Builds from pushes and pull requests can be
 downloaded from the "Artifacts" section of the workflow run.
 
-* Windows: `ffx2-save-editor-<version>-windows-x86_64.exe`, the GUI only, built with MSVC and the C
+* Windows: `ffx2se-gui-<version>-windows-x86_64.exe`, the GUI only, built with MSVC and the C
   runtime linked statically.
-* Linux: `ffx2-save-editor-<version>-linux-x86_64.tar.gz` with both binaries, the README and the
+* Linux: `ffx2se-<version>-linux-x86_64.tar.gz` with both binaries, the README and the
   licence files, built on Ubuntu 22.04 (so it needs glibc 2.35 or newer).
 * `THIRD_PARTY_LICENSES.txt`: the library and font licences, also in the Linux archive. Made by
   `tools/gen_licenses.py` with [cargo-about](https://github.com/EmbarkStudios/cargo-about). The build

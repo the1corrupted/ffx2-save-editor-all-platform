@@ -5,7 +5,7 @@ Apache License, Version 2.0, in [`LICENSE`](LICENSE). That license does not exte
 
 ## ffxx2-save-tool (MIT)
 
-The save layout, most field offsets and the two sample saves in `ffx2-core/tests/fixtures` come from
+The save layout, most field offsets and the two sample saves in `ffx2se-core/tests/fixtures` come from
 [p4thw4yz/ffxx2-save-tool](https://github.com/p4thw4yz/ffxx2-save-tool).
 
 > MIT License. Copyright (c) 2026 p4thw4yz
