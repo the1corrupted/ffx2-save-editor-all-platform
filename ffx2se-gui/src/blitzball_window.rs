@@ -74,7 +74,7 @@ fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                 let most = blitzball::most_points(save);
                 ui.label("Command Points");
                 let mut points = blitzball::points(save);
-                if ui.add(DragValue::new(&mut points).range(0..=most).update_while_editing(false)).changed() {
+                if ui.add(DragValue::new(&mut points).range(0..=most).clamp_existing_to_range(false).update_while_editing(false)).changed() {
                     blitzball::set_points(save, points)?;
                 }
                 ui.label(RichText::new(format!("of {most} at this team level")).color(MUTED));
@@ -84,7 +84,7 @@ fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                 widgets::cell_with_hint(ui, 100.0, "Wins", Some(about));
                 let old = blitzball::wins(save);
                 let mut wins = old;
-                let field = DragValue::new(&mut wins).range(0..=blitzball::TOP_WINS).update_while_editing(false);
+                let field = DragValue::new(&mut wins).range(0..=blitzball::TOP_WINS).clamp_existing_to_range(false).update_while_editing(false);
                 ui.add(field);
                 if wins != old {
                     blitzball::set_wins(save, wins)?;
@@ -219,7 +219,7 @@ fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
                 let old = blitzball::condition(save, id);
                 let mut c = old;
                 let number = |ui: &mut Ui, n: &mut u8, top: u8| {
-                    ui.add(DragValue::new(n).range(0..=top).update_while_editing(false));
+                    ui.add(DragValue::new(n).range(0..=top).clamp_existing_to_range(false).update_while_editing(false));
                 };
                 number(ui, &mut c.fatigue, blitzball::TOP_FATIGUE);
                 number(ui, &mut c.matches_out, 10);
@@ -271,7 +271,12 @@ fn attribute(ui: &mut Ui, save: &mut Save, id: u8, a: Attribute) -> Result<(), S
             if raised {
                 ui.visuals_mut().override_text_color = Some(OK);
             }
-            ui.add(DragValue::new(&mut now).range(0..=most.max(old)).update_while_editing(false))
+            ui.add(
+                DragValue::new(&mut now)
+                    .range(0..=most.max(old))
+                    .clamp_existing_to_range(false)
+                    .update_while_editing(false),
+            )
         })
         .inner;
     let extra = if raised { ", with intensive training" } else { "" };

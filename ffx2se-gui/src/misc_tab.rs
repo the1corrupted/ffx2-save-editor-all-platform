@@ -133,7 +133,10 @@ pub fn field_rows(
                 }
                 Value::Float(v) => {
                     let mut n = v;
-                    let field = egui::DragValue::new(&mut n).range(f32::MIN..=f32::MAX).update_while_editing(false);
+                    let field = egui::DragValue::new(&mut n)
+                        .range(f32::MIN..=f32::MAX)
+                        .clamp_existing_to_range(false)
+                        .update_while_editing(false);
                     if ui.add(field).on_hover_text(tip).changed() && n != v {
                         f.write(save, Value::Float(n))?;
                     }

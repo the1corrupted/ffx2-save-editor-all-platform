@@ -29,10 +29,12 @@ Version 0.1.1 makes the editor easier to read and use, and adds to creatures, wa
 
 * A pop-up when you open the game's autosave, which offers to go on under another name.
 * Warnings for creatures, blitzball, Sphere Break coins, trap pods, the chocobo ranch and the Experiment.
+* Programs and other files that aren't saves are refused, even when they have the size of one. Damaged saves still open.
 * The editor asks before it clears a list or skips back in the story.
 
 ### Fixed
 
+* Looking at a number above its limit, as in a damaged save, no longer lowers it. Only an edit does.
 * New games now match what the game itself writes at the first save sphere.
 * Auto-Build and the suggested items also work before the first save sphere.
 

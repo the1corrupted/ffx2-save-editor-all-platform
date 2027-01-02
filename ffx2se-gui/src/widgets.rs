@@ -308,7 +308,11 @@ pub fn offset_tip(off: usize, len: usize) -> String {
 /// Integer field. Returns the new value when the user changed it. A stored value above `max` can stay.
 pub fn number(ui: &mut Ui, value: u32, max: u32, tip: &str) -> Option<u32> {
     let mut v = value;
-    let field = egui::DragValue::new(&mut v).range(0..=max.max(value)).speed(1.0).update_while_editing(false);
+    let field = egui::DragValue::new(&mut v)
+        .range(0..=max.max(value))
+        .clamp_existing_to_range(false)
+        .speed(1.0)
+        .update_while_editing(false);
     let field =
         field.custom_formatter(|n, _| grouped(n as u32)).custom_parser(|s| s.replace([',', ' '], "").parse().ok());
     let r = ui.add(field).on_hover_text(format!("{tip}\nmax {}", grouped(max)));

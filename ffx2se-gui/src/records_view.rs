@@ -51,7 +51,7 @@ pub fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<()
                 Some(f) => {
                     let mut n = now;
                     let most = f.valid.1.min(99_999);
-                    if ui.add(egui::DragValue::new(&mut n).range(0..=most)).changed() {
+                    if ui.add(egui::DragValue::new(&mut n).range(0..=most).clamp_existing_to_range(false)).changed() {
                         f.write_as_game_reads(save, n)?;
                     }
                 }

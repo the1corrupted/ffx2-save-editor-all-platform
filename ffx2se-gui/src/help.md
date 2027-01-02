@@ -6,7 +6,7 @@ No save changed by this editor has been loaded in the game yet. Work on a copy, 
 
 - Open detected saves folder goes straight to the game's saves. The button only shows if the editor found that folder.
 - You can also drop a file on the window, except on Linux with Wayland.
-- If the editor says that the checksum is wrong, the file may be damaged. You can still open it.
+- If the editor says that the checksum is wrong, the file may be damaged. You can still open it, unless nothing in it looks like a save.
 
 ## Saving
 

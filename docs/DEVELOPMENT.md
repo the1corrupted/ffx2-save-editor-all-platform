@@ -86,6 +86,9 @@ Write tests only for:
 Looks, wording, names and plain lists of data get none. Check those by eye. Test one rule once, with a table of cases if it
 has many.
 
+Two tests take random files and damaged saves, which are new in each run. If one fails, it prints a seed, and
+`FFX2SE_SEED=… cargo test` repeats it.
+
 A few tests of the app draw it without a window, click a button, and read what is on screen.
 
 ### README screenshots
@@ -173,7 +176,11 @@ Rows with a `place` that nothing else uses are names from Fahrenheit alone. They
 
 `fields.rs` turns rows into numbers to show and edit, and keeps the load screen's copies equal. What belongs together has
 functions of its own, such as `inventory` or `garment_grids`, and both the app and the command-line tool call those. Opening a
-file, or drawing it, never changes a value.
+file, or drawing it, never changes a value. So each `DragValue` with a range has `.clamp_existing_to_range(false)`, or it would
+lower a number that is above its limit just by showing it.
+
+`format.rs` opens a file of the right size if the number of scenes is right or two of the three wear a dressphere that exists.
+A wrong checksum is only a warning, so a damaged save opens, but a program or random data doesn't.
 
 ### Warnings
 

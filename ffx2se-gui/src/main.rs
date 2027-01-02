@@ -400,6 +400,11 @@ mod tests {
         app.save();
         assert_eq!(app.ask, Some(Ask::Changed(Write::Save)));
         assert!(std::fs::read(folder.save()).unwrap() == SWITCH && app.unsaved());
+        // Neither is anything else that has taken its place.
+        app.ask = None;
+        std::fs::write(folder.save(), "MZ").unwrap();
+        app.save();
+        assert_eq!(app.ask, Some(Ask::Changed(Write::Save)));
         // Its own last save is no such change, and neither is a file that is gone.
         app.ask = None;
         std::fs::write(folder.save(), PC).unwrap();
@@ -792,5 +797,180 @@ mod tests {
         files::tests::save_as_to(&mut app, &auto);
         click_text(&mut app, &ctx, "Replace the Autosave");
         assert!(app.ask.is_none() && !app.unsaved() && warned(&mut app));
+    }
+
+    /// Random numbers that are new in each run. A failure prints the seed. `FFX2SE_SEED=… cargo test` repeats it.
+    struct Random(u64);
+
+    impl Random {
+        fn new() -> Random {
+            let now = || std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos() as u64;
+            let seed = std::env::var("FFX2SE_SEED").map_or_else(|_| now(), |s| s.parse().unwrap());
+            println!("FFX2SE_SEED={seed}");
+            Random(seed)
+        }
+
+        /// The next one of SplitMix64.
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        }
+
+        fn below(&mut self, n: usize) -> usize {
+            (self.next() % n as u64) as usize
+        }
+
+        fn bytes(&mut self, len: usize) -> Vec<u8> {
+            (0..len).map(|_| self.next() as u8).collect()
+        }
+    }
+
+    #[test]
+    fn what_is_no_save_is_refused_and_left_alone() {
+        let mut random = Random::new();
+        // This test is a real program, an exe on Windows.
+        let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        let mut files = vec![program.clone(), vec![], vec![0; PC.len()], vec![0xFF; SWITCH.len()]];
+        for len in [PC.len(), SWITCH.len(), PC.len() - 1, SWITCH.len() + 1, 26880, random.below(300_000)] {
+            files.push(program[..len].to_vec());
+            files.push(random.bytes(len));
+            files.push([b"MZ", &random.bytes(len)[..]].concat()[..len].to_vec());
+        }
+        let (good, bad) = (Folder::new("good", PC), Folder::new("bad", b""));
+        let mut app = App::default();
+        app.open(&good.save());
+        set_gil(&mut app, 5);
+        for raw in files {
+            std::fs::write(bad.save(), &raw).unwrap();
+            app.open(&bad.save());
+            let what = format!("{} bytes, {:02X?}: {}", raw.len(), &raw[..raw.len().min(8)], app.status);
+            assert!(app.status.starts_with("Could not open"), "{what}");
+            assert!(
+                !raw.starts_with(b"MZ") && !raw.starts_with(b"\x7FELF") || app.status.contains("program"),
+                "{what}"
+            );
+            assert!(app.session.as_ref().unwrap().path == good.save() && gil(&app) == 5, "{what}");
+            compare_window::tests::choose(&mut app.compare, &bad.save());
+            assert!(compare_window::tests::error(&app.compare).is_some(), "{what}");
+            assert!(std::fs::read(bad.save()).unwrap() == raw, "{what}");
+        }
+        app.open(&bad.0);
+        assert!(app.status.starts_with("Could not open"), "a folder: {}", app.status);
+    }
+
+    /// Looking never changes the save, whatever is in it.
+    fn look(app: &mut App, ctx: &egui::Context) {
+        texts(app, ctx);
+        let s = app.session.as_ref().unwrap();
+        assert!(!app.unsaved(), "{}", ffx2se_core::changes::between(&s.saved, &s.file.save).join("\n"));
+    }
+
+    /// Look at every page of every tab and window.
+    fn look_at_everything(app: &mut App, ctx: &egui::Context) {
+        let pages: [(Tab, &[&str]); 5] = [
+            (Tab::Characters, &[]),
+            (Tab::Items, &["Sphere Break Coins", "Trap Pods"]),
+            (Tab::Dresspheres, &[]),
+            (
+                Tab::Story,
+                &["Story Paths", "Side Content", "Goals", "Chests", "Monsters", "People", "Fiend Tales", "Events"],
+            ),
+            (Tab::Misc, &["Minigames", "Settings", "Advanced"]),
+        ];
+        for (tab, pages) in pages {
+            println!("{tab:?}");
+            app.tab = Some(tab);
+            look(app, ctx);
+            for page in pages {
+                println!("  {page}");
+                click_text(app, ctx, page);
+                look(app, ctx);
+            }
+        }
+        app.tab = Some(Tab::Characters);
+        for who in 0..3 {
+            app.character = who;
+            look(app, ctx);
+        }
+        for window in
+            [Window::Grids, Window::Blitzball, Window::Creatures, Window::Chapters, Window::Unmapped, Window::Details]
+        {
+            println!("{window:?}");
+            pop_out::open(ctx, pop_out::Open::Window(window));
+            look(app, ctx);
+            if window == Window::Grids {
+                for grid in 0..64 {
+                    pop_out::open(ctx, pop_out::Open::Grid(grid));
+                    draw(app, ctx, vec![]);
+                }
+                for (who, sphere) in (0..3).flat_map(|w| ffx2se_core::abilities::spheres(w).map(move |s| (w, s))) {
+                    pop_out::open(ctx, pop_out::Open::Sphere(who, sphere));
+                    draw(app, ctx, vec![]);
+                }
+            }
+            if window == Window::Creatures {
+                for slot in 0..ffx2se_core::creatures::SLOTS {
+                    creatures_window::tests::pick(&mut app.creatures, slot);
+                    look(app, ctx);
+                }
+            }
+            if window == Window::Details {
+                // The page of the changes, and the one of the differences from another save.
+                app.show_unsaved();
+                look(app, ctx);
+                let other = app.session.as_ref().unwrap().path.with_file_name("other");
+                compare_window::tests::choose(&mut app.compare, &other);
+                look(app, ctx);
+                assert!(compare_window::tests::result(&app.compare).is_some());
+            }
+            pop_out::open(ctx, pop_out::Open::Window(window));
+            look(app, ctx);
+        }
+        assert_eq!(app.status, "");
+    }
+
+    #[test]
+    fn damaged_saves_can_be_looked_at_and_saved() {
+        let mut random = Random::new();
+        for (raw, other) in [(PC, SWITCH), (SWITCH, PC)] {
+            for damage in ["a few bytes", "one block", "everything"] {
+                println!("{} bytes, {damage}", raw.len());
+                let mut bad = raw.to_vec();
+                match damage {
+                    "a few bytes" => (0..500).for_each(|_| bad[random.below(raw.len())] = random.next() as u8),
+                    "one block" => {
+                        let (at, len) = (random.below(raw.len() / 2), raw.len() / 4);
+                        bad[at..at + len].copy_from_slice(&random.bytes(len));
+                    }
+                    _ => {
+                        // Only the number of scenes is left, or it would be refused.
+                        let scenes = raw.len() - PC.len() + 0x178;
+                        bad = random.bytes(raw.len());
+                        bad[scenes..scenes + 4].copy_from_slice(&raw[scenes..scenes + 4]);
+                    }
+                }
+                let folder = Folder::new("damaged", &bad);
+                std::fs::write(folder.0.join("other"), other).unwrap();
+                let mut app = App::default();
+                app.open(&folder.save());
+                assert_eq!(app.status, "");
+                assert!(app.warning_list().iter().any(|w| w.text.contains("checksum")));
+                let ctx = egui::Context::default();
+                startup::style(&ctx);
+                look_at_everything(&mut app, &ctx);
+                assert!(std::fs::read(folder.save()).unwrap() == bad);
+                app.accept_risks();
+                app.save();
+                assert!(app.ask.is_none() && app.status.starts_with("Saved"), "{}", app.status);
+                let saved = SaveFile::open(&folder.save()).unwrap();
+                assert!(matches!(saved.save.crc_status(), ffx2se_core::save::CrcStatus::Valid(_)));
+                assert!(std::fs::read(folder.0.join("save.bak")).unwrap() == bad);
+                app.open(&folder.save());
+                assert!(!app.warning_list().iter().any(|w| w.text.contains("checksum")));
+            }
+        }
     }
 }
