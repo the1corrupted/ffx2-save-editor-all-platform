@@ -4,7 +4,7 @@ Version 0.1.1 makes the editor easier to read and use, and adds to creatures, wa
 > **No save changed by this editor has been loaded in the game yet.** Work on a copy, change a little at a time, and keep your original. If you try one, please [say how it went](https://github.com/the1corrupted/ffx2-save-editor-all-platform/issues).
 
 > [!IMPORTANT]
-> **The programs have new names:** `ffx2-gui` is now `ffx2se-gui`, and `ffx2-cli` is now `ffx2se-cli`. Update shortcuts and scripts that use the old ones. `FFX2_RENDERER` is now `FFX2SE_RENDERER`.
+> **The programs have new names:** `ffx2-gui` is now `ffx2se-gui`, and the command-line tool `ffx2-save-editor` is now `ffx2se-cli`. Update shortcuts and scripts that use the old ones. `FFX2_RENDERER` is now `FFX2SE_RENDERER`.
 
 ## New in 0.1.1
 
