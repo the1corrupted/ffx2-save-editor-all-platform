@@ -1,130 +1,136 @@
 # FFX-2 Save Editor
 
-A save editor for *Final Fantasy X-2* (from *Final Fantasy X/X-2 HD Remaster*), in Rust. It is the sister of the
-[FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform).
+FFX-2 Save Editor (ffx2se) edits saves of *Final Fantasy X-2* from the *Final Fantasy X/X-2 HD Remaster*, on Windows and Linux. It is
+the sister of the [FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform).
 
-![The Characters tab](docs/screenshots/characters.png)
+* Edit characters, items, dresspheres, garment grids, creatures, blitzball and the choices of the story.
+* Move a save to another point of the story, or start a New Game+.
+* Make a new save, compare two saves, or convert a save between Steam and Switch.
 
-**Early version.** It reads and writes Steam and Switch saves with a correct checksum, but no edited save has been
-loaded in the game yet. Keep a copy of your saves. The editor also keeps the first original as `.bak`.
+![The Characters tab, with level, stats and equipment of Yuna, Rikku and Paine](docs/screenshots/characters.png)
+
+> [!IMPORTANT]
+> This is an early version. Copy your save somewhere safe before you edit it, and read the [known limits](#known-limits).
+
+## Credits
+
+The save layout and most addresses come from [ffxx2-save-tool](https://github.com/p4thw4yz/ffxx2-save-tool) by p4thw4yz, which
+credits [FFX2SaveEditor](https://github.com/Meth962/FFX2SaveEditor) by Meth962. Further names and the game's letters come from
+[Fahrenheit](https://github.com/EvelynTSMG/fahrenheit) by its contributors.
 
 ## Download
 
 Get the latest version from the
 [Releases page](https://github.com/the1corrupted/ffx2-save-editor-all-platform/releases). There is nothing to install.
 
-* **Windows (64-bit):** download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
+* Windows (64-bit): download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
   your PC" the first time. Choose "More info", then "Run anyway".
-* **Linux (64-bit):** extract the `.tar.gz` and run `ffx2-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or
-  later). The command-line tool `ffx2-save-editor` is in there too.
+* Linux (64-bit): extract the `.tar.gz` and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later).
 
-## Build it yourself
+If it doesn't open, see [Troubleshooting](#troubleshooting).
 
-* `ffx2-gui`: the desktop app.
-* `ffx2-core`: everything that touches bytes, and the command-line tool `ffx2-save-editor`.
+## Getting started
 
-```
-cargo run --release -p ffx2-gui -- [save-file]
-cargo run --release -p ffx2-core -- info ffx2_001
-cargo run --release -p ffx2-core -- compare ffx2_001 ffx2_002
-cargo run --release -p ffx2-core -- new ffx2_010
-cargo test
-```
+1. Close the game and copy your save.
+2. Choose "Open detected saves folder", or Open. No save yet? Make a new one there.
+3. Make your changes. Point at almost anything for an explanation.
+4. Save with Ctrl+S. The first time, the original is kept beside it as a `.bak` file.
 
-On Linux the app needs the usual X11 or Wayland libraries (for example `libxkbcommon-x11-0`, `libgl1`).
+The Help button explains every tab and window. You can also [read it here](ffx2se-gui/src/help.md).
 
-**Help** in the app explains each tab and window. The command-line tool lists its commands when it is run without arguments.
+## What it can do
 
-[`docs/FORMAT.md`](docs/FORMAT.md) describes the save format and how each part was checked.
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) credits the projects this builds on.
-[`docs/RELEASING.md`](docs/RELEASING.md) says how a release is made.
+| | | |
+| --- | --- | --- |
+| [![The opening screen](docs/screenshots/opening_screen.png)](docs/screenshots/opening_screen.png) | [![Items, accessories and key items](docs/screenshots/items.png)](docs/screenshots/items.png) | [![The Garment Grid window](docs/screenshots/garment_grid.png)](docs/screenshots/garment_grid.png) |
+| [![Story paths](docs/screenshots/story_paths.png)](docs/screenshots/story_paths.png) | [![Chapter Skip](docs/screenshots/chapter_skip.png)](docs/screenshots/chapter_skip.png) | [![Blitzball](docs/screenshots/blitzball.png)](docs/screenshots/blitzball.png) |
+| [![Minigames](docs/screenshots/misc.png)](docs/screenshots/misc.png) | [![The list of warnings](docs/screenshots/warnings.png)](docs/screenshots/warnings.png) | [![Help](docs/screenshots/help.png)](docs/screenshots/help.png) |
 
-## Warnings
+### Edit your save
 
-The ⚠ at the right end of the open save's row lists everything the editor finds odd, each with a **Fix**. A click on the text
-shows the value, and undo takes a fix back.
+* Characters: level, experience, stats, dressphere, garment grid, accessories and the party order.
+* Items: items, accessories, key items, Al Bhed primers and Sphere Break coins. Add ready-made sets, or only what you lack.
+* Dresspheres: how many you have, what is on each garment grid, who wears it, and the abilities of each dressphere.
+* Story: the scenes that count toward completion, the choices that decide how each place ends, treasure chests, and what can be
+  missed. Spoilers stay hidden until you ask for them.
+* Creatures: the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
+  that no trap catches, or release one.
+* Blitzball: the party's team, its players and contracts, wins and prizes.
+* Misc: gil, play time, the faction, settings, the chocobo ranch and the other minigames.
 
-* **Yellow** can break something in the game: a dressphere that isn't on the garment grid, more HP than the maximum, a chapter
-  that the story progress doesn't belong to. Saving asks first if there are any.
-* **Grey** is fine, but not something the game gives: points for the abilities of a dressphere the party doesn't have, a
-  permanent bonus, Al Bhed primers out of order.
+### Change where you are
 
-![The warnings](docs/screenshots/warnings.png)
+* Chapter Skip: go forward or back to one of 152 points of the story. You keep the party, its items and its gil. If the
+  party is behind, Auto-Build catches it up, and never takes anything away.
+* New Game+: start the story over in a copy of your save.
+* New game: a new Steam save at the first place where the game lets you save.
 
-`docs/FORMAT.md` has [the limits and how each is known](docs/FORMAT.md#limits).
+### Stay safe
 
-## Story paths
+* Undo and redo: every change can be taken back, and each window has a Discard for its own changes. Discard All
+  takes back everything.
+* Warnings: the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
+  if the file changed since you opened it.
+* Details: see what you have changed, and compare the save with another one.
 
-**Story paths** on the Story tab shows which choices decide how the story of each place ends, and the last chapter in which
-each can be made. Changing a choice also changes a result that is recorded already, in every place that hangs on it.
-**Side content** is apart: it lists what can be missed, with progress such as "9 of 10", but never decides a story path.
+## Known limits
 
-**Goals** lists the counts that give something once they are high enough, such as the best score in the Gunner's Gauntlet
-or the runs at the lightning towers, with what each gives and what was given already. **Chests** has the treasure chests
-of each place and chapter, and which were opened. **Monsters** and **People** are the
-lists that Shinra's computer on the airship keeps, and **Fiend tales** the 184 stories of the Creature Creator.
-
-Some counts have pages of their own: Sphere Break coins and trap pods on the Items tab, the chocobo ranch and the machina
-assemblies on the Misc tab. **Blitzball…** there opens a window for the party's team, once the game has set blitzball up:
-attributes with the limit of each player, contracts, special shots, teamwork, command points, wins and prizes. Players
-without a team can be signed, and others released. **Creatures…** opens one for the eight creatures the party can have:
-level, stats, abilities, and adding a new one.
-
-What the steps are stays hidden until you tick **Show spoilers**. The rules come from the game's scripts. How a changed save
-plays on is untested.
-
-![The story paths, without spoilers](docs/screenshots/story-paths.png)
-
-## Garment Grid Editor
-
-A window of its own, opened from the Dresspheres tab. One page has the garment grids: the dresspheres on each, who wears it
-and what it does. The other has the abilities of each dressphere in tiers, so you see what needs what. Learning an ability
-brings what it needs, and forgetting one takes what needs it.
-
-![The Garment Grid Editor](docs/screenshots/garment-grid.png)
-
-## Chapter Skip and Auto-Build
-
-**Chapter Skip** moves a save to one of 152 points of the story, forward or back. The points come from one playthrough by the
-developers. The party, its items and its gil stay.
-
-**Auto-Build** then catches the party up to what the developers had there: levels, ability points, gil, healing items,
-dresspheres and garment grids. The points go to what guides advise first. It only adds, never takes away, and shows what it
-would add before you choose.
-
-![Chapter Skip](docs/screenshots/chapter-skip.png)
-
-## New saves
-
-**New** makes a new file and never replaces one. **New game** is a save at the first place where the game lets you save, put
-together from known values. **New Game Plus from this save** is a copy that is back at the start. What stays and what goes is
-as guides describe it, not checked in the game.
-
-## File details
-
-**Details…** lists the unsaved changes, where each line can be taken back, and compares the open file with another save. Single
-things, such as an item or an ability, can be copied over from it. The other file is never changed.
-
-This is also the way to find out what an unknown value does: save in the game, do one thing, save in another slot, and
-compare the two. **Unmapped values** are the parts of the save the editor has no field for, with their address. The names under
-"Someone has an idea" are leads from Fahrenheit that no pair of saves has confirmed yet. First compare two saves with nothing
-done in between: what differs there, such as play time, is noise in every other pair. The Misc tab has a window to change
-unmapped values, for experiments.
+* No save changed by this editor has been loaded in the game yet, as far as we know. If you try one, please
+  [say how it went](https://github.com/the1corrupted/ffx2-save-editor-all-platform/issues).
+* What New Game+ keeps follows guides, not the game itself.
+* Only Steam and Switch saves are supported. Switch exports haven't been tried on a console.
+* FFX saves need the [FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform).
 
 ## Where are my saves?
 
-The Steam version keeps them in your Documents folder, under
-`SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2`, as `ffx2_000`, `ffx2_001` and so on. On Linux and Steam Deck
-that Documents folder is
-`~/.local/share/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents`.
+The editor looks in these places for you. Saves are named `ffx2_000`, `ffx2_001` and so on, without an extension.
 
-Close the game before you edit. If Steam Cloud reports a conflict afterwards, keep the local files.
+| Setup | Folder |
+|-------|--------|
+| Windows | `%USERPROFILE%\Documents\SQUARE ENIX\FINAL FANTASY X&X-2 HD Remaster\FINAL FANTASY X-2` |
+| Windows, Documents moved to OneDrive | `%USERPROFILE%\OneDrive\Documents\SQUARE ENIX\FINAL FANTASY X&X-2 HD Remaster\FINAL FANTASY X-2` |
+| Linux / Steam Deck (Proton) | `~/.local/share/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
+| Linux, Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/data/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
+
+* Autosave: `ffx2_000` is the game's own, and the game can overwrite it. The editor offers to save it under another name.
+* Steam Cloud: if Steam reports a conflict after you edit, keep the local files.
+* Another Steam library or an SD card: the editor looks there too, in `steamapps/compatdata/359870`.
+* Hidden folders on Linux: `.local` and `.var` are hidden. Ctrl+H shows them in most file managers.
+
+## Converting between platforms
+
+Export writes a copy for the other platform, Steam or Switch, and leaves the open file alone.
+
+## Troubleshooting
+
+* The app doesn't open: it needs Direct3D 12, Vulkan or OpenGL. Set `FFX2SE_RENDERER=glow` (OpenGL) or `FFX2SE_RENDERER=wgpu` to
+  choose one. The error is also in `ffx2se-gui-error.log` in your temp folder (`%TEMP%` on Windows, usually `/tmp` on Linux).
+* Linux, missing libraries: install the usual X11 and Wayland ones, such as `libxkbcommon-x11-0` and `libgl1`.
+* Linux, dropping a file does nothing: that doesn't work on Wayland. Use Open, or start the editor through X11 with
+  `WAYLAND_DISPLAY= ./ffx2se-gui`.
+
+## Command-line tool
+
+The Linux download includes `ffx2se-cli`. Run it without arguments for all of its commands:
+
+    ffx2se-cli info ffx2_001                 # platform, checksum, party and progress
+    ffx2se-cli compare ffx2_001 ffx2_002     # everything that differs
+    ffx2se-cli set ffx2_001 gil 50000
+    ffx2se-cli skip ffx2_001 32 build -o ffx2_101
+    ffx2se-cli convert ffx2_001 switch -o ffx2_main_001
+    ffx2se-cli new ffx2_010
+
+A change is written to the file itself and the original kept as `.bak`, unless `-o` names another file.
+
+## Building from source
+
+See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ## License
 
 Copyright 2026 the1corrupted
 
 FFX-2 Save Editor is licensed under the [Apache License, Version 2.0](LICENSE). Contributions are accepted under the same
-license.
+license. Some parts come from other projects and keep their own terms, listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Some parts come from other projects and keep their own terms. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them.
+This is an unofficial tool, not affiliated with or endorsed by Square Enix.

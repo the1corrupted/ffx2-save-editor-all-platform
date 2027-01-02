@@ -67,7 +67,7 @@ def add(lid, title, text, names):
 
 
 for l in licenses:
-    names = {u["crate"]["name"] for u in l["used_by"]} - {"ffx2-core", "ffx2-gui"}
+    names = {u["crate"]["name"] for u in l["used_by"]} - {"ffx2se-core", "ffx2se-gui"}
     if l["id"] in NO_NOTICE or not names:
         continue
     add(l["id"], l["name"], l["text"], names)
