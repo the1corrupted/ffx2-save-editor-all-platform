@@ -4,7 +4,9 @@ use crate::pop_out::{Look, Window};
 use crate::widgets::{self, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
-use ffx2se_core::creatures::{self, CHOICES, SLOTS, STAT_NAMES};
+use ffx2se_core::creatures::{self, CHOICES, LONGEST_NAME, SLOTS, STAT_NAMES};
+use ffx2se_core::inventory::{self, ACCESSORIES};
+use ffx2se_core::names::{self, GARMENT_GRIDS};
 use ffx2se_core::raw;
 use ffx2se_core::save::Save;
 
@@ -14,6 +16,12 @@ const LOOK: Look =
 pub struct State {
     pub open: bool,
     slot: usize,
+    /// The list of creatures to add is shown instead of the picked one.
+    adding: bool,
+    /// Asking whether to let the picked one go.
+    releasing: bool,
+    /// The new name while it is typed.
+    name: String,
     /// What to look for in the list of creatures to add.
     search: String,
     /// The number of the kind to add.
@@ -23,13 +31,22 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        State { open: false, slot: 0, search: String::new(), picked: None, level: 10 }
+        State {
+            open: false,
+            slot: 0,
+            adding: false,
+            releasing: false,
+            name: String::new(),
+            search: String::new(),
+            picked: None,
+            level: 10,
+        }
     }
 }
 
 impl State {
     pub fn show_slot(&mut self, slot: usize) {
-        self.slot = slot;
+        (self.slot, self.adding, self.releasing) = (slot, false, false);
     }
 }
 
@@ -53,29 +70,78 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let note = "Worked out from the game's tables and not tried in the game yet, so use Save As with a free slot.";
     ui.label(RichText::new(note).color(MUTED));
     ui.add_space(6.0);
-    let mut result = Ok(());
     egui::Panel::left("creature_list").exact_size(300.0).show(ui, |ui| {
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
             for slot in 0..SLOTS {
-                if widgets::list_row(ui, st.slot == slot, &title(save, slot)).clicked() {
-                    st.slot = slot;
+                if widgets::list_row(ui, st.slot == slot && !st.adding, &title(save, slot)).clicked() {
+                    st.show_slot(slot);
                 }
             }
             ui.add_space(12.0);
-            result = widgets::card(ui, "Add a creature", "", |ui| adding(ui, st, save));
+            let room = (0..SLOTS).any(|i| !creatures::taken(save, i));
+            let add = ui.add_enabled(room, egui::Button::new("Add a creature…"));
+            if add.on_disabled_hover_text("There is room for eight. Release one first.").clicked() {
+                st.adding = true;
+            }
         });
     });
-    result?;
+    if st.releasing {
+        release(ui, st, save)?;
+    }
     let frame = egui::Frame::new().inner_margin(egui::Margin { left: 10, ..Default::default() });
     let area = egui::ScrollArea::vertical().auto_shrink([false; 2]);
-    frame.show(ui, |ui| area.show(ui, |ui| creature(ui, st.slot, save)).inner).inner
+    frame
+        .show(ui, |ui| {
+            area.show(ui, |ui| {
+                if st.adding {
+                    widgets::card(ui, "Add a creature", "", |ui| adding(ui, st, save))
+                } else {
+                    creature(ui, st, save)
+                }
+            })
+            .inner
+        })
+        .inner
 }
 
+/// Its kind, and its name if that is another one that the editor can read.
 fn title(save: &Save, slot: usize) -> String {
     if !creatures::taken(save, slot) {
         return format!("{}  empty", slot + 1);
     }
-    format!("{}  {}, level {}", slot + 1, creatures::name(save, slot), creatures::level(save, slot))
+    format!("{}  {}, level {}", slot + 1, full_name(save, slot), creatures::level(save, slot))
+}
+
+/// A name from a save in another language comes out as a row of odd signs.
+fn is_readable(name: &str) -> bool {
+    name == "????" || name.chars().all(|c| c.is_alphanumeric() || " -.'!&".contains(c))
+}
+
+fn full_name(save: &Save, slot: usize) -> String {
+    let name = creatures::name(save, slot);
+    let readable = is_readable(&name);
+    match creatures::species(save, slot) {
+        Some(kind) if kind.name == name || !readable || name.is_empty() => kind.name.to_owned(),
+        Some(kind) => format!("{name} ({})", kind.name),
+        None => name,
+    }
+}
+
+fn release(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
+    let story = creatures::species(save, st.slot).is_some_and(|k| k.is_story_character());
+    let mut text = format!(
+        "This lets {} go for good, with its level, abilities and name. Its accessories go back to the bag. Undo brings it back.",
+        full_name(save, st.slot)
+    );
+    if story {
+        text += " Players report that somebody from the story can't be recruited again after that.";
+    }
+    let Some(yes) = widgets::confirm(ui.ctx(), &text, "Release") else { return Ok(()) };
+    st.releasing = false;
+    if yes {
+        creatures::release(save, st.slot)?;
+    }
+    Ok(())
 }
 
 fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
@@ -84,15 +150,29 @@ fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         widgets::nothing_matches(ui, &mut st.search);
     }
     let search = st.search.clone();
-    egui::ScrollArea::vertical().id_salt("kinds").max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
-        for kind in creatures::to_add().filter(|k| widgets::found(&search, &[k.name])) {
-            let text = format!("{}  ({})", kind.name, kind.size());
-            if widgets::list_row(ui, st.picked == Some(kind.id), &text).clicked() {
-                st.picked = Some(kind.id);
+    egui::ScrollArea::vertical()
+        .id_salt("kinds")
+        .max_height((ui.available_height() - 90.0).max(160.0))
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for kind in creatures::to_add().filter(|k| widgets::found(&search, &[k.name])) {
+                let name = if kind.name == "????" { "????, probably Tidus" } else { kind.name };
+                let what = match (kind.is_story_character(), kind.is_listed()) {
+                    (true, _) => ", from the story",
+                    (_, false) => ", not on the list of Shinra's computer",
+                    _ => "",
+                };
+                let text = format!("{name}  ({}{what})", kind.size());
+                if widgets::list_row(ui, st.picked == Some(kind.id), &text).clicked() {
+                    st.picked = Some(kind.id);
+                }
             }
-        }
-    });
+        });
     ui.add_space(4.0);
+    if st.picked.and_then(|id| creatures::to_add().find(|k| k.id == id)).is_some_and(|k| k.is_story_character()) {
+        let text = "The game may not notice that somebody from the story has joined this way.";
+        ui.label(RichText::new(text).color(MUTED));
+    }
     ui.horizontal(|ui| {
         ui.label("Level");
         ui.add(DragValue::new(&mut st.level).range(1..=99).update_while_editing(false));
@@ -101,7 +181,8 @@ fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         let add = add.on_hover_text("Joins like one that was just caught. Your trap pods stay.");
         if add.on_disabled_hover_text("Pick a kind first. There is room for eight creatures.").clicked() {
             if let Some(kind) = st.picked {
-                st.slot = creatures::add(save, kind, st.level)?;
+                let slot = creatures::add(save, kind, st.level)?;
+                st.show_slot(slot);
             }
         }
         Ok(())
@@ -109,10 +190,11 @@ fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     .inner
 }
 
-fn creature(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
+fn creature(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
+    let slot = st.slot;
     if !creatures::taken(save, slot) {
-        ui.heading("Nobody is here");
-        ui.label("Catch a creature in the game, or add one from the list on the left.");
+        ui.label(RichText::new("Nobody is here").heading().color(widgets::HEADING));
+        ui.label("Catch a creature in the game, or use Add a creature… on the left.");
         return Ok(());
     }
     let Some(kind) = creatures::species(save, slot) else {
@@ -120,12 +202,14 @@ fn creature(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
         ui.label("The editor doesn't know this kind of creature, so it leaves it alone.");
         return Ok(());
     };
-    let mut worn = creatures::worn(save, slot).join(", ");
-    if !worn.is_empty() {
-        worn = format!(", wears {worn}");
-    }
-    let title = format!("{}, size {}{worn}", kind.name, kind.size());
-    widgets::card(ui, &creatures::name(save, slot), &title, |ui| numbers(ui, slot, save))?;
+    let note = format!("size {}{}", kind.size(), if kind.is_story_character() { ", from the story" } else { "" });
+    widgets::card(ui, &full_name(save, slot), &note, |ui| {
+        named(ui, st, save)?;
+        ui.add_space(6.0);
+        numbers(ui, slot, save)
+    })?;
+    ui.add_space(10.0);
+    widgets::card(ui, "Equipment", "", |ui| equipment(ui, slot, save))?;
     ui.add_space(10.0);
     widgets::card(ui, "In use", "four commands and four auto-abilities", |ui| chosen(ui, slot, save))?;
     ui.add_space(10.0);
@@ -150,6 +234,96 @@ fn creature(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
         });
         result
     })
+}
+
+/// Its name, and the button to let it go.
+fn named(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
+    let slot = st.slot;
+    ui.horizontal(|ui| {
+        ui.label("Name");
+        let id = ui.scope_id().with(("creature name", slot));
+        // What is typed counts when the field is left, so that it is one step to undo.
+        if !ui.memory(|m| m.has_focus(id)) {
+            st.name = creatures::name(save, slot);
+        }
+        let r = ui.add(egui::TextEdit::singleline(&mut st.name).id(id).char_limit(LONGEST_NAME).desired_width(180.0));
+        let r =
+            r.on_hover_text(format!("Up to {LONGEST_NAME} letters, as long as the longest name that the game gives"));
+        let done = r.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+        if done && st.name != creatures::name(save, slot) {
+            creatures::rename(save, slot, &st.name)?;
+        }
+        let original = creatures::original_name(save, slot);
+        let can = !original.is_empty() && original != creatures::name(save, slot);
+        let b = ui.add_enabled(can, egui::Button::new("Original Name"));
+        if b.on_hover_text("The name it came with. The save keeps it.").clicked() {
+            creatures::restore_name(save, slot);
+        }
+        ui.add_space(12.0);
+        if ui.button("Release…").on_hover_text("Lets it go, to make room. Asks first.").clicked() {
+            st.releasing = true;
+        }
+        Ok::<(), String>(())
+    })
+    .inner?;
+    if !is_readable(&creatures::name(save, slot)) {
+        let text = "This name is in letters that the editor can't read. It stays as it is until you type another one.";
+        ui.label(RichText::new(text).color(MUTED));
+    }
+    Ok(())
+}
+
+fn equipment(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
+    let old = creatures::gear(save, slot);
+    let mut new = old;
+    let sphere = |i: usize| match i {
+        0 => "None".to_owned(),
+        i => names::worn_dressphere(0x5000 + i as u32).map_or_else(|| format!("{i:#X}"), str::to_owned),
+    };
+    let named = |list: &[&str], i: usize| list.get(i).map_or_else(|| format!("{i:#X}"), |n| (*n).to_owned());
+    let spheres: Vec<_> = creatures::dresspheres().filter(|&d| creatures::owned(save, d)).collect();
+    let grids: Vec<_> = (0..GARMENT_GRIDS.len()).filter(|&g| inventory::garment_grid(save, g) == Ok(true)).collect();
+    let bag = ACCESSORIES.list(save)?;
+    egui::Grid::new("creature equipment").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
+        ui.label("Dressphere");
+        let list = egui::ComboBox::from_id_salt("dressphere").selected_text(sphere(old.dressphere)).width(190.0);
+        list.show_ui(ui, |ui| {
+            for i in std::iter::once(0).chain(spheres) {
+                ui.selectable_value(&mut new.dressphere, i, sphere(i));
+            }
+        });
+        ui.label("Garment Grid");
+        let now = named(&GARMENT_GRIDS, old.garment_grid);
+        egui::ComboBox::from_id_salt("grid").selected_text(now).width(190.0).show_ui(ui, |ui| {
+            for i in grids {
+                ui.selectable_value(&mut new.garment_grid, i, GARMENT_GRIDS[i]);
+            }
+        });
+        ui.end_row();
+        for place in 0..2 {
+            ui.label(format!("Accessory {}", place + 1));
+            let now = old.accessories[place].map_or("None".into(), |i| named(ACCESSORIES.names, i));
+            egui::ComboBox::from_id_salt(("accessory", place)).selected_text(now).width(190.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut new.accessories[place], None, "None");
+                for (i, count) in &bag {
+                    let text = format!("{} ({count} in the bag)", ACCESSORIES.names[*i]);
+                    ui.selectable_value(&mut new.accessories[place], Some(*i), text);
+                }
+            });
+        }
+        ui.end_row();
+    });
+    let note = "Which of these the game allows for each creature is not known. Accessories come out of the bag, as they do for the \
+                girls.";
+    ui.label(RichText::new(note).color(MUTED));
+    if !creatures::grid_is_known(save, slot) {
+        let text = "What this garment grid adds to a creature is not known, so the game may work out other stats.";
+        ui.label(RichText::new(text).color(WARN));
+    }
+    if new != old {
+        creatures::set_gear(save, slot, new)?;
+    }
+    Ok(())
 }
 
 fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
@@ -191,7 +365,7 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
         }
     });
     result?;
-    if !creatures::agrees(save, slot) {
+    if creatures::grid_is_known(save, slot) && !creatures::agrees(save, slot) {
         let text = "These stats aren't what the game would work out from the level, so they stay as they are here.";
         ui.label(RichText::new(text).color(WARN));
     }
@@ -230,6 +404,10 @@ fn chosen(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    pub fn look_for(st: &mut State, name: &str) {
+        st.search = name.into();
+    }
 
     pub fn draw() -> impl FnMut(&mut Ui, &mut Save) {
         let mut st = State { open: true, ..State::default() };

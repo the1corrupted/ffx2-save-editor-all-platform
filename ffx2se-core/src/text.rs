@@ -29,6 +29,11 @@ pub fn decode(buf: &[u8], off: usize) -> String {
     text.map(|b| b.checked_sub(FIRST).and_then(|i| chars.get(i as usize)).copied().unwrap_or('?')).collect()
 }
 
+/// Whether the game has this letter.
+pub fn has(letter: char) -> bool {
+    CHARS.contains(letter)
+}
+
 /// Encode `s` for the game (no terminator). A character that the table has twice gets its first byte.
 pub fn encode(s: &str) -> Vec<u8> {
     let byte = |c| CHARS.chars().zip(FIRST..).find(|&(x, _)| x == c).map_or(UNKNOWN, |(_, b)| b);

@@ -148,7 +148,7 @@ pub struct Gear {
 }
 
 /// The index of a worn accessory in `names::ACCESSORIES`. 0 in the save is none.
-fn accessory_index(id: u16) -> Option<usize> {
+pub(crate) fn accessory_index(id: u16) -> Option<usize> {
     (id as usize).checked_sub(0x9000).filter(|&i| i < data::ACCESSORIES.len())
 }
 
@@ -359,6 +359,21 @@ pub fn accessory(save: &Save, who: usize, slot: usize) -> Option<usize> {
     accessory_index([c.accessory_1.get(), c.accessory_2.get()][slot])
 }
 
+/// Take one accessory out of the bag and put another back.
+pub(crate) fn swap_in_bag(save: &mut Save, back: Option<usize>, out: Option<usize>) -> Result<(), String> {
+    let bag: &Bag = &ACCESSORIES;
+    let owned = |save: &Save, i: usize| bag.list(save).map(|l| l.iter().find(|e| e.0 == i).map_or(0, |e| e.1));
+    if let Some(i) = out {
+        let count = owned(save, i)?.checked_sub(1).ok_or("the party has none to spare")?;
+        bag.set(save, i, count)?;
+    }
+    if let Some(i) = back {
+        let count = owned(save, i)?;
+        bag.set(save, i, (count + 1).min(99))?;
+    }
+    Ok(())
+}
+
 /// Put on an accessory that the party has to spare, or none. The bag doesn't count what is worn, so the old one goes
 /// back there and the new one leaves it.
 pub fn set_accessory(save: &mut Save, who: usize, slot: usize, index: Option<usize>) -> Result<(), String> {
@@ -366,17 +381,8 @@ pub fn set_accessory(save: &mut Save, who: usize, slot: usize, index: Option<usi
     if old == index {
         return Ok(());
     }
-    let bag: &Bag = &ACCESSORIES;
-    let owned = |save: &Save, i: usize| bag.list(save).map(|l| l.iter().find(|e| e.0 == i).map_or(0, |e| e.1));
     let mut new = save.clone();
-    if let Some(i) = index {
-        let count = owned(&new, i)?.checked_sub(1).ok_or("the party has none to spare")?;
-        bag.set(&mut new, i, count)?;
-    }
-    if let Some(i) = old {
-        let count = owned(&new, i)?;
-        bag.set(&mut new, i, (count + 1).min(99))?;
-    }
+    swap_in_bag(&mut new, old, index)?;
     let name = ["accessory_1", "accessory_2"][slot];
     change(&mut new, who, |save| write(save, who, name, index.map_or(0, |i| 0x9000 + i as u32)))?;
     *save = new;

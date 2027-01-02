@@ -649,13 +649,51 @@ mod tests {
     fn clicking_around_in_creatures_only_changes_creatures() {
         use ffx2se_core::creatures;
         let mut save = SaveFile::parse(PC).unwrap().save;
+        creatures::add(&mut save, 9, 10).unwrap();
         let old = save.clone();
-        click_all_over(&mut save, creatures_window::tests::draw());
-        assert!((0..creatures::SLOTS).filter(|&i| creatures::taken(&save, i)).all(|i| creatures::agrees(&save, i)));
-        let c = ffx2se_core::compare::compare(&old, &save).unwrap();
-        let titles: Vec<_> = c.known.iter().map(|g| g.title).collect();
-        assert_eq!(titles, ["Names", "Creatures"], "{}", c.text());
-        assert!(c.unmapped.is_empty(), "{}", c.text());
+        let mut states = vec![old.clone()];
+        let mut draw = creatures_window::tests::draw();
+        click_all_over(&mut save, |ui, save| {
+            draw(ui, save);
+            if states.last() != Some(save) {
+                states.push(save.clone());
+            }
+        });
+        assert!(states.len() > 5);
+        for save in states {
+            assert!((0..creatures::SLOTS).filter(|&i| creatures::taken(&save, i)).all(|i| creatures::agrees(&save, i)));
+            let c = ffx2se_core::compare::compare(&old, &save).unwrap();
+            assert!(c.known.iter().all(|g| ["Names", "Creatures"].contains(&g.title)), "{}", c.text());
+            assert!(c.unmapped.is_empty(), "{}", c.text());
+        }
+    }
+
+    #[test]
+    fn a_hidden_creature_joins_and_goes_again() {
+        use ffx2se_core::creatures;
+        let folder = Folder::new("kimahri", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        app.creatures.open = true;
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        let old = app.session.as_ref().unwrap().file.save.clone();
+        let save = |app: &App| app.session.as_ref().unwrap().file.save.clone();
+        click_text(&mut app, &ctx, "Add a creature…");
+        creatures_window::tests::look_for(&mut app.creatures, "kimahri");
+        click_text(&mut app, &ctx, "Kimahri  (S, from the story)");
+        click_text(&mut app, &ctx, "Add");
+        assert_eq!(creatures::name(&save(&app), 0), "Kimahri");
+        assert!(creatures::knows(&save(&app), 0, creatures::abilities(&save(&app), 0)[0]));
+        click_text(&mut app, &ctx, "Release…");
+        assert!(texts(&mut app, &ctx).contains("can't be recruited again"));
+        assert!(creatures::taken(&save(&app), 0), "it asks first");
+        click_text(&mut app, &ctx, "Release");
+        assert!(!creatures::taken(&save(&app), 0));
+        app.undo();
+        assert!(creatures::taken(&save(&app), 0), "one step to undo");
+        app.discard(Window::Creatures);
+        assert!(save(&app) == old, "{}", app.status);
     }
 
     #[test]

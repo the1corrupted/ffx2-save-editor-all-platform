@@ -117,6 +117,8 @@ fn each_edit_is_noticed_and_fixed() {
             Review,
             "Creature 1, Sallet: uses an",
         ),
+        (|s| one_creature(s, |c| c.garment_grid.set(61)), Review, "Creature 1, Sallet: wears something"),
+        (|s| one_creature(s, |c| c.dressphere.set(0x500F)), Review, "Creature 1, Sallet: wears something"),
         (|s| (team(s), s.blitzball_scout_level = 5).0, Review, "Blitzball: the scout level"),
         (|s| (team(s), s.blitzball_players[94].attributes[0] = 255).0, Review, "Blitzball: "),
         (|s| s.shown_gil.set(1), Review, "The load screen"),

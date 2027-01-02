@@ -101,6 +101,7 @@ pub enum Fix {
     CreatureStats(usize),
     CreatureHeal(usize),
     CreatureChoices(usize),
+    CreatureGear(usize),
     BlitzballWins,
     BlitzballLimits,
     Coins,
@@ -632,6 +633,7 @@ impl Fix {
                     creatures::clear_chosen(save, slot, automatic, place);
                 }
             }
+            Fix::CreatureGear(slot) => creatures::take_off_odd(save, slot)?,
             Fix::BlitzballWins => blitzball::set_wins(save, blitzball::wins(save))?,
             Fix::BlitzballLimits => {
                 for (id, a) in side_games::above_limit(save).collect::<Vec<_>>() {

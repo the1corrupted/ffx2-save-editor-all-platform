@@ -76,6 +76,13 @@ fn creature(save: &Save, slot: usize, out: &mut Vec<Problem>) {
             "Set both to the maximum",
         );
     }
+    let odd = creatures::odd_gear(save, slot);
+    if odd != creatures::gear(save, slot) {
+        let tip = "The dresspheres of creatures are those that the girls can wear outside of battle, and a creature wears what the \
+                   party has. Whether the game minds something else is not known.";
+        let text = format!("{who}: wears something that the game isn't known to allow");
+        review(text, tip, Fix::CreatureGear(slot), "Take off that dressphere, or go back to First Steps");
+    }
     let unknown = creatures::unknown_choices(save, slot).count();
     if unknown > 0 {
         let tip = "A creature can only use what it has learned.";

@@ -2,6 +2,7 @@ use super::*;
 use crate::compare::compare;
 use crate::copying::What;
 use crate::fixtures::{pc, switch};
+use crate::inventory::ACCESSORIES;
 
 const COYOTE: usize = 9;
 const FLAME_DRAGON: usize = 0x7A;
@@ -52,11 +53,69 @@ fn every_kind_can_be_added_and_levelled() {
             assert!(agrees(&s, slot) && u32::from(record(&s, slot).level) == level, "{}", kind.name);
         }
         let known = abilities(&s, slot);
+        assert!(!known.is_empty(), "{}", kind.name);
         assert!(known.iter().all(|&id| !ability_name(id).starts_with("An ability")), "{}", kind.name);
         count += 1;
     }
-    assert!(count > 100);
+    assert_eq!(count, 127 + 64, "those on the list of the airship, and the hidden ones");
     assert!(NAMES.is_sorted_by_key(|n| n.0) && SPECIES.is_sorted_by_key(|s| s.id));
+}
+
+/// Each of the additions on every kind, and back.
+#[test]
+fn every_kind_can_be_renamed_dressed_and_released() {
+    for kind in to_add() {
+        let old = switch();
+        let (mut s, slot) = with(kind.id, 20);
+        rename(&mut s, slot, " Kitty 2 ").unwrap();
+        assert_eq!((name(&s, slot), original_name(&s, slot)), ("Kitty 2".into(), kind.name.into()));
+        restore_name(&mut s, slot);
+        assert_eq!(name(&s, slot), kind.name);
+        ACCESSORIES.set(&mut s, 7, 1).unwrap();
+        let bag = ACCESSORIES.list(&s).unwrap();
+        let to = Gear { dressphere: 11, garment_grid: 61, accessories: [Some(7), None] };
+        set_gear(&mut s, slot, to).unwrap();
+        assert!(gear(&s, slot) == to && agrees(&s, slot), "{}", kind.name);
+        assert_eq!(ACCESSORIES.list(&s).unwrap().len(), bag.len() - 1, "it is taken out of the bag");
+        release(&mut s, slot).unwrap();
+        assert!(!taken(&s, slot) && s.extended_party == old.extended_party);
+        assert_eq!(ACCESSORIES.list(&s).unwrap(), bag);
+        assert_eq!(add(&mut s, kind.id, 20), Ok(slot), "the place is free again");
+    }
+}
+
+/// As the two saves from the start of a game have them, apart from a placeholder for the name in the one for Steam.
+#[test]
+fn a_place_that_was_released_is_like_one_never_used() {
+    for old in [pc(), switch()] {
+        let mut s = old.clone();
+        let slot = add(&mut s, COYOTE, 30).unwrap();
+        release(&mut s, slot).unwrap();
+        let names = parts(slot)[1].clone();
+        for r in parts(slot).into_iter().filter(|r| *r != names || old == switch()) {
+            let differ: Vec<_> = r.filter(|&i| s.bytes()[i] != old.bytes()[i]).collect();
+            let deaths = span!(guests).start + (FIRST + slot) * size_of::<Character>() + offset_of!(Character, deaths);
+            assert!(differ.iter().all(|i| (deaths..deaths + 4).contains(i)), "{differ:#x?}");
+        }
+    }
+}
+
+#[test]
+fn what_the_game_cant_have_is_refused() {
+    let (mut s, slot) = with(COYOTE, 3);
+    let old = s.clone();
+    for name in ["", "   ", "Seventeen letters", "Жук"] {
+        assert!(rename(&mut s, slot, name).is_err(), "{name}");
+    }
+    let now = gear(&s, slot);
+    assert!(set_gear(&mut s, slot, Gear { dressphere: 15, ..now }).is_err(), "a special one");
+    assert!(set_gear(&mut s, slot, Gear { garment_grid: 64, ..now }).is_err());
+    ACCESSORIES.set(&mut s, 9, 0).unwrap();
+    assert!(set_gear(&mut s, slot, Gear { accessories: [None, Some(9)], ..now }).is_err(), "none to spare");
+    assert!(release(&mut s, slot + 1).is_err() && s == old);
+    assert!(SPECIES.iter().all(|k| k.name.chars().count() <= LONGEST_NAME));
+    let people: Vec<_> = to_add().filter(|k| k.is_story_character()).map(|k| k.name).collect();
+    assert!(people.len() == 15 && people.contains(&"Kimahri") && !people.contains(&"Coyote"), "{people:?}");
 }
 
 #[test]

@@ -7,8 +7,10 @@ mod data;
 
 use crate::abilities;
 use crate::bestiary;
+use crate::inventory;
 use crate::layout::{span, Character, Creature};
 use crate::names;
+use crate::new_save;
 use crate::save::Save;
 use crate::stats::{self, Growth, MAX_LEVEL};
 use crate::text;
@@ -33,10 +35,18 @@ const NOBODY: u8 = 0xFF;
 const SPECIES_NUMBERS: u16 = 0x1000;
 /// Break HP Limit, and Total Limit Break.
 const BREAK_HP: [u16; 2] = [0x800B, 0x80A1];
-/// What a garment grid adds to Strength, Defense, Magic and Magic Defense of a creature, though not of the girls. The first is
-/// also what a creature without one has, and comes from the developers' saves. Abominable is from a player's. Guides say that
-/// others add something too, but not which.
-const GRID_EXTRA: [(u16, i64); 2] = [(0, 5), (61, 20)];
+/// What a garment grid adds to Strength, Defense, Magic and Magic Defense of a creature, though not of the girls. First Steps,
+/// which every new creature has, comes from the developers' saves, and the other two from a player's. Guides say that others add
+/// 10, but not which.
+const GRID_EXTRA: [(u16, i64); 3] = [(0, 5), (47, 0), (61, 20)];
+/// The kinds without abilities, which seem to be there only to fight against.
+const NOT_TO_ADD: [usize; 3] = [0x153, 0x16F, 0x170];
+/// People from the story. The game gives them for what the party does, not in traps.
+const STORY: Range<usize> = 0x134..0x149;
+/// The last two bytes of a name are something else.
+const NAME_ROOM: usize = 38;
+/// The longest name among those that the game itself gives to a creature, "Insect Matriarch".
+pub const LONGEST_NAME: usize = 16;
 /// What the game's tables say about an affinity, times this, is in the save.
 const AFFINITY: u16 = 16;
 
@@ -64,6 +74,16 @@ impl Species {
         }
     }
 
+    /// Whether it is somebody from the story.
+    pub fn is_story_character(&self) -> bool {
+        STORY.contains(&self.id)
+    }
+
+    /// Whether the computer on the airship lists it. The others are bosses and people.
+    pub fn is_listed(&self) -> bool {
+        bestiary::MONSTERS.iter().any(|m| m.id == self.id)
+    }
+
     /// The experience at which a level begins.
     fn begin(&self, level: u32) -> u32 {
         if level <= 1 {
@@ -74,9 +94,9 @@ impl Species {
     }
 }
 
-/// The kinds that can be added: the ones the computer on the airship lists as monsters.
+/// The kinds that can be added.
 pub fn to_add() -> impl Iterator<Item = &'static Species> {
-    SPECIES.iter().filter(|s| bestiary::MONSTERS.iter().any(|m| m.id == s.id))
+    SPECIES.iter().filter(|s| !NOT_TO_ADD.contains(&s.id))
 }
 
 /// The number of a creature that is there. It may be one that `SPECIES` doesn't have.
@@ -130,6 +150,133 @@ pub fn stats(save: &Save, slot: usize) -> [u32; 10] {
 /// The name the player gave it.
 pub fn name(save: &Save, slot: usize) -> String {
     text::decode(&save.names[name_index(slot)], 0)
+}
+
+/// The name it came with. It stays in the save when it gets another one.
+pub fn original_name(save: &Save, slot: usize) -> String {
+    text::decode(&save.default_names[name_index(slot)], 0)
+}
+
+/// Give it a name, in letters that the game has.
+pub fn rename(save: &mut Save, slot: usize, name: &str) -> Result<(), String> {
+    let name = name.trim();
+    if !taken(save, slot) {
+        return Err("there is no creature".into());
+    }
+    if name.is_empty() || name.chars().count() > LONGEST_NAME {
+        return Err(format!("a name has 1 to {LONGEST_NAME} letters"));
+    }
+    if let Some(c) = name.chars().find(|&c| !text::has(c)) {
+        return Err(format!("the game has no letter '{c}'"));
+    }
+    let bytes = text::encode(name);
+    let to = &mut save.names[name_index(slot)][..NAME_ROOM];
+    to.fill(0);
+    to[..bytes.len()].copy_from_slice(&bytes);
+    Ok(())
+}
+
+/// Give it back the name it came with. This also works in languages that the editor can't read.
+pub fn restore_name(save: &mut Save, slot: usize) {
+    save.names[name_index(slot)] = save.default_names[name_index(slot)];
+}
+
+/// What a creature can wear. Accessories are numbers in `names::ACCESSORIES`, the others as the save has them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Gear {
+    /// 0 for none.
+    pub dressphere: usize,
+    pub garment_grid: usize,
+    pub accessories: [Option<usize>; 2],
+}
+
+pub fn gear(save: &Save, slot: usize) -> Gear {
+    let c = record(save, slot);
+    Gear {
+        dressphere: usize::from(c.dressphere.get()).saturating_sub(0x5000),
+        garment_grid: c.garment_grid.get().into(),
+        accessories: [c.accessory_1, c.accessory_2].map(|id| stats::accessory_index(id.get())),
+    }
+}
+
+/// The dresspheres for creatures, by their number: all that the girls can wear outside of battle, under Yuna's numbers. The game's
+/// table of what a dressphere does for a creature has just these.
+pub fn dresspheres() -> impl Iterator<Item = usize> {
+    names::wearable_dresspheres(0).map(|id| id as usize - 0x5000)
+}
+
+/// What is left of its gear without a dressphere or a garment grid that the game isn't known to allow.
+pub fn odd_gear(save: &Save, slot: usize) -> Gear {
+    let now = gear(save, slot);
+    let sphere = now.dressphere == 0 || (dresspheres().any(|d| d == now.dressphere) && owned(save, now.dressphere));
+    let grid = now.garment_grid == 0 || inventory::garment_grid(save, now.garment_grid) == Ok(true);
+    Gear {
+        dressphere: if sphere { now.dressphere } else { 0 },
+        garment_grid: if grid { now.garment_grid } else { 0 },
+        ..now
+    }
+}
+
+/// Whether the party has this dressphere.
+pub fn owned(save: &Save, dressphere: usize) -> bool {
+    inventory::dressphere(save, dressphere).is_ok_and(|n| n > 0)
+}
+
+pub fn take_off_odd(save: &mut Save, slot: usize) -> Result<(), String> {
+    set_gear(save, slot, odd_gear(save, slot))
+}
+
+/// Dress a creature. As with the girls, accessories come out of the bag, and the old ones go back there. That the game does the
+/// same for creatures is a guess.
+pub fn set_gear(save: &mut Save, slot: usize, to: Gear) -> Result<(), String> {
+    known(save, slot)?;
+    let old = gear(save, slot);
+    if to.dressphere != 0 && to.dressphere != old.dressphere && !dresspheres().any(|d| d == to.dressphere) {
+        return Err("creatures can't wear that dressphere".into());
+    }
+    if to.garment_grid >= names::GARMENT_GRIDS.len() {
+        return Err("there is no such garment grid".into());
+    }
+    let mut new = save.clone();
+    for (back, out) in old.accessories.into_iter().zip(to.accessories).filter(|(a, b)| a != b) {
+        stats::swap_in_bag(&mut new, back, out)?;
+    }
+    change(&mut new, slot, |save| {
+        let c = record_mut(save, slot);
+        if to.dressphere != old.dressphere {
+            c.dressphere.set(0x5000 + to.dressphere as u16);
+            c.previous_dressphere = c.dressphere;
+        }
+        c.garment_grid.set(to.garment_grid as u16);
+        let id = |index: Option<usize>| index.map_or(0, |i| 0x9000 + i as u16);
+        if to.accessories[0] != old.accessories[0] {
+            c.accessory_1.set(id(to.accessories[0]));
+        }
+        if to.accessories[1] != old.accessories[1] {
+            c.accessory_2.set(id(to.accessories[1]));
+        }
+    });
+    *save = new;
+    Ok(())
+}
+
+/// Let a creature go. Its place is then as in a new game, and its accessories are back in the bag.
+pub fn release(save: &mut Save, slot: usize) -> Result<(), String> {
+    if !taken(save, slot) {
+        return Err("there is no creature".into());
+    }
+    let mut new = save.clone();
+    for accessory in gear(save, slot).accessories.into_iter().flatten() {
+        stats::swap_in_bag(&mut new, Some(accessory), None)?;
+    }
+    line_up(&mut new, slot, false)?;
+    let fresh = new_save::create()?;
+    for r in parts(slot) {
+        new.set(r.start, fresh.get(r.start, r.len())?)?;
+    }
+    record_mut(&mut new, slot).deaths.set(0);
+    *save = new;
+    Ok(())
 }
 
 pub fn ability_name(id: u16) -> &'static str {
@@ -554,7 +701,6 @@ fn gear_name(which: usize, id: u16) -> String {
     let name = match which {
         0 if id == 0x5000 => Some("no dressphere"),
         0 => names::worn_dressphere(id.into()),
-        1 if id == 0 => Some("no garment grid"),
         1 => names::GARMENT_GRIDS.get(i).copied(),
         _ if id == 0 => Some("no accessory"),
         _ => i.checked_sub(0x9000).and_then(|i| names::ACCESSORIES.get(i)).copied(),

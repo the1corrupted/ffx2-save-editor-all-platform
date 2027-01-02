@@ -149,7 +149,10 @@ This is also how to find out what an unknown value does: save in the game, do on
 - **Level** and **Experience** go together, and the stats follow, as the game's tables say.
 - **Added** is what a stat has gained for good. In the game that comes from feeding.
 - **In use** has the four commands and four auto-abilities that a creature fights with. It has to know them first.
-- **Add** puts a new creature in an empty place, like one that was just caught. There is room for eight.
+- **Equipment** is what the party has: dresspheres, garment grids, and accessories from the bag. Which of them the game allows for each creature is not known.
+- **Name** takes up to 16 letters. **Original Name** brings back the one it came with.
+- **Add a creature…** puts a new one in an empty place, like one that was just caught. There is room for eight. The list also has bosses and people from the story, such as Kimahri, who don't come in traps.
+- **Release…** makes room. The accessories go back to the bag. Players report that somebody from the story can't be recruited again after that.
 
 # Unmapped Values
 
