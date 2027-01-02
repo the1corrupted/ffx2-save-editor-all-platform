@@ -2,6 +2,7 @@
 
 use crate::palette;
 use eframe::egui::{self, Color32, FontFamily, RichText, Ui};
+pub use ffx2se_core::about::grouped;
 use std::path::Path;
 
 /// Headings are neutral and stand out by their size. Catppuccin's style guide gives them Text and Subtext.
@@ -74,20 +75,57 @@ pub fn window_text(text: impl Into<String>) -> RichText {
     RichText::new(text).color(ACCENT)
 }
 
-/// A (?) that explains something, on a click or when pointed at.
-pub fn hint(ui: &mut Ui, text: &str) {
-    let mark = egui::Button::new(RichText::new("?").small().color(MUTED)).corner_radius(9.0);
-    let r = ui.add(mark.small().min_size(egui::vec2(18.0, 18.0)));
+/// How wide the (?) is, as in the FFX Save Editor.
+const QUESTION_MARK: f32 = 15.0;
+
+/// A (?) that explains the thing beside it, on a click or when pointed at. It is the sign of the FFX Save Editor: a question mark
+/// in a filled circle, drawn because Unicode has no such character.
+pub fn hint(ui: &mut Ui, text: &str) -> egui::Response {
+    let (rect, r) = ui.allocate_exact_size(egui::Vec2::splat(QUESTION_MARK), egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Explain"));
+    ui.painter().circle_filled(rect.center(), QUESTION_MARK / 2.0, palette::QUESTION);
+    let font = egui::TextStyle::Small.resolve(ui.style());
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "?", font, palette::TEXT);
     let show = |ui: &mut Ui| {
         ui.set_max_width(380.0);
         ui.label(crate::help::styled(text));
     };
     egui::Popup::from_toggle_button_response(&r).show(show);
-    if !egui::Popup::is_any_open(ui.ctx()) {
-        r.on_hover_ui(show);
+    if egui::Popup::is_any_open(ui.ctx()) {
+        return r;
     }
+    r.on_hover_ui(show)
 }
+
+/// Text on the left of a cell of this width, with a (?) right behind it if there is something to explain.
+pub fn cell_with_hint(ui: &mut Ui, width: f32, text: &str, about: Option<&str>) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = HINT_GAP;
+        let size = egui::vec2(width, ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(width);
+            let Some(about) = about else {
+                ui.add(egui::Label::new(text).truncate());
+                return;
+            };
+            let room = width - QUESTION_MARK - HINT_GAP;
+            let job = egui::WidgetText::from(text).into_galley(
+                ui,
+                Some(egui::TextWrapMode::Extend),
+                room,
+                egui::TextStyle::Body,
+            );
+            ui.scope(|ui| {
+                ui.set_max_width(room.min(job.size().x + 1.0));
+                ui.add(egui::Label::new(text).truncate());
+            });
+            hint(ui, about);
+        });
+    });
+}
+
+/// Between a thing and its (?).
+pub const HINT_GAP: f32 = 5.0;
 
 /// The box to search a list with, as wide as its list: `what` is what it searches. Ctrl+F goes to it, and Esc clears it.
 pub fn search(ui: &mut Ui, text: &mut String, what: &str) {
@@ -123,19 +161,6 @@ pub fn nothing_matches(ui: &mut Ui, search: &mut String) {
             search.clear();
         }
     });
-}
-
-/// 951459326 as 951,459,326.
-pub fn grouped(n: impl Into<u64>) -> String {
-    let digits = n.into().to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// A bar of `need` blocks, as many of them filled as are done. With many, one block stands for several.
@@ -293,14 +318,47 @@ pub fn list_row(ui: &mut Ui, selected: bool, text: &str) -> egui::Response {
 mod tests {
     use super::*;
 
+    /// All text on screen after some events, with a (?) at the top left.
+    fn with_hint(ctx: &egui::Context, events: Vec<egui::Event>) -> String {
+        let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
+            hint(ui, "What it does");
+        });
+        output.textures_delta.clear();
+        let text = output.shapes.iter().filter_map(|s| match &s.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        });
+        text.collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn a_question_mark_explains_when_pointed_at_and_stays_after_a_click() {
+        let ctx = egui::Context::default();
+        crate::startup::style(&ctx);
+        ctx.all_styles_mut(|s| s.interaction.tooltip_delay = 0.0);
+        let (on_it, away) = (egui::pos2(7.0, 7.0), egui::pos2(300.0, 300.0));
+        let look = |events: Vec<egui::Event>| {
+            with_hint(&ctx, events);
+            // Long enough for the pointer to count as still.
+            for _ in 0..30 {
+                with_hint(&ctx, vec![]);
+            }
+            with_hint(&ctx, vec![]).contains("What it does")
+        };
+        assert!(!look(vec![egui::Event::PointerMoved(away)]));
+        assert!(look(vec![egui::Event::PointerMoved(on_it)]));
+        assert!(!look(vec![egui::Event::PointerMoved(away)]));
+        look(vec![egui::Event::PointerMoved(on_it)]);
+        for pressed in [true, false] {
+            let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
+            look(vec![egui::Event::PointerButton { pos: on_it, button, pressed, modifiers }]);
+        }
+        assert!(look(vec![egui::Event::PointerMoved(away)]), "a click keeps it open");
+    }
+
     #[test]
     fn a_search_ignores_capitals_and_spaces_around_it() {
         assert!(found(" pot ", &["Hi-Potion"]) && found("", &["x"]) && found("B", &["a", "b"]));
         assert!(!found("potion x", &["Hi-Potion"]));
-    }
-
-    #[test]
-    fn digits_are_grouped() {
-        assert_eq!([0u32, 999, 1000, 951_459_326].map(grouped), ["0", "999", "1,000", "951,459,326"]);
     }
 }

@@ -29,6 +29,30 @@ fn new_creatures_are_like_the_ones_the_game_makes() {
 }
 
 #[test]
+fn explanations_end_at_the_stats() {
+    for (id, level) in [(COYOTE, 3), (FLAME_DRAGON, 99)] {
+        let (mut s, slot) = with(id, level);
+        for dressphere in [0, 1, 9] {
+            for (accessories, grid) in [([None, None], 0), ([Some(48), Some(124)], 1)] {
+                let c = record_mut(&mut s, slot);
+                c.dressphere.set(0x5000 + dressphere);
+                c.garment_grid.set(grid);
+                c.accessory_1.set(accessories[0].map_or(0, |a| 0x9000 + a));
+                c.accessory_2.set(accessories[1].map_or(0, |a| 0x9000 + a));
+                for (i, n) in totals(&s, slot).unwrap().into_iter().enumerate() {
+                    match recipe(&s, slot, i) {
+                        Some(r) => assert_eq!(r.explain(i).1, i64::from(n), "{}", r.explain(i).0),
+                        None => assert!(!grid_is_known(&s, slot)),
+                    }
+                }
+            }
+        }
+    }
+    let (s, slot) = with(COYOTE, 3);
+    assert!(explain(&s, slot, 0).unwrap().starts_with("Level 3 as Coyote: 3 × "));
+}
+
+#[test]
 fn there_is_room_for_eight_who_stand_behind_the_party() {
     let mut s = switch();
     let before = (0..SLOTS).filter(|&i| taken(&s, i)).count();

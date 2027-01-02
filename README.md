@@ -14,18 +14,18 @@ the sister of the [FFX Save Editor](https://github.com/the1corrupted/ffx-save-ed
 
 ## Credits
 
-The save layout and most addresses come from [**ffxx2-save-tool**](https://github.com/p4thw4yz/ffxx2-save-tool) by **p4thw4yz**, which
-credits [FFX2SaveEditor](https://github.com/Meth962/FFX2SaveEditor) by **Meth962**. Further names and the game's letters come from
-[**Fahrenheit**](https://github.com/EvelynTSMG/fahrenheit) by its contributors.
+The save layout and most addresses come from [ffxx2-save-tool](https://github.com/p4thw4yz/ffxx2-save-tool) by p4thw4yz, which
+credits [FFX2SaveEditor](https://github.com/Meth962/FFX2SaveEditor) by Meth962. Further names and the game's letters come from
+[Fahrenheit](https://github.com/EvelynTSMG/fahrenheit) by its contributors.
 
 ## Download
 
 Get the latest version from the
 [Releases page](https://github.com/the1corrupted/ffx2-save-editor-all-platform/releases). There is nothing to install.
 
-* **Windows (64-bit):** download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
+* Windows (64-bit): download the `.exe` and run it. It isn't code-signed, so Windows may show "Windows protected
   your PC" the first time. Choose "More info", then "Run anyway".
-* **Linux (64-bit):** extract the `.tar.gz` and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later).
+* Linux (64-bit): extract the `.tar.gz` and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later).
 
 If it doesn't open, see [Troubleshooting](#troubleshooting).
 
@@ -48,29 +48,29 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 ### Edit your save
 
-* **Characters:** level, experience, stats, dressphere, garment grid, accessories and the party order.
-* **Items:** items, accessories, key items, Al Bhed primers and Sphere Break coins. Add ready-made sets, or only what you lack.
-* **Dresspheres:** how many you have, what is on each garment grid, who wears it, and the abilities of each dressphere.
-* **Story:** the scenes that count toward completion, the choices that decide how each place ends, treasure chests, and what can be
+* Characters: level, experience, stats, dressphere, garment grid, accessories and the party order.
+* Items: items, accessories, key items, Al Bhed primers and Sphere Break coins. Add ready-made sets, or only what you lack.
+* Dresspheres: how many you have, what is on each garment grid, who wears it, and the abilities of each dressphere.
+* Story: the scenes that count toward completion, the choices that decide how each place ends, treasure chests, and what can be
   missed. Spoilers stay hidden until you ask for them.
-* **Creatures:** the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
+* Creatures: the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
   that no trap catches, or release one.
-* **Blitzball:** the party's team, its players and contracts, wins and prizes.
-* **Misc:** gil, play time, settings, the chocobo ranch and the other minigames.
+* Blitzball: the party's team, its players and contracts, wins and prizes.
+* Misc: gil, play time, settings, the chocobo ranch and the other minigames.
 
 ### Change where you are
 
-* **Chapter Skip:** go forward or back to one of 152 points of the story. You keep the party, its items and its gil. If the
+* Chapter Skip: go forward or back to one of 152 points of the story. You keep the party, its items and its gil. If the
   party is behind, Auto-Build catches it up, and never takes anything away.
-* **New Game+:** start the story over in a copy of your save.
-* **New game:** a new Steam save at the first place where the game lets you save.
+* New Game+: start the story over in a copy of your save.
+* New game: a new Steam save at the first place where the game lets you save.
 
 ### Stay safe
 
-* **Undo and redo:** every change can be taken back, and each window has a Discard for its own changes.
-* **Warnings:** the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
+* Undo and redo: every change can be taken back, and each window has a Discard for its own changes.
+* Warnings: the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
   if the file changed since you opened it.
-* **Details:** see what you have changed, and compare the save with another one.
+* Details: see what you have changed, and compare the save with another one.
 
 ## Known limits
 
@@ -91,10 +91,10 @@ The editor looks in these places for you. Saves are named `ffx2_000`, `ffx2_001`
 | Linux / Steam Deck (Proton) | `~/.local/share/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
 | Linux, Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/data/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
 
-* **Autosave:** `ffx2_000` is the game's own, and the game can overwrite it. The editor offers to save it under another name.
-* **Steam Cloud:** if Steam reports a conflict after you edit, keep the local files.
-* **Another Steam library or an SD card:** the editor looks there too, in `steamapps/compatdata/359870`.
-* **Hidden folders on Linux:** `.local` and `.var` are hidden. Ctrl+H shows them in most file managers.
+* Autosave: `ffx2_000` is the game's own, and the game can overwrite it. The editor offers to save it under another name.
+* Steam Cloud: if Steam reports a conflict after you edit, keep the local files.
+* Another Steam library or an SD card: the editor looks there too, in `steamapps/compatdata/359870`.
+* Hidden folders on Linux: `.local` and `.var` are hidden. Ctrl+H shows them in most file managers.
 
 ## Converting between platforms
 

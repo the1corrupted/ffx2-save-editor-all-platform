@@ -2,6 +2,7 @@
 
 use crate::widgets::{self, card, number, MUTED};
 use eframe::egui::{self, RichText, Ui};
+use ffx2se_core::about;
 use ffx2se_core::coins;
 use ffx2se_core::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use ffx2se_core::names::KEY_ITEMS;
@@ -110,7 +111,10 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &mut String, save: &mut
                 egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
                     ui.set_min_width(180.0);
                     for (i, name) in bag.names.iter().enumerate() {
-                        if !list.iter().any(|&(have, _)| have == i) && ui.button(*name).clicked() {
+                        if list.iter().any(|&(have, _)| have == i) {
+                            continue;
+                        }
+                        if ui.button(*name).on_hover_text(about(bag, i).unwrap_or_default()).clicked() {
                             sets.push((i, 1));
                             ui.close();
                         }
@@ -131,7 +135,7 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &mut String, save: &mut
             let grid = egui::Grid::new(title).num_columns(3 * columns).striped(true).spacing([10.0, 4.0]);
             grid.show(ui, |ui| {
                 for (n, &&(i, count)) in shown.iter().enumerate() {
-                    widgets::cell(ui, name_w, bag.names[i]);
+                    widgets::cell_with_hint(ui, name_w, bag.names[i], about(bag, i).as_deref());
                     if let Some(n) = number(ui, count as u32, MAX, "How many the party has") {
                         sets.push((i, n as u8));
                     }
@@ -151,6 +155,15 @@ fn bag_card(ui: &mut Ui, bag: &Bag, title: &str, search: &mut String, save: &mut
     }
     sets.into_iter().try_for_each(|(i, n)| bag.set(save, i, n))?;
     Ok(clear)
+}
+
+/// What something in a bag does.
+fn about(bag: &Bag, i: usize) -> Option<String> {
+    if *bag == ITEMS {
+        about::item(i)
+    } else {
+        about::accessory(i)
+    }
 }
 
 /// What the Actions menu does to a bag.
@@ -203,7 +216,7 @@ fn actions(ui: &mut Ui, bag: &Bag, save: &Save) -> Option<Action> {
             let items = kind.first..=kind.last;
             ui.menu_button(format!("{} ⏵", kind.name), |ui| {
                 let all = items.clone().map(|i| (i, kind.count)).collect();
-                if ui.button(widgets::bold("All of these")).clicked() {
+                if ui.button("All of these").clicked() {
                     picked = Some(Action::Add(all));
                     ui.close();
                 }
@@ -314,9 +327,15 @@ fn key_items(ui: &mut Ui, search: &mut String, save: &mut Save) -> Result<(), St
             }
             for i in shown {
                 let mut on = has[i];
-                if ui.checkbox(&mut on, KEY_ITEMS[i]).changed() {
-                    sets.push((i, on));
-                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = widgets::HINT_GAP;
+                    if ui.checkbox(&mut on, KEY_ITEMS[i]).changed() {
+                        sets.push((i, on));
+                    }
+                    if let Some(text) = about::key_item(i) {
+                        widgets::hint(ui, text);
+                    }
+                });
             }
         });
     });

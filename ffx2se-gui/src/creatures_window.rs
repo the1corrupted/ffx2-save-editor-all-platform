@@ -4,6 +4,7 @@ use crate::pop_out::{Look, Window};
 use crate::widgets::{self, grouped, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
+use ffx2se_core::about;
 use ffx2se_core::creatures::{self, CHOICES, LONGEST_NAME, SLOTS, STAT_NAMES};
 use ffx2se_core::inventory::{self, ACCESSORIES};
 use ffx2se_core::names::{self, GARMENT_GRIDS};
@@ -226,8 +227,9 @@ fn creature(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         widgets::columns(ui, "creature abilities", list.len(), 190.0, |ui, i| {
             let id = list[i];
             let mut on = creatures::knows(save, slot, id);
-            let tip =
-                format!("ability {id:#06X}{}", if creatures::is_automatic(id) { ", works by itself" } else { "" });
+            let about = about::ability(id).map_or(String::new(), |t| format!("{t}\n"));
+            let works = if creatures::is_automatic(id) { ", works by itself" } else { "" };
+            let tip = format!("{about}ability {id:#06X}{works}");
             if ui.checkbox(&mut on, creatures::ability_name(id)).on_hover_text(tip).changed() {
                 result = creatures::learn(save, slot, id, on);
             }
@@ -294,20 +296,32 @@ fn equipment(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
         });
         ui.label("Garment Grid");
         let now = named(&GARMENT_GRIDS, old.garment_grid);
-        egui::ComboBox::from_id_salt("grid").selected_text(now).width(190.0).show_ui(ui, |ui| {
-            for i in grids {
-                ui.selectable_value(&mut new.garment_grid, i, GARMENT_GRIDS[i]);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("grid").selected_text(now).width(190.0).show_ui(ui, |ui| {
+                for i in grids {
+                    let r = ui.selectable_value(&mut new.garment_grid, i, GARMENT_GRIDS[i]);
+                    r.on_hover_text(about::garment_grid(i).unwrap_or_default());
+                }
+            });
+            if let Some(text) = about::garment_grid(old.garment_grid) {
+                widgets::hint(ui, &text);
             }
         });
         ui.end_row();
         for place in 0..2 {
             ui.label(format!("Accessory {}", place + 1));
             let now = old.accessories[place].map_or("None".into(), |i| named(ACCESSORIES.names, i));
-            egui::ComboBox::from_id_salt(("accessory", place)).selected_text(now).width(190.0).show_ui(ui, |ui| {
-                ui.selectable_value(&mut new.accessories[place], None, "None");
-                for (i, count) in &bag {
-                    let text = format!("{} ({count} in the bag)", ACCESSORIES.names[*i]);
-                    ui.selectable_value(&mut new.accessories[place], Some(*i), text);
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt(("accessory", place)).selected_text(now).width(190.0).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut new.accessories[place], None, "None");
+                    for (i, count) in &bag {
+                        let text = format!("{} ({count} in the bag)", ACCESSORIES.names[*i]);
+                        let r = ui.selectable_value(&mut new.accessories[place], Some(*i), text);
+                        r.on_hover_text(about::accessory(*i).unwrap_or_default());
+                    }
+                });
+                if let Some(text) = old.accessories[place].and_then(about::accessory) {
+                    widgets::hint(ui, &text);
                 }
             });
         }
@@ -356,14 +370,15 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("TOTAL AND ADDED").small().color(MUTED));
-        let text = "**Total** is what level, equipment and the added part give together.\n\n**Added** is what a stat has gained for good. In \
-                    the game that comes from feeding.";
+        let text = "Total is what level, equipment and the added part give together.\n\nAdded is what a stat has gained for good. In the \
+                    game that comes from feeding.\n\nThe (?) beside a stat has the calculation. Every division in it is \
+                    rounded down.";
         widgets::hint(ui, text);
     });
     ui.add_space(4.0);
     let mut result = Ok(());
-    widgets::columns(ui, "creature stats", STAT_NAMES.len(), 290.0, |ui, i| {
-        widgets::cell(ui, 110.0, STAT_NAMES[i]);
+    widgets::columns(ui, "creature stats", STAT_NAMES.len(), 306.0, |ui, i| {
+        widgets::cell_with_hint(ui, 126.0, STAT_NAMES[i], creatures::explain(save, slot, i).as_deref());
         widgets::cell(ui, 50.0, grouped(creatures::stats(save, slot)[i]));
         ui.label(RichText::new("added").small().color(MUTED));
         let tip = "Added for good, on top of level and equipment. In the game this comes from feeding it.";
@@ -388,13 +403,19 @@ fn chosen(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
                 let now = creatures::chosen(save, slot, automatic)[place];
                 let mut pick = now;
                 let text = now.map_or("None", creatures::ability_name);
-                let list = egui::ComboBox::from_id_salt((automatic, place)).selected_text(text).width(140.0);
+                let list = egui::ComboBox::from_id_salt((automatic, place)).selected_text(text).width(125.0);
                 list.show_ui(ui, |ui| {
                     ui.selectable_value(&mut pick, None, "None");
                     for &id in known.iter().filter(|&&id| creatures::is_automatic(id) == automatic) {
-                        ui.selectable_value(&mut pick, Some(id), creatures::ability_name(id));
+                        let r = ui.selectable_value(&mut pick, Some(id), creatures::ability_name(id));
+                        if let Some(text) = about::ability(id) {
+                            r.on_hover_text(text);
+                        }
                     }
                 });
+                if let Some(text) = now.and_then(about::ability) {
+                    widgets::hint(ui, text);
+                }
                 match pick {
                     _ if pick == now => {}
                     Some(id) => creatures::set_chosen(save, slot, place, id)?,

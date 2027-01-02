@@ -48,6 +48,7 @@ Each file says at its top what it is for. `format.rs` opens and writes a file, a
 | `blitzball`, `chocobos`, `experiment`, `tales`, `bestiary` | the minigames and the lists of Shinra's computer |
 | `checks`, `received` | warnings with their fixes, and the flags for things the game gives once |
 | `changes`, `compare`, `copying`, `unmapped`, `raw` | what differs between two saves, the values without a field, and the bytes behind each screen |
+| `about` | what things do and how stats are worked out, in words: the texts of each (?) |
 | `names`, `saves_folder` | the game's names by number, and where the game keeps its saves |
 
 | `ffx2se-gui/src/` | What it holds |
@@ -64,10 +65,10 @@ Each file says at its top what it is for. `format.rs` opens and writes a file, a
 
 ### Windows, Wayland and renderers
 
-* **Window system:** on Linux, `startup.rs` opens a Wayland window if the desktop has Wayland, and an X11 one if not or if that
+* Window system: on Linux, `startup.rs` opens a Wayland window if the desktop has Wayland, and an X11 one if not or if that
   fails. `WAYLAND_DISPLAY= ./ffx2se-gui` chooses X11. winit 0.30 doesn't report files that are dropped on a Wayland window, so
   the first screen only offers dropping where it works.
-* **Renderer:** Windows starts with Direct3D 12 through wgpu, everything else with OpenGL through glow. If one fails, the app
+* Renderer: Windows starts with Direct3D 12 through wgpu, everything else with OpenGL through glow. If one fails, the app
   starts over with the other. `FFX2SE_RENDERER=glow` or `FFX2SE_RENDERER=wgpu` chooses.
 * If both fail, a message says so. It is also in `ffx2se-gui-error.log` in the temp folder.
 
@@ -98,15 +99,15 @@ Where the FFX editor has the same thing, this one calls and places it the same w
 
 The main window has a row for files, one for the open save, and one for the tabs. Dresspheres' garment grids, blitzball,
 creatures, Chapter Skip, file details, unmapped values, Help and About are windows of their own. Point at a value to see its
-address, or open **Raw bytes** at the bottom of a screen for all of them.
+address, or open Raw bytes at the bottom of a screen for all of them.
 
-* **Windows:** each belongs to one value of `pop_out::Window`, whose name is also its title and its topic in Help.
+* Windows: each belongs to one value of `pop_out::Window`, whose name is also its title and its topic in Help.
   `App::save_window` draws the row of buttons at the top and the message bar at the bottom. `pop_out::button` and
   `pop_out::link` open it from anywhere.
-* **Colors:** all are in `palette.rs`, from the Mocha palette of Catppuccin, and no other file makes one. Text is neutral. Blue
+* Colors: all are in `palette.rs`, from the Mocha palette of Catppuccin, and no other file makes one. Text is neutral. Blue
   text opens a window or a link (`window_text`), and nothing else is blue text. Green, yellow and red tell a state: done, needs
   a look, lost. Color never says something alone, and never marks what is only important.
-* **Lists** get `widgets::search` at the top, and `widgets::nothing_matches` if it finds nothing.
+* Lists get `widgets::search` at the top, and `widgets::nothing_matches` if it finds nothing.
 * What can't be seen again at a glance asks first, through `widgets::confirm`: clearing a bag, going back in the story.
 * Nothing may overlap in the smallest window, 900 x 600. A test draws every tab and looks.
 
@@ -116,8 +117,8 @@ Headings stand out by their size, not by a color: `widgets::heading` for a page 
 darker, within one. These roles, and blue for links, follow the
 [style guide of Catppuccin](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
 
-Bold is for a term of the game where a text explains it first, such as **dressphere**, and for the names of buttons, pages and
-list entries that a text is about. Never make a whole sentence bold, and add no bold to wording that somebody else gave. In the
+Bold is only for terms of the game, where a text explains them first, such as **dressphere**. Names of buttons and pages and
+the starts of list entries are plain. Never make a whole sentence bold, and add no bold to wording that somebody else gave. In the
 app, `widgets::bold` has a bold font, and the texts of Help and `widgets::hint` take `**` for it. egui's own `strong` only
 changes the color.
 
@@ -160,7 +161,7 @@ the list, so a new row is in them by itself.
 `history.rs` keeps only the bytes that each step changed, never a copy of the save. Undoing swaps them with what is in the
 save, and the same step then serves to redo. One action is one step, and the history has no limit.
 
-Each step knows the window it was made in. **Discard** takes back the steps of one window since the last save, newest first. A
+Each step knows the window it was made in. Discard takes back the steps of one window since the last save, newest first. A
 step has all that the edit changed, such as an ability in both places where the save has it, so all of that goes back together.
 If a later step of another window changed some of the same bytes, the earlier one stays, and the message says so. A skip changes
 nearly everything, so Chapter Skip's Discard only takes back the latest step. Discard is itself a step that Undo takes back.
@@ -168,7 +169,8 @@ nearly everything, so Chapter Skip's Discard only takes back the latest step. Di
 ### Lookup tables and generators
 
 The `data.rs` files and `names.rs` were made from the game's own tables and event scripts, and are edited by hand where
-needed. The one script in `tools` is `gen_licenses.py`, for the licenses of the libraries.
+needed. The descriptions in `about/data.rs` are the English texts of the game's tables in `new_uspc/battle/kernel`, without the
+codes for colors. Where such a text only tells a story, `about/mod.rs` adds what the thing does. The one script in `tools` is `gen_licenses.py`, for the licenses of the libraries.
 
 ## Releases
 
@@ -226,7 +228,7 @@ All numbers are little-endian. Offsets count from the start of the save data.
 `saves_folder.rs` looks in the Documents folder, also where OneDrive has taken it over. On Linux it looks in Proton's folder
 for app 359870 in each Steam library. Saves are named `ffx2_` and three digits, and `ffx2_000` is the game's autosave.
 
-**The autosave:** `saves_folder::is_autosave` takes a file for it only if it is called `ffx2_000` and is in one of the folders
+The autosave: `saves_folder::is_autosave` takes a file for it only if it is called `ffx2_000` and is in one of the folders
 found. A copy elsewhere is a save like any other. Nothing inside the file tells an autosave from a manual save. Opening it shows a
 pop-up once, a grey warning stays, and no new file is ever given the number 000.
 

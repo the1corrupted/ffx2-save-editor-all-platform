@@ -5,7 +5,7 @@ use crate::misc_tab::clock;
 use crate::pop_out::{self, Look, Window};
 use crate::top_bar::place_name;
 use crate::warnings::{self, Warning};
-use crate::widgets::{bold, card, chips, file_dialog, grouped, offset_tip, subheading, MUTED, OK, RED, WARN};
+use crate::widgets::{card, chips, file_dialog, grouped, offset_tip, subheading, MUTED, OK, RED, WARN};
 use crate::{App, Session};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use ffx2se_core::compare::{compare, Comparison, Group, Line, RawChange, Sign};
@@ -75,7 +75,7 @@ impl Side<'_> {
     fn label(&self, ui: &mut Ui) {
         let name = self.path.file_name().unwrap_or_default().to_string_lossy();
         let name = if self.open { format!("{name} (open)") } else { name.into_owned() };
-        ui.label(bold(name)).on_hover_text(self.path.display().to_string());
+        ui.label(name).on_hover_text(self.path.display().to_string());
         ui.label(RichText::new(clock(self.seconds())).color(MUTED)).on_hover_text("Play time");
     }
 }
@@ -292,7 +292,7 @@ impl State {
     }
 
     fn raw_tip(&self, ui: &mut Ui, r: &RawChange) {
-        ui.label(bold(if r.name.is_empty() { "Unknown value" } else { &r.name }));
+        ui.label(if r.name.is_empty() { "Unknown value" } else { &r.name });
         ui.label(offset_tip(r.offset, r.size));
         ui.label(format!("{} ➡ {}", r.number(r.old), r.number(r.new)));
         ui.label(r.switches());
@@ -343,7 +343,7 @@ fn is_unfolded(ui: &Ui, title: &str, unfolded: bool) -> bool {
 }
 
 fn folding_list(ui: &mut Ui, title: &str, count: usize, unfolded: bool, mut row: impl FnMut(&mut Ui, usize)) {
-    let heading = bold(format!("{title} ({count})"));
+    let heading = RichText::new(format!("{title} ({count})"));
     egui::CollapsingHeader::new(heading).id_salt((title, unfolded)).default_open(unfolded).show(ui, |ui| {
         let height =
             ui.text_style_height(&egui::TextStyle::Body).max(ui.text_style_height(&egui::TextStyle::Monospace));

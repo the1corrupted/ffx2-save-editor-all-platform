@@ -67,7 +67,8 @@ under the same MIT terms as above.
 
 ### Game data
 
-The names, numbers and dialogue of *Final Fantasy X-2* belong to Square Enix. This project contains none of the game's files.
+The names, numbers, short descriptions and dialogue of *Final Fantasy X-2* belong to Square Enix. This project contains none of
+the game's files.
 
 ## 3. Bundled save files
 

@@ -1,5 +1,5 @@
-//! Every color of the app, from the Mocha palette of Catppuccin (https://catppuccin.com/palette, MIT). Nothing else in the
-//! app makes a color of its own, so that the meaning of each stays the same.
+//! Every color of the app, from the Mocha palette of Catppuccin (https://catppuccin.com/palette, MIT). Only the
+//! (?) has one of its own. Nothing else in the app makes a color of its own, so that the meaning of each stays the same.
 
 use eframe::egui::Color32;
 
@@ -21,6 +21,10 @@ pub const RED: Color32 = Color32::from_rgb(243, 139, 168);
 /// Only for Rikku's and Paine's dots.
 pub const PEACH: Color32 = Color32::from_rgb(250, 179, 135);
 pub const MAUVE: Color32 = Color32::from_rgb(203, 166, 247);
+
+/// Behind the question mark of a (?). Not from Mocha, but the very color that the FFX Save Editor has for it, so that the sign is
+/// the same in both.
+pub const QUESTION: Color32 = Color32::from_rgb(38, 48, 75);
 
 /// What is picked: blue, dark enough for light text on it.
 pub fn picked() -> Color32 {

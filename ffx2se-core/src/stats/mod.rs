@@ -8,6 +8,7 @@
 mod data;
 
 use crate::abilities;
+use crate::about::Recipe;
 use crate::fields::{self, Value, CHARACTERS};
 use crate::inventory::{Bag, ACCESSORIES};
 use crate::layout::Character;
@@ -58,6 +59,34 @@ impl Growth {
                 level * a / 10 + div(level, b) + c - div(square, 16 * d * e)
             }
         })
+    }
+}
+
+impl Growth {
+    /// `at` for one stat, as a calculation that one can follow. Every division in it is rounded down.
+    pub(crate) fn formula(&self, level: i64, stat: usize) -> String {
+        // A number, and what is done with the level.
+        let (up, down, plus, minus) = match stat {
+            0 | 1 => {
+                let [a, b, c] = if stat == 0 { self.hp } else { self.mp }.map(i64::from);
+                let up = if stat == 0 { format!("{level} × {a}") } else { format!("{level} × {a} ÷ 10") };
+                let times = if stat == 0 { " × 10" } else { "" };
+                (up, 0, c, (b != 0).then(|| format!("{level} × {level}{times} ÷ {b}")))
+            }
+            _ => {
+                let [a, b, c, d, e] = self.rest[stat - 2].map(i64::from);
+                let by = 16 * d * e;
+                (format!("{level} × {a} ÷ 10"), b, c, (by != 0).then(|| format!("{level} × {level} ÷ {by}")))
+            }
+        };
+        let mut text = up;
+        if down != 0 {
+            text += &format!(" + {level} ÷ {down}");
+        }
+        if plus != 0 {
+            text += &format!(" + {plus}");
+        }
+        minus.map(|m| text.clone() + " − " + &m).unwrap_or(text)
     }
 }
 
@@ -220,6 +249,31 @@ pub fn parts(save: &Save, who: usize) -> Option<[Parts; 10]> {
         let total = (base[i] + gear + i64::from(bonuses[i])).clamp(1, limit) as u32;
         Parts { level: base[i], gear, bonus: bonuses[i], total, stored: stored[i] }
     }))
+}
+
+/// How one of the totals comes about, a line for each step, with the numbers of this save.
+pub fn explain(save: &Save, who: usize, stat: usize) -> Option<String> {
+    recipe(save, who, stat).map(|r| r.explain(stat).0)
+}
+
+fn recipe(save: &Save, who: usize, stat: usize) -> Option<Recipe<'static>> {
+    let c = save.party.get(who)?;
+    let sphere = c.dressphere.get();
+    let job = usize::from(sphere).checked_sub(0x5000).filter(|&i| i > 0)?;
+    Some(Recipe {
+        growth: data::GROWTH.get(job)?,
+        kind: names::worn_dressphere(sphere.into())?,
+        level: c.level.into(),
+        bonus: bonuses(c)[stat].into(),
+        dressphere: None,
+        worn: gear(save, who),
+        limit: [hp_limit(c), 999].get(stat).copied().unwrap_or(255),
+    })
+}
+
+/// What an accessory adds: percent for HP and MP, points for the rest.
+pub(crate) fn accessory_adds(index: usize) -> Option<[i16; 10]> {
+    data::ACCESSORIES.get(index).copied()
 }
 
 /// Whether the totals in the save are what the game would work out.
@@ -456,6 +510,72 @@ mod tests {
         assert!((60_000..61_000).contains(&totals(&s, 0)[0]));
         s.party[0].accessory_1.set(0);
         assert_eq!(totals(&s, 0)[0], 99_999);
+    }
+
+    /// What a formula such as `12 × 40 ÷ 10 + 12 ÷ 3 + 5 − 12 × 12 ÷ 80` comes to, with each division rounded down.
+    fn worked_out(formula: &str) -> i64 {
+        let mut sum = 0;
+        let mut sign = 1;
+        for part in formula.replace(" + ", "|+").replace(" − ", "|−").split('|') {
+            let part = match part.chars().next() {
+                Some(c @ ('+' | '−')) => {
+                    sign = if c == '+' { 1 } else { -1 };
+                    &part[c.len_utf8()..]
+                }
+                _ => part,
+            };
+            let mut words = part.split(' ');
+            let mut value: i64 = words.next().unwrap().parse().unwrap();
+            while let (Some(by), Some(n)) = (words.next(), words.next()) {
+                let n: i64 = n.parse().unwrap();
+                value = if by == "×" { value * n } else { value / n };
+            }
+            sum += sign * value;
+        }
+        sum
+    }
+
+    #[test]
+    fn the_formula_in_words_is_the_one_that_counts() {
+        for growth in &data::GROWTH {
+            for level in 1..=99 {
+                let stats = growth.at(level);
+                for (i, n) in stats.into_iter().enumerate() {
+                    let text = growth.formula(level, i);
+                    assert_eq!(worked_out(&text), n, "{text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn explanations_end_at_the_total() {
+        let mut s = pc();
+        let lines = explain(&s, 0, 2).unwrap();
+        assert!(lines.starts_with(&format!("Level {} as ", s.party[0].level)), "{lines}");
+        // Bloodlust with Crystal Bangle, then with Iron Duke, and something added for good.
+        for accessories in [[0x9000, 0], [0x9030, 0x9003], [0x9030, 0x907C], [0x907E, 0x907C]] {
+            s.party[0].accessory_1.set(accessories[0]);
+            s.party[0].accessory_2.set(accessories[1]);
+            for bonus in [0, 200] {
+                for (i, level) in (0..10).flat_map(|i| [(i, 1), (i, 99)]) {
+                    write(&mut s, 0, BONUSES[i], bonus).unwrap();
+                    s.party[0].level = level;
+                    let (text, total) = recipe(&s, 0, i).unwrap().explain(i);
+                    assert_eq!(total, i64::from(totals(&s, 0)[i]), "{text}");
+                    assert!(text.contains(&crate::about::grouped(total as u32)), "{text}");
+                }
+            }
+        }
+        s.party[0].accessory_1.set(0x9000);
+        s.party[0].accessory_2.set(0x9003);
+        write(&mut s, 0, "hp_bonus", 0).unwrap();
+        let text = explain(&s, 0, 0).unwrap();
+        assert!(text.contains("\nIron Bangle +20%, Crystal Bangle +100%: 120% of "), "{text}");
+        assert!(text.ends_with(&format!("\nTotal: {}", crate::about::grouped(totals(&s, 0)[0]))), "{text}");
+        write(&mut s, 0, "hp_bonus", 9_000).unwrap();
+        let text = explain(&s, 0, 0).unwrap();
+        assert!(text.contains("\nAdded for good: +9,000\n") && text.ends_with("over the limit of 9,999"), "{text}");
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! lists every part of that data. `docs/DEVELOPMENT.md` describes the save and how each part was checked.
 
 pub mod abilities;
+pub mod about;
 pub mod auto_build;
 pub mod bestiary;
 pub mod blitzball;

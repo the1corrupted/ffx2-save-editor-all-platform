@@ -6,6 +6,7 @@
 mod data;
 
 use crate::abilities;
+use crate::about::Recipe;
 use crate::bestiary;
 use crate::inventory;
 use crate::layout::{span, Character, Creature};
@@ -284,6 +285,18 @@ pub fn ability_name(id: u16) -> &'static str {
     abilities::ability(id).map(|a| a.name).or_else(own).unwrap_or("An ability without a known name")
 }
 
+/// Every ability that has a name here because some creature has it.
+#[cfg(test)]
+pub(crate) fn all_abilities() -> Vec<u16> {
+    SPECIES
+        .iter()
+        .flat_map(|s| s.first.iter().chain(s.more))
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 pub fn is_automatic(id: u16) -> bool {
     id >= 0x8000
 }
@@ -295,19 +308,53 @@ fn totals(save: &Save, slot: usize) -> Option<[u32; 10]> {
     let dressed = DRESSED.get(usize::from(c.dressphere.get()).checked_sub(0x5000)?)?.map(i64::from);
     let gear = stats::gear_of(c);
     let bonuses = stats::bonuses(c);
-    let most_hp = if BREAK_HP.iter().any(|&id| knows(save, slot, id)) { 99_999 } else { stats::hp_limit(c) };
     let grid = GRID_EXTRA.iter().find(|g| g.0 == c.garment_grid.get()).map_or(0, |g| g.1);
     Some(std::array::from_fn(|i| {
         let worn: i64 = gear.iter().map(|g| i64::from(g.adds[i])).sum();
         let own = base[i] + i64::from(bonuses[i]);
         let (sum, most) = if i < 2 {
             let own = own + own * dressed[i] / 100;
-            (own + own * worn / 100, [most_hp, 999][i])
+            (own + own * worn / 100, [most_hp(save, slot), 999][i])
         } else {
             (own + dressed[i] + worn + if i < 6 { grid } else { 0 }, 255)
         };
         sum.clamp(1, most) as u32
     }))
+}
+
+/// How one of its stats comes about, a line for each step. None if the editor doesn't know all of it.
+pub fn explain(save: &Save, slot: usize, stat: usize) -> Option<String> {
+    recipe(save, slot, stat).map(|r| r.explain(stat).0)
+}
+
+fn recipe(save: &Save, slot: usize, stat: usize) -> Option<Recipe<'static>> {
+    let c = record(save, slot);
+    let kind = species(save, slot).filter(|_| grid_is_known(save, slot))?;
+    let sphere = c.dressphere.get();
+    let mut worn = stats::gear_of(c);
+    if let Some(&(grid, extra)) = GRID_EXTRA.iter().find(|g| g.0 == c.garment_grid.get() && (2..6).contains(&stat)) {
+        worn.push(stats::Gear { name: names::GARMENT_GRIDS.get(usize::from(grid))?, adds: [extra as i16; 10] });
+    }
+    worn.retain(|g| g.adds[stat] != 0);
+    Some(Recipe {
+        growth: &kind.growth,
+        kind: kind.name,
+        level: c.level.into(),
+        bonus: stats::bonuses(c)[stat].into(),
+        dressphere: names::worn_dressphere(sphere.into())
+            .and_then(|name| Some(stats::Gear { name, adds: *DRESSED.get(usize::from(sphere) - 0x5000)? })),
+        worn,
+        limit: [most_hp(save, slot), 999].get(stat).copied().unwrap_or(255),
+    })
+}
+
+fn most_hp(save: &Save, slot: usize) -> i64 {
+    let breaks = BREAK_HP.iter().any(|&id| knows(save, slot, id));
+    if breaks {
+        99_999
+    } else {
+        stats::hp_limit(record(save, slot))
+    }
 }
 
 /// Whether the stats are what the game would work out.

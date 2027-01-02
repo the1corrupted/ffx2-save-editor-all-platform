@@ -11,6 +11,7 @@ Version 0.1.1 makes the editor easier to read and use, and adds to creatures, wa
 ### Easier to use
 
 * Every tab and window has the same look: larger text, one search box, and headings that stand out by size. Blue text opens a window. The colors are the Mocha palette of [Catppuccin](https://catppuccin.com/palette).
+* A (?) beside items, accessories, garment grids and creature abilities says what they do, in the game's own words. Beside each stat, it shows how the game works that stat out.
 * Undo, Redo, Discard, Save and Help are in every window. Discard takes back what you changed in that window only.
 * Nothing overlaps anymore when the window is small.
 * Details opens with a summary of the save. Raw bytes shows where each value is stored.
@@ -36,20 +37,20 @@ Version 0.1.1 makes the editor easier to read and use, and adds to creatures, wa
 
 There is nothing to install.
 
-* **Windows (64-bit):** the `.exe`. It isn't code-signed, so Windows may show "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
-* **Linux (64-bit):** the `.tar.gz`. Extract it and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later). The command-line tool `ffx2se-cli` is in there too.
+* Windows (64-bit): the `.exe`. It isn't code-signed, so Windows may show "Windows protected your PC" the first time. Choose "More info", then "Run anyway".
+* Linux (64-bit): the `.tar.gz`. Extract it and run `ffx2se-gui`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36 or later). The command-line tool `ffx2se-cli` is in there too.
 
 ## What it can do
 
-* **Saves:** open Steam and Switch saves, and export from one to the other. Start a new game, or a New Game Plus from a save you have.
-* **Characters:** level, stats, accessories and party order.
-* **Items:** items, accessories, key items and Al Bhed primers.
-* **Garment Grid Editor:** the dresspheres on each grid, who wears it, and the abilities of each dressphere.
-* **Story:** completion scenes, the choices that decide how each place ends, chests, and what can be missed. Spoilers stay hidden until you ask for them.
-* **Chapter Skip and Auto-Build:** move a save to one of 152 points of the story, then catch the party up to it.
-* **Creatures:** level, stats, abilities, equipment and names of the eight in the party.
-* **Minigames:** blitzball team, Sphere Break coins, chocobo ranch and more.
-* **Compare:** see what differs between two saves, and copy single things over.
+* Saves: open Steam and Switch saves, and export from one to the other. Start a new game, or a New Game Plus from a save you have.
+* Characters: level, stats, accessories and party order.
+* Items: items, accessories, key items and Al Bhed primers.
+* Garment Grid Editor: the dresspheres on each grid, who wears it, and the abilities of each dressphere.
+* Story: completion scenes, the choices that decide how each place ends, chests, and what can be missed. Spoilers stay hidden until you ask for them.
+* Chapter Skip and Auto-Build: move a save to one of 152 points of the story, then catch the party up to it.
+* Creatures: level, stats, abilities, equipment and names of the eight in the party.
+* Minigames: blitzball team, Sphere Break coins, chocobo ranch and more.
+* Compare: see what differs between two saves, and copy single things over.
 
 ## Safety
 

@@ -8,6 +8,7 @@ use crate::App;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui};
 use ffx2se_core::abilities::{self, Spot};
+use ffx2se_core::about;
 use ffx2se_core::fields::CHARACTERS;
 use ffx2se_core::garment_grids::{self, EFFECTS};
 use ffx2se_core::inventory;
@@ -339,12 +340,7 @@ fn effects(ui: &mut Ui, grid: usize) {
                         let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                         ui.painter().circle_filled(r.center(), 5.0, color);
                     }
-                    ui.label(match *gate {
-                        "" => "Always".into(),
-                        "all" => "All gates".into(),
-                        one if one.contains(" and ") => format!("{one} gates"),
-                        one => format!("{one} gate"),
-                    });
+                    ui.label(about::gates(gate));
                 });
                 ui.label(*effect);
                 ui.end_row();
@@ -512,6 +508,7 @@ fn ability_box(
         color,
     );
     let mut tip = vec![a.name.to_string()];
+    tip.extend(about::ability(id).map(str::to_string));
     if next == Some(id) {
         tip.push("She learns this next.".into());
     }

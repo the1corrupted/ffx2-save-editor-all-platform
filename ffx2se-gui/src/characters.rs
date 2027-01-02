@@ -5,12 +5,12 @@ use crate::misc_tab::field_rows;
 use crate::pop_out;
 use crate::widgets::{self, card, grouped, number, MUTED, REVIEW};
 use eframe::egui::{self, RichText, Ui};
-use ffx2se_core::abilities;
 use ffx2se_core::fields::{self, Field, Value, CHARACTERS};
 use ffx2se_core::inventory;
 use ffx2se_core::names::{wearable_dresspheres, worn_dressphere, ACCESSORIES, GARMENT_GRIDS};
 use ffx2se_core::save::Save;
 use ffx2se_core::stats::{self, Parts};
+use ffx2se_core::{abilities, about};
 
 const NAME_W: f32 = 110.0;
 const NUMBER_W: f32 = 50.0;
@@ -120,8 +120,9 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
     ui.horizontal(|ui| {
         ui.label(RichText::new("LEVEL + GEAR + BONUS = TOTAL").small().color(MUTED));
         let text =
-            "**Level** is what level and dressphere give.\n\n**Gear** is what accessories and garment grid add.\n\n**Bonus** is what is \
-                    added for good. It is the only part to edit here, and 0 in a normal game.";
+            "Level is what level and dressphere give.\n\nGear is what accessories and garment grid add.\n\nBonus is what is added \
+             for good. It is the only part to edit here, and 0 in a normal game.\n\nThe (?) beside a stat has the calculation. \
+             Every division in it is rounded down.";
         widgets::hint(ui, text);
     });
     ui.add_space(4.0);
@@ -131,7 +132,7 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
         .spacing([12.0, 6.0])
         .show(ui, |ui| {
             for (i, p) in parts.iter().enumerate() {
-                widgets::cell(ui, NAME_W, STAT_NAMES[i]);
+                widgets::cell_with_hint(ui, NAME_W, STAT_NAMES[i], stats::explain(save, who, i).as_deref());
                 right(ui, RichText::new(grouped(p.level.unsigned_abs())).color(MUTED));
                 let adds = gear.iter().filter(|g| g.adds[i] != 0);
                 let unit = if i < 2 { "%" } else { "" };
@@ -224,6 +225,9 @@ fn equipment_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String
             let name = GARMENT_GRIDS.get(grid as usize).map_or(format!("{grid:#06X}"), |n| n.to_string());
             ui.horizontal(|ui| {
                 ui.label(name).on_hover_text(tip);
+                if let Some(text) = about::garment_grid(grid as usize) {
+                    widgets::hint(ui, &text);
+                }
                 let change = ui.button(widgets::window_text("Change…"));
                 if change.on_hover_text("Opens the Garment Grid window at this grid").clicked() {
                     pop_out::open(ui.ctx(), pop_out::Open::Grid(grid as usize));
@@ -240,19 +244,28 @@ fn equipment_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String
                     None => format!("{id:#06X}"),
                 };
                 let mut pick = None;
-                let list =
-                    egui::ComboBox::from_id_salt(("accessory", slot)).selected_text(shown).width(170.0).height(400.0);
-                let r = list.show_ui(ui, |ui| -> Result<(), String> {
+                let choices = |ui: &mut Ui| -> Result<(), String> {
                     if ui.selectable_label(id == 0, "None").clicked() {
                         pick = Some(None);
                     }
                     for (i, _) in inventory::ACCESSORIES.list(save)?.into_iter().filter(|e| e.1 > 0) {
-                        if ui.selectable_label(now == Some(i), ACCESSORIES[i]).clicked() {
+                        let r = ui.selectable_label(now == Some(i), ACCESSORIES[i]);
+                        if r.on_hover_text(about::accessory(i).unwrap_or_default()).clicked() {
                             pick = Some(Some(i));
                         }
                     }
                     Ok(())
+                };
+                let list =
+                    egui::ComboBox::from_id_salt(("accessory", slot)).selected_text(shown).width(170.0).height(400.0);
+                let r = ui.horizontal(|ui| {
+                    let r = list.show_ui(ui, choices);
+                    if let Some(text) = now.and_then(about::accessory) {
+                        widgets::hint(ui, &text);
+                    }
+                    r
                 });
+                let r = r.inner;
                 r.response.on_hover_text(format!(
                     "{tip}\nLists what is in the party's bag. The old accessory goes back there. {FOLLOW_TIP}"
                 ));
