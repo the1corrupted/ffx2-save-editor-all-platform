@@ -6,6 +6,7 @@ use eframe::egui;
 use ffx2se_core::changes;
 use ffx2se_core::layout;
 use ffx2se_core::save::{Save, SAVE_LEN};
+use std::cell::RefCell;
 
 /// Unchanged bytes up to this many between two changed ones are kept along with them. A run of its own takes more.
 const GAP: usize = 16;
@@ -68,6 +69,9 @@ pub struct History {
     saved: usize,
     /// The save as last recorded.
     now: Option<Save>,
+    /// What Discard would do in each window that asked: whether it has something to take back, and how many steps stay. The
+    /// windows ask in every frame, and working it out goes through all unsaved steps. Empty again after each change.
+    discards: RefCell<Vec<(Window, bool, usize)>>,
 }
 
 impl History {
@@ -77,6 +81,7 @@ impl History {
 
     pub fn record(&mut self, save: &Save, window: Window) {
         let Some(now) = self.now.as_mut().filter(|now| *now != save) else { return };
+        self.discards.get_mut().clear();
         self.steps.truncate(self.at);
         self.saved = self.saved.min(self.at);
         self.steps.push(Step { patch: Patch::between(save, now), window });
@@ -86,6 +91,7 @@ impl History {
 
     /// The save is in the file like this. Saving renewed the checksum, which is no step.
     pub fn saved(&mut self, save: &Save) {
+        self.discards.get_mut().clear();
         self.now = Some(save.clone());
         self.saved = self.at;
     }
@@ -113,6 +119,7 @@ impl History {
 
     fn go(&mut self, undo: bool) -> Option<Save> {
         let step = self.step(undo)?;
+        self.discards.get_mut().clear();
         let now = self.now.as_mut()?;
         self.steps.get_mut(step)?.patch.swap(now).ok()?;
         self.at = if undo { step } else { step + 1 };
@@ -126,6 +133,16 @@ impl History {
     /// Whether the latest unsaved change was made in this window.
     fn is_latest(&self, window: Window) -> bool {
         self.at > self.saved && self.steps.get(self.at - 1).is_some_and(|s| s.window == window)
+    }
+
+    /// Whether `without` has something to take back, and how many steps stay.
+    fn can_take_out(&self, window: Window) -> (bool, usize) {
+        let known = self.discards.borrow().iter().find(|d| d.0 == window).map(|d| (d.1, d.2));
+        known.unwrap_or_else(|| {
+            let d = self.without(window);
+            self.discards.borrow_mut().push((window, d.save.is_some(), d.left));
+            (d.save.is_some(), d.left)
+        })
     }
 
     /// Take the unsaved steps of one window out of the save, the latest first. A step is taken back whole or not at all: all that
@@ -207,8 +224,7 @@ impl App {
                 false => Err("Nothing to discard, or something else was changed since. Undo goes back step by step."),
             };
         }
-        let d = self.history.without(window);
-        match (d.save.is_some(), d.left) {
+        match self.history.can_take_out(window) {
             (true, _) => Ok(()),
             (_, 0) => Err("Nothing changed here since the last save"),
             _ => Err("What was changed here was changed again elsewhere since. Undo goes back step by step."),

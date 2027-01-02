@@ -268,6 +268,7 @@ fn main() {
 mod tests {
     use super::*;
     use ffx2se_core::fields::{find, Value};
+    use ffx2se_core::save::CrcStatus;
 
     const PC: &[u8] = include_bytes!("../../ffx2se-core/tests/fixtures/pc_ffx2_001");
     const SWITCH: &[u8] = include_bytes!("../../ffx2se-core/tests/fixtures/switch_ffx2_main_001");
@@ -957,7 +958,9 @@ mod tests {
                 let mut app = App::default();
                 app.open(&folder.save());
                 assert_eq!(app.status, "");
-                assert!(app.warning_list().iter().any(|w| w.text.contains("checksum")));
+                // The game's checksum is weak, see `crc`: about one large damage in 100 doesn't change it.
+                let wrong = matches!(app.session.as_ref().unwrap().saved.crc_status(), CrcStatus::Mismatch { .. });
+                assert_eq!(app.warning_list().iter().any(|w| w.text.contains("checksum")), wrong);
                 let ctx = egui::Context::default();
                 startup::style(&ctx);
                 look_at_everything(&mut app, &ctx);
@@ -966,7 +969,7 @@ mod tests {
                 app.save();
                 assert!(app.ask.is_none() && app.status.starts_with("Saved"), "{}", app.status);
                 let saved = SaveFile::open(&folder.save()).unwrap();
-                assert!(matches!(saved.save.crc_status(), ffx2se_core::save::CrcStatus::Valid(_)));
+                assert!(matches!(saved.save.crc_status(), CrcStatus::Valid(_)));
                 assert!(std::fs::read(folder.0.join("save.bak")).unwrap() == bad);
                 app.open(&folder.save());
                 assert!(!app.warning_list().iter().any(|w| w.text.contains("checksum")));
