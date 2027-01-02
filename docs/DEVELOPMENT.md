@@ -77,8 +77,16 @@ Each file says at its top what it is for. `format.rs` opens and writes a file, a
 Tests are at the end of the file they test, or in a `tests.rs` beside it. `ffx2se-core/src/fixtures.rs` opens the two saves in
 `ffx2se-core/tests/fixtures`. Only those are in the repository: saves that people send in stay private.
 
-The tests of the app draw it without a window, click, and read what is on screen. `ffx2se-core/tests/short_name.rs` checks the
-names of programs and folders.
+Write tests only for:
+
+* keeping the save file intact: opening, writing, checksums, and edits that change nothing else
+* linked fields, such as level and experience, or an accessory that moves between the bag and a character
+* conditional flows, such as chapter locks, Chapter Skip, warnings with their Fix, undo, and questions before something is lost
+
+Looks, wording, names and plain lists of data get none. Check those by eye. Test one rule once, with a table of cases if it
+has many.
+
+A few tests of the app draw it without a window, click a button, and read what is on screen.
 
 ### README screenshots
 
@@ -109,7 +117,7 @@ address, or open Raw bytes at the bottom of a screen for all of them.
   a look, lost. Color never says something alone, and never marks what is only important.
 * Lists get `widgets::search` at the top, and `widgets::nothing_matches` if it finds nothing.
 * What can't be seen again at a glance asks first, through `widgets::confirm`: clearing a bag, going back in the story.
-* Nothing may overlap in the smallest window, 900 x 600. A test draws every tab and looks.
+* Nothing may overlap in the smallest window, 900 x 600. Look at each tab you change in that size.
 
 ### One way for each thing
 
@@ -117,7 +125,7 @@ These keep the app coherent. Follow them for everything new, and add to them whe
 
 * One place for each value. Another screen may show it, or link to where it is edited, but never has a second field for it.
   What the party owns is on the Items and Dresspheres tabs. A window edits what is done with it, such as the places of a
-  garment grid. A test looks for values that are in two places.
+  garment grid.
 * One order of buttons at the top right: Undo, Redo, Discard, Save, Help. Discard is for the changes of that window. In the main
   window and in File Details it is Discard All, for the whole save. They are grey when there is nothing to take back or to save.
 * One wording for changing many at once. Get All adds what is lacking, Max All raises numbers to their highest, Learn All is

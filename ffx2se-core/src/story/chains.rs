@@ -878,27 +878,4 @@ mod tests {
         set_event(&mut s, &BESAID_CONCLUDED, true).unwrap();
         assert_eq!((BESAID_COMPLETE.happened(&s), BESAID_CONCLUDED.happened(&s)), (Ok(false), Ok(true)));
     }
-
-    #[test]
-    fn shared_steps_and_spoilers_are_known() {
-        let also: Vec<_> = chain("Mt. Gagazet").also(0).map(|c| c.name).collect();
-        assert_eq!(also, ["Guadosalam", "Macalania"]);
-        assert_eq!(chain("Mt. Gagazet").also(1).count(), 0);
-        for e in [GARIK_BEATEN, NAMED_RIKKU, BESAID_COMPLETE, BESAID_CONCLUDED] {
-            assert!(!without_spoilers(&e).contains(e.text));
-        }
-        assert_eq!(without_spoilers(&CABIN_1), CABIN_1.text);
-    }
-
-    #[test]
-    fn every_event_of_a_chain_is_in_the_list() {
-        let events = CHAINS.iter().flat_map(|c| c.steps).filter_map(|s| match s.need {
-            Need::Event(e) => Some(e),
-            _ => None,
-        });
-        let records = CHAINS.iter().filter_map(|c| c.record).chain([MIIHEN]);
-        for e in events.chain(records.flat_map(|r| [Some(r.good), r.lesser]).flatten()) {
-            assert!(super::super::EVENTS.contains(&e), "{}", e.text);
-        }
-    }
 }

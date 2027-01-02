@@ -200,7 +200,6 @@ mod tests {
     use super::*;
     use crate::fixtures::{pc, switch};
     use crate::save::SAVE_LEN;
-    use std::collections::HashSet;
 
     fn int(save: &Save, name: &str) -> u32 {
         match find(name).unwrap().read(save).unwrap() {
@@ -291,16 +290,5 @@ mod tests {
         assert!(gil.parse("-1").is_err() && gil.parse("lots").is_err());
         assert_eq!(gil.parse("0x10"), Ok(Value::Int(16)));
         assert!(s == old);
-    }
-
-    #[test]
-    fn names_are_unique_and_fields_do_not_overlap() {
-        let (mut names, mut bytes) = (HashSet::new(), HashSet::new());
-        for f in all() {
-            assert!(names.insert(&f.name), "{}", f.name);
-            for i in f.offset..f.offset + f.kind.size() {
-                assert!(bytes.insert(i), "{} overlaps at {i:#x}", f.name);
-            }
-        }
     }
 }

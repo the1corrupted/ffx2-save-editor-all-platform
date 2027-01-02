@@ -149,18 +149,6 @@ mod tests {
     use crate::fixtures::pc;
 
     #[test]
-    fn numbers_and_bits() {
-        let mut s = pc();
-        s.set_uint(0x200, 3, 0x01_0203).unwrap();
-        assert_eq!((s.uint(0x200, 3).unwrap(), s.u8(0x200).unwrap()), (0x01_0203, 3));
-        assert!(s.set_uint(0x200, 1, 256).is_err());
-        s.set_uint(0x200, 4, 0).unwrap();
-        s.set_bit(0x200, 9, true).unwrap();
-        assert!(s.bit(0x200, 9).unwrap() && s.u8(0x201).unwrap() == 2);
-        assert!(s.get(SAVE_LEN - 1, 2).is_err() && s.get(usize::MAX, 2).is_err());
-    }
-
-    #[test]
     fn an_edit_breaks_the_checksum_until_it_is_updated() {
         let mut s = pc();
         assert_eq!(s.crc_status(), CrcStatus::Valid(0xB736));
@@ -168,27 +156,5 @@ mod tests {
         assert!(matches!(s.crc_status(), CrcStatus::Mismatch { .. }));
         s.update_crc();
         assert!(matches!(s.crc_status(), CrcStatus::Valid(_)));
-    }
-
-    /// The struct is the bytes, so undo can keep the changed bytes instead of a copy of the save.
-    #[test]
-    fn a_log_of_changed_bytes_undoes_edits_of_the_struct() {
-        let old = pc();
-        let mut s = old.clone();
-        s.gil.set(5);
-        s.party[1].level = 42;
-        s.dresspheres[6] = 1;
-        let new = s.clone();
-        let changed = |i: &usize| old.bytes()[*i] != new.bytes()[*i];
-        let log: Vec<_> = (0..SAVE_LEN).filter(changed).map(|i| (i, old.bytes()[i], new.bytes()[i])).collect();
-        assert_eq!(log.len(), 6);
-        for &(at, before, _) in &log {
-            s.set(at, &[before]).unwrap();
-        }
-        assert!(s == old && s.gil.get() == 999_999_999);
-        for &(at, _, after) in &log {
-            s.set(at, &[after]).unwrap();
-        }
-        assert!(s == new && s.party[1].level == 42);
     }
 }

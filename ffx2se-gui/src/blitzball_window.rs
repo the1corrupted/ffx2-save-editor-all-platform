@@ -314,21 +314,3 @@ fn signing(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     })
     .inner
 }
-
-#[cfg(test)]
-pub mod tests {
-    use super::*;
-
-    /// What the game does on the first visit, as far as the window needs it.
-    pub fn start(save: &mut Save) {
-        save.set(0x1F8E, &[1]).unwrap();
-        save.set(0x1E03, &[0, 0, 0, 0, 0, 8, 0, 0]).unwrap();
-        save.set(0x1D3D + 5 * 12, &[94, 97, 98, 93, 92, 95, 99, 96, 100, 100, 100, 100]).unwrap();
-        blitzball::set_wins(save, 0).unwrap();
-    }
-
-    pub fn draw() -> impl FnMut(&mut Ui, &mut Save) {
-        let mut st = State { open: true, picked: None };
-        move |ui, save| show(ui, &mut st, save).unwrap()
-    }
-}

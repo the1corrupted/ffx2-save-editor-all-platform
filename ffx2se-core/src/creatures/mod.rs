@@ -285,18 +285,6 @@ pub fn ability_name(id: u16) -> &'static str {
     abilities::ability(id).map(|a| a.name).or_else(own).unwrap_or("An ability without a known name")
 }
 
-/// Every ability that has a name here because some creature has it.
-#[cfg(test)]
-pub(crate) fn all_abilities() -> Vec<u16> {
-    SPECIES
-        .iter()
-        .flat_map(|s| s.first.iter().chain(s.more))
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
 pub fn is_automatic(id: u16) -> bool {
     id >= 0x8000
 }

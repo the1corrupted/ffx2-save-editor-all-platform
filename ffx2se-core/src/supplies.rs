@@ -55,18 +55,6 @@ pub fn lacking(save: &Save) -> Result<Vec<(usize, u8)>, String> {
 mod tests {
     use super::*;
     use crate::fixtures::pc;
-    use crate::names;
-
-    #[test]
-    fn every_item_is_in_one_menu() {
-        let all: Vec<_> = KINDS.iter().flat_map(|k| k.first..=k.last).collect();
-        assert_eq!(all, (0..names::ITEMS.len()).collect::<Vec<_>>());
-        let name = |i: usize| names::ITEMS[i];
-        assert_eq!(
-            KINDS.map(|k| name(k.first)),
-            ["Potion", "Antidote", "Budget Grenade", "Chocobo Feather", "Gysahl Greens"]
-        );
-    }
 
     #[test]
     fn adding_stops_at_99_and_takes_nothing() {

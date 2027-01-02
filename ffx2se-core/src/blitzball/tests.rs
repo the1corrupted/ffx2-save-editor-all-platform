@@ -110,17 +110,7 @@ fn a_released_player_goes_home() {
 }
 
 #[test]
-fn homes_and_names_fit() {
-    assert_eq!(
-        [1, 8, 9, 40, 41, 48, 84, 91].map(home).map(Option::unwrap),
-        [(0, 0), (0, 7), (1, 0), (4, 7), (6, 0), (6, 7), (7, 0), (7, 7)]
-    );
-    assert_eq!((home(49), home(92), name(92), name(100), name(0)), (None, None, Some("Yuna"), None, None));
-    assert_eq!((name(24), name(42), name(97)), (Some("Nimrook"), Some("Wakka"), Some("Brother")));
-}
-
-#[test]
-fn every_edit_is_named_and_can_be_copied() {
+fn every_edit_can_be_copied() {
     let old = started();
     let mut new = old.clone();
     set_points(&mut new, 90).unwrap();
@@ -132,23 +122,8 @@ fn every_edit_is_named_and_can_be_copied() {
     set_attribute(&mut new, 92, Attribute::Shooting, 60).unwrap();
     set_condition(&mut new, 93, Condition { fatigue: 5, matches_out: 3, contract: 20, shots: [true, false] }).unwrap();
     perfect_teamwork(&mut new).unwrap();
-    let words: Vec<_> = lines(&old, &new).into_iter().map(|l| l.1).collect();
-    assert_eq!(
-        words,
-        [
-            "Command points: 30 to 90",
-            "Wins: 0 to 10",
-            "Extra training commands: 0 to 5",
-            "Besaid Aurochs: Not unlocked to Beaten",
-            "Zanarkand Abes: Not unlocked to Unlocked",
-            "Yuna: SHT 1 to 60, with intensive training in SHT",
-            "Rikku: fatigue 0 to 5, matches out 0 to 3, contract 0 to 20, with the overhead volley",
-            "Teamwork of 36 pairs",
-        ]
-    );
     let c = compare(&old, &new).unwrap();
     assert!(c.unmapped.is_empty(), "{}", c.text());
-    assert_eq!(crate::changes::between(&old, &new), ["8 changes in blitzball"]);
     let mut copied = old.clone();
     What::Blitzball.copy(&new, &mut copied).unwrap();
     assert!(copied == new);

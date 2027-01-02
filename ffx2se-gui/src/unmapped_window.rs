@@ -165,14 +165,3 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
     });
     new
 }
-
-#[cfg(test)]
-pub mod tests {
-    use super::*;
-
-    /// Draw one of the groups.
-    pub fn draw_group(ui: &mut Ui, save: &mut Save) {
-        let mut st = State { open: true, picked: (2, false), ..Default::default() };
-        show(ui, &mut st, save).unwrap();
-    }
-}

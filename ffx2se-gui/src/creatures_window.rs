@@ -449,13 +449,4 @@ pub mod tests {
     pub fn look_for(st: &mut State, name: &str) {
         st.search = name.into();
     }
-
-    /// The window with one creature picked, whatever the clicks in the list say.
-    pub fn draw(slot: usize) -> impl FnMut(&mut Ui, &mut Save) {
-        let mut st = State { open: true, ..State::default() };
-        move |ui, save| {
-            (st.slot, st.adding) = (slot, false);
-            show(ui, &mut st, save).unwrap();
-        }
-    }
 }

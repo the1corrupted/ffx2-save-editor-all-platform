@@ -172,16 +172,9 @@ mod tests {
     }
 
     #[test]
-    fn a_coin_comes_with_its_number() {
+    fn coins_pods_assemblies_and_tales_come_whole() {
         let (mut from, mut to) = (pc(), pc());
         coins::set_count(&mut from, 3, 5).unwrap();
-        What::Coin(3).copy(&from, &mut to).unwrap();
-        assert!(compare(&from, &to).unwrap().is_empty());
-    }
-
-    #[test]
-    fn pods_assemblies_and_tales_come_whole() {
-        let (mut from, mut to) = (pc(), pc());
         crate::pods::set(&mut from, &[80, 20]).unwrap();
         experiment::set_level(&mut from, Side::Defense, 3).unwrap();
         // The level is behind the assemblies until the party visits the machina.
@@ -189,7 +182,9 @@ mod tests {
         tales::TALES[4].set_complete(&mut from, true).unwrap();
         let lines = compare(&to, &from).unwrap().known.into_iter().flat_map(|g| g.lines);
         let what: Vec<_> = lines.filter_map(|l| l.what).collect();
-        assert!([What::Pods, What::Assemblies(Side::Defense), What::Tale(4)].iter().all(|w| what.contains(w)));
+        assert!([What::Coin(3), What::Pods, What::Assemblies(Side::Defense), What::Tale(4)]
+            .iter()
+            .all(|w| what.contains(w)));
         what.into_iter().for_each(|w| w.copy(&from, &mut to).unwrap());
         assert!(compare(&from, &to).unwrap().is_empty());
     }

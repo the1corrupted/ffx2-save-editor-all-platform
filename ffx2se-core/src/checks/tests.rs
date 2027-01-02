@@ -229,23 +229,3 @@ fn any_garbage_can_be_fixed() {
         }
     }
 }
-
-#[test]
-fn the_limits_in_the_layout_make_sense() {
-    for f in fields::all() {
-        assert!(f.valid.0 <= f.valid.1 && f.usual.0 <= f.usual.1, "{}", f.name);
-        assert!(f.usual.1 <= f.valid.1, "{}", f.name);
-        // Whoever gets a warning about a number reads why.
-        let all = f.valid == (0, i64::from(f.max)) && f.usual == f.valid;
-        assert!(all || !f.why.is_empty(), "{}", f.name);
-    }
-    assert_eq!(find("argent_credits").unwrap().valid, (-1_000_000, 999_999_999));
-}
-
-#[test]
-fn names_are_listed_shortly() {
-    assert_eq!(some(&["a"]), "a");
-    assert_eq!(some(&["a", "b"]), "a and b");
-    assert_eq!(some(&["a", "b", "c"]), "a, b and c");
-    assert_eq!(some(&["a", "b", "c", "d", "e"]), "a, b, c and 2 more");
-}

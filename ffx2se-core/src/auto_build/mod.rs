@@ -319,12 +319,4 @@ mod tests {
         assert_eq!((used, learned), (95, vec!["Cura", "Esuna", "Life"]));
         assert_eq!(earned(&save, 0), 95);
     }
-
-    #[test]
-    fn goals_only_rise_apart_from_what_gets_spent() {
-        let goals: Vec<_> = points::all().iter().map(goal).collect();
-        assert_eq!(goals.len(), 152);
-        assert!(goals.windows(2).all(|g| (0..3).all(|w| g[0].levels[w] <= g[1].levels[w])));
-        assert!(goals.windows(2).all(|g| g[0].play_time <= g[1].play_time));
-    }
 }

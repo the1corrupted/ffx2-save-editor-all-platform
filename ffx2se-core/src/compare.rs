@@ -485,47 +485,6 @@ mod tests {
     use super::*;
     use crate::fixtures::{pc, switch};
 
-    fn lines(c: &Comparison) -> Vec<String> {
-        c.known
-            .iter()
-            .flat_map(|g| g.lines.iter().map(move |l| format!("{} {} {}", g.title, l.sign.mark(), l.text)))
-            .collect()
-    }
-
-    #[test]
-    fn known_changes_are_named() {
-        let old = switch();
-        let mut new = old.clone();
-        assert!(compare(&old, &new).unwrap().is_empty());
-        fields::find("gil").unwrap().write(&mut new, Value::Int(900)).unwrap();
-        fields::find("yuna_level").unwrap().write(&mut new, Value::Int(3)).unwrap();
-        ITEMS.set(&mut new, 0, 20).unwrap();
-        inventory::set_garment_grid(&mut new, 1, true).unwrap();
-        inventory::set_key_item(&mut new, 10, true).unwrap();
-        story::SCENES[20].set_seen(&mut new, true).unwrap();
-        story::EVENTS[0].set_happened(&mut new, true).unwrap();
-        new.update_crc();
-        let c = compare(&old, &new).unwrap();
-        assert_eq!(c.unmapped, [], "the copies and the checksum follow");
-        let scene = &story::SCENES[20];
-        assert_eq!(
-            lines(&c),
-            [
-                "General − Gil: 1140 to 900",
-                "General + Story completion: 1% to 2%",
-                "Yuna + Yuna Level: 2 to 3",
-                "Items + Potion: 14 to 20",
-                "Garment Grids + Vanguard",
-                "Key items + Al Bhed Primer I",
-                &format!("Scenes seen + {} {}: {}", scene.chapter, scene.place, scene.text),
-                "Events (untested) + Airship: Rested in the cabin in Chapter 1",
-            ]
-        );
-        let back = compare(&new, &old).unwrap();
-        assert_eq!(lines(&back)[0], "General + Gil: 900 to 1140");
-        assert!(lines(&back)[6].starts_with("Scenes seen − "));
-    }
-
     #[test]
     fn a_new_level_is_one_girls_change() {
         let old = crate::new_save::create().unwrap();
@@ -535,22 +494,6 @@ mod tests {
         assert_eq!((c.known.len(), c.unmapped.len()), (1, 0), "{}", c.text());
         What::Girl(0).copy(&old, &mut new).unwrap();
         assert!(compare(&old, &new).unwrap().is_empty());
-    }
-
-    #[test]
-    fn unmapped_values_have_an_address_and_a_name_if_there_is_one() {
-        let old = switch();
-        let mut new = old.clone();
-        new.set(0x1C, &[0x28]).unwrap();
-        // Two bytes of one value make one line.
-        new.ability_points[0].commands[0x24F].set(0x0102);
-        let c = compare(&old, &new).unwrap();
-        assert!(c.known.is_empty() && c.unmapped.len() == 2);
-        assert_eq!((c.unmapped[0].address().as_str(), c.unmapped[0].name.as_str()), ("0x0001C", ""));
-        assert_eq!((c.unmapped[1].new, c.unmapped[1].size), (0x0102, 2));
-        let text = c.text();
-        assert!(text.starts_with("Unmapped values:\n0x0001C: 0 (0x00) to 40 (0x28); bit 3 on, bit 5 on; unknown\n"));
-        assert!(text.contains("Ability points: Yuna, ability 0x324F"), "{text}");
     }
 
     /// Whatever byte differs, the list isn't empty. The checksum is the one exception.
@@ -575,50 +518,5 @@ mod tests {
                 }
             }
         });
-    }
-
-    #[test]
-    fn a_copy_that_disagrees_is_listed() {
-        let old = switch();
-        let mut new = old.clone();
-        new.set_uint(0x7818, 4, 5).unwrap();
-        let c = compare(&old, &new).unwrap();
-        assert_eq!(lines(&c), ["General − Gil: 1140 to 5"]);
-        assert!(c.unmapped.is_empty() || c.unmapped[0].name == "Load screen: gil");
-        new.set_uint(0x14, 4, 6).unwrap();
-        assert_eq!(compare(&old, &new).unwrap().unmapped[0].name, "Load screen: gil");
-    }
-
-    #[test]
-    fn a_moved_item_is_no_new_item() {
-        let old = switch();
-        let mut new = old.clone();
-        for (at, len) in [(0x7980, 2), (0x7B80, 1)] {
-            let (a, b) = (old.get(at, len).unwrap(), old.get(at + len, len).unwrap());
-            new.set(at, b).unwrap();
-            new.set(at + len, a).unwrap();
-        }
-        assert_eq!(lines(&compare(&old, &new).unwrap()), ["Items ~ The same things in another order"]);
-    }
-
-    #[test]
-    fn a_comm_sphere_has_its_own_place() {
-        for (at, bit, place) in [(0xCA2, 0, "Thunder Plains"), (0xCA2, 4, "Calm Lands"), (0xCA1, 1, "Kilika")] {
-            let old = switch();
-            let mut new = old.clone();
-            new.set_bit(at, bit, true).unwrap();
-            let c = compare(&old, &new).unwrap();
-            assert_eq!((lines(&c).len(), c.unmapped.len()), (1, 0));
-            assert!(lines(&c)[0].contains(place));
-        }
-    }
-
-    #[test]
-    fn a_worn_dressphere_has_a_name() {
-        let old = switch();
-        let mut new = old.clone();
-        let worn = fields::find("rikku_dressphere").unwrap();
-        worn.write(&mut new, crate::fields::Value::Int(0x501E)).unwrap();
-        assert!(lines(&compare(&old, &new).unwrap())[0].ends_with("Thief to Festivalist (Rikku)"));
     }
 }

@@ -216,16 +216,3 @@ fn show_error(msg: &str) {
         .set_description(format!("{msg}\n\nThis was also written to {}", error_log_path().display()))
         .show();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wayland_comes_first_and_an_empty_display_skips_it() {
-        assert_eq!(choose(true, true), WindowSystem::Wayland);
-        assert_eq!(choose(true, false), WindowSystem::Wayland);
-        assert_eq!(choose(false, true), WindowSystem::WaylandSkipped);
-        assert_eq!(choose(false, false), WindowSystem::Other);
-    }
-}

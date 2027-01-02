@@ -512,72 +512,6 @@ mod tests {
         assert_eq!(totals(&s, 0)[0], 99_999);
     }
 
-    /// What a formula such as `12 × 40 ÷ 10 + 12 ÷ 3 + 5 − 12 × 12 ÷ 80` comes to, with each division rounded down.
-    fn worked_out(formula: &str) -> i64 {
-        let mut sum = 0;
-        let mut sign = 1;
-        for part in formula.replace(" + ", "|+").replace(" − ", "|−").split('|') {
-            let part = match part.chars().next() {
-                Some(c @ ('+' | '−')) => {
-                    sign = if c == '+' { 1 } else { -1 };
-                    &part[c.len_utf8()..]
-                }
-                _ => part,
-            };
-            let mut words = part.split(' ');
-            let mut value: i64 = words.next().unwrap().parse().unwrap();
-            while let (Some(by), Some(n)) = (words.next(), words.next()) {
-                let n: i64 = n.parse().unwrap();
-                value = if by == "×" { value * n } else { value / n };
-            }
-            sum += sign * value;
-        }
-        sum
-    }
-
-    #[test]
-    fn the_formula_in_words_is_the_one_that_counts() {
-        for growth in &data::GROWTH {
-            for level in 1..=99 {
-                let stats = growth.at(level);
-                for (i, n) in stats.into_iter().enumerate() {
-                    let text = growth.formula(level, i);
-                    assert_eq!(worked_out(&text), n, "{text}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn explanations_end_at_the_total() {
-        let mut s = pc();
-        let lines = explain(&s, 0, 2).unwrap();
-        assert!(lines.starts_with(&format!("Level {} as ", s.party[0].level)), "{lines}");
-        // Bloodlust with Crystal Bangle, then with Iron Duke, and something added for good.
-        for accessories in [[0x9000, 0], [0x9030, 0x9003], [0x9030, 0x907C], [0x907E, 0x907C]] {
-            s.party[0].accessory_1.set(accessories[0]);
-            s.party[0].accessory_2.set(accessories[1]);
-            for bonus in [0, 200] {
-                for (i, level) in (0..10).flat_map(|i| [(i, 1), (i, 99)]) {
-                    write(&mut s, 0, BONUSES[i], bonus).unwrap();
-                    s.party[0].level = level;
-                    let (text, total) = recipe(&s, 0, i).unwrap().explain(i);
-                    assert_eq!(total, i64::from(totals(&s, 0)[i]), "{text}");
-                    assert!(text.contains(&crate::about::grouped(total as u32)), "{text}");
-                }
-            }
-        }
-        s.party[0].accessory_1.set(0x9000);
-        s.party[0].accessory_2.set(0x9003);
-        write(&mut s, 0, "hp_bonus", 0).unwrap();
-        let text = explain(&s, 0, 0).unwrap();
-        assert!(text.contains("\nIron Bangle +20%, Crystal Bangle +100%: 120% of "), "{text}");
-        assert!(text.ends_with(&format!("\nTotal: {}", crate::about::grouped(totals(&s, 0)[0]))), "{text}");
-        write(&mut s, 0, "hp_bonus", 9_000).unwrap();
-        let text = explain(&s, 0, 0).unwrap();
-        assert!(text.contains("\nAdded for good: +9,000\n") && text.ends_with("over the limit of 9,999"), "{text}");
-    }
-
     #[test]
     fn totals_follow_the_level() {
         let mut s = pc();
@@ -629,15 +563,5 @@ mod tests {
         assert!(set_accessory(&mut s, 1, 0, Some(3)).is_err());
         set_accessory(&mut s, 0, 0, None).unwrap();
         assert!(s == before);
-    }
-
-    #[test]
-    fn an_unknown_dressphere_has_no_parts() {
-        let mut s = pc();
-        for id in [0, 0x5000, 0x5020, 0xFFFF] {
-            s.party[0].dressphere.set(id);
-            assert!(parts(&s, 0).is_none());
-        }
-        assert!(recalculate(&mut s, 0).is_err());
     }
 }

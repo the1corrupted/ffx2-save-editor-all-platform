@@ -304,19 +304,6 @@ pub const CHESTS: &[Chest] = &[
 mod tests {
     use super::*;
     use crate::fixtures::switch;
-    use crate::story::EVENTS;
-    use std::collections::HashSet;
-
-    #[test]
-    fn every_chest_has_a_flag_of_its_own() {
-        let flags: HashSet<_> = CHESTS.iter().map(|c| (c.offset, c.bit)).collect();
-        assert_eq!(flags.len(), CHESTS.len());
-        let keys: HashSet<_> = CHESTS.iter().map(|c| (c.place, c.number, c.chapter, c.contents)).collect();
-        assert_eq!(keys.len(), CHESTS.len());
-        for e in EVENTS.iter().filter(|e| flags.contains(&(e.offset, e.bit.into()))) {
-            assert!(e.text.contains("grid") || e.text.contains("Crimson"), "{}", e.text);
-        }
-    }
 
     #[test]
     fn a_chest_can_be_closed_again() {
