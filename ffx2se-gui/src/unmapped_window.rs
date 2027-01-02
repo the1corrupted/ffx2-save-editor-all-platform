@@ -134,7 +134,9 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
                     .clamp_existing_to_range(false)
                     .update_while_editing(false);
                 ui.add(field).on_hover_text(format!("{tip}\nmax {}", v.max()));
-            } else if ui.add(DragValue::new(&mut decimal).speed(0.1).update_while_editing(false)).changed() {
+            } else if ui.add(DragValue::new(&mut decimal).speed(0.1).update_while_editing(false)).changed()
+                && !decimal.is_nan()
+            {
                 new = decimal.to_bits();
             }
         });
@@ -171,4 +173,13 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
         ui.add(egui::Label::new(name).truncate());
     });
     new
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    pub fn pick(st: &mut State, group: usize, named: bool) {
+        st.picked = (group, named);
+    }
 }

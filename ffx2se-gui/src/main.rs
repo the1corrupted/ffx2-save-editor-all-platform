@@ -918,6 +918,14 @@ mod tests {
                     look(app, ctx);
                 }
             }
+            if window == Window::Unmapped {
+                for group in 0..ffx2se_core::unmapped::GROUPS.len() {
+                    for named in [false, true] {
+                        unmapped_window::tests::pick(&mut app.unmapped, group, named);
+                        look(app, ctx);
+                    }
+                }
+            }
             if window == Window::Details {
                 // The page of the changes, and the one of the differences from another save.
                 app.show_unsaved();
@@ -951,6 +959,12 @@ mod tests {
                         let scenes = raw.len() - PC.len() + 0x178;
                         bad = random.bytes(raw.len());
                         bad[scenes..scenes + 4].copy_from_slice(&raw[scenes..scenes + 4]);
+                        // Chance rarely makes one that is not a number.
+                        let floats = ffx2se_core::unmapped::values().iter().filter(|v| v.float).map(|v| v.offset);
+                        for at in floats.chain([find("oaka_debt").unwrap().offset]) {
+                            let at = raw.len() - PC.len() + at;
+                            bad[at..at + 4].copy_from_slice(&0x7F80_0001u32.to_le_bytes());
+                        }
                     }
                 }
                 let folder = Folder::new("damaged", &bad);

@@ -137,7 +137,8 @@ pub fn field_rows(
                         .range(f32::MIN..=f32::MAX)
                         .clamp_existing_to_range(false)
                         .update_while_editing(false);
-                    if ui.add(field).on_hover_text(tip).changed() && n != v {
+                    // What is not a number differs from itself, so the field always says that it changed.
+                    if ui.add(field).on_hover_text(tip).changed() && n != v && !n.is_nan() {
                         f.write(save, Value::Float(n))?;
                     }
                     Ok::<(), String>(())
