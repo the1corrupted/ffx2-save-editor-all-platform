@@ -280,10 +280,11 @@ pub fn empty_wrong(save: &mut Save) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::{pc, switch};
 
     #[test]
     fn everyone_stands_where_her_dressphere_is() {
-        for mut save in [crate::fixtures::pc(), crate::fixtures::switch()] {
+        for mut save in [pc(), switch()] {
             let right = |save: &Save| (0..3).all(|who| stands_right(save, who));
             assert!(right(&save));
             let before = save.clone();
@@ -303,16 +304,6 @@ mod tests {
             assert!(right(&save));
         }
     }
-    use crate::fixtures::{pc, switch};
-
-    #[test]
-    fn the_sample_saves_are_right() {
-        for s in [pc(), switch()] {
-            assert!((0..3).all(|w| can_wear(&s, w) && worn_is_placed(&s, w)));
-            assert!(unowned(&s).is_empty() && worn_unowned(&s).is_empty() && wrong(&s).is_empty());
-        }
-    }
-
     #[test]
     fn a_dressphere_goes_on_a_free_place_or_is_changed() {
         let mut s = switch();

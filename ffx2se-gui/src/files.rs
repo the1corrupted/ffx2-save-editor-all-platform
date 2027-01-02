@@ -143,9 +143,10 @@ impl App {
         }
     }
 
-    /// Whether the file has another save in it than when it was opened or last saved here.
+    /// Whether the file has something else in it than when it was opened or last saved here.
     fn changed_on_disk(&self) -> bool {
-        self.session.as_ref().is_some_and(|s| SaveFile::open(&s.path).is_ok_and(|now| now.save != s.saved))
+        let same = |s: &Session| SaveFile::open(&s.path).is_ok_and(|now| now.save == s.saved);
+        self.session.as_ref().is_some_and(|s| s.path.exists() && !same(s))
     }
 
     fn pick_and_write(&mut self) {

@@ -159,15 +159,14 @@ mod tests {
     }
 
     #[test]
-    fn finds_documents_that_onedrive_has_moved() {
+    fn finds_the_game_in_unusual_places() {
+        // Documents that OneDrive has moved.
         let (home, drive) = (Folder::new("saves-profile"), Folder::new("saves-onedrive"));
         let there = make(&in_documents(&drive.join("Documents")), None);
         assert_eq!(latest(windows(Some(&home), None)), None);
         assert_eq!(latest(windows(Some(&home), Some(&drive))), Some(there));
-    }
 
-    #[test]
-    fn finds_another_steam_library() {
+        // Another Steam library.
         let (home, card) = (Folder::new("saves-library"), Folder::new("saves-sd-card"));
         let there = make(&in_documents(&card.join(PROTON_DOCUMENTS)), None);
         let steam = make(&home.join(STEAM[0]).join("steamapps"), None);

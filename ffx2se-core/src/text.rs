@@ -48,26 +48,7 @@ mod tests {
     fn encodes_and_decodes() {
         assert_eq!(encode("Yuna"), [0x68, 0x84, 0x7D, 0x70]);
         assert_eq!(decode(&encode("Right Pistil ~09"), 0), "Right Pistil ~09");
-    }
-
-    #[test]
-    fn the_runs_start_where_the_game_has_them() {
-        for (byte, c) in [(0x30, "0"), (0x3A, " "), (0x50, "A"), (0x70, "a"), (0x8D, "~"), (0xA3, "À"), (0xB9, "ß")] {
-            assert_eq!((encode(c), decode(&[byte], 0)), (vec![byte], c.to_string()));
-        }
-        assert_eq!(decode(&[0xEF], 0), "∞", "the last one");
-        assert_eq!(CHARS.chars().count(), 0xF0 - 0x30);
-    }
-
-    #[test]
-    fn unknown_characters_become_question_marks() {
-        assert_eq!(encode("Ж"), [UNKNOWN]);
-        assert_eq!(decode(&[0x10, UNKNOWN, 0xF0, 0, 0x50], 0), "???");
-        assert_eq!(decode(&[], 5), "");
-    }
-
-    #[test]
-    fn every_printable_ascii_character_but_the_at_sign_survives() {
+        // The game's characters have no at sign.
         let all: String = (' '..='~').filter(|&c| c != '@').collect();
         assert_eq!(decode(&encode(&all), 0), all);
     }

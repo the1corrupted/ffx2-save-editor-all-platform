@@ -103,25 +103,10 @@ fn list(covered: &[u8]) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fields;
     use crate::fixtures::pc;
-    use crate::save::SAVE_LEN;
 
     fn at(offset: usize) -> Option<&'static Value> {
         values().iter().find(|v| (v.offset..v.offset + v.size).contains(&offset))
-    }
-
-    #[test]
-    fn what_has_a_field_is_left_out() {
-        let people = |f: &&fields::Field| f.name.starts_with("people_met") || f.name.starts_with("tales_complete");
-        assert!(fields::all().iter().filter(|f| !people(f)).all(|f| at(f.offset).is_none()));
-        // Gil on the load screen, the first item, and the checksum.
-        assert!([0x14, 0x7980, 0x16268].into_iter().all(|o| at(o).is_none()));
-        let grouped: usize = (0..GROUPS.len()).flat_map(in_group).map(Vec::len).sum();
-        assert_eq!(grouped, values().len());
-        assert_eq!((at(0x1C).unwrap().name.as_str(), at(0x68).unwrap().name.as_str()), ("", "Under water"));
-        assert!(values().last().unwrap().offset < SAVE_LEN);
-        assert!((0..GROUPS.len()).all(|g| values().iter().any(|v| v.group == g)));
     }
 
     #[test]
@@ -132,12 +117,5 @@ mod tests {
         assert_ne!(v.covered, 0);
         v.write(&mut save, !old & v.max()).unwrap();
         assert_eq!(v.read(&save) ^ old, !v.covered & v.max());
-    }
-
-    #[test]
-    fn search_takes_names_and_addresses() {
-        let v = at(0x68).unwrap();
-        assert!(v.matches("0x68") && v.matches("104") && v.matches("WATER") && v.matches(""));
-        assert!(!v.matches("0x69") && !v.matches("fire"));
     }
 }

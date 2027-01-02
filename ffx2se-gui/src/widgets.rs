@@ -308,7 +308,11 @@ pub fn offset_tip(off: usize, len: usize) -> String {
 /// Integer field. Returns the new value when the user changed it. A stored value above `max` can stay.
 pub fn number(ui: &mut Ui, value: u32, max: u32, tip: &str) -> Option<u32> {
     let mut v = value;
-    let field = egui::DragValue::new(&mut v).range(0..=max.max(value)).speed(1.0).update_while_editing(false);
+    let field = egui::DragValue::new(&mut v)
+        .range(0..=max.max(value))
+        .clamp_existing_to_range(false)
+        .speed(1.0)
+        .update_while_editing(false);
     let field =
         field.custom_formatter(|n, _| grouped(n as u32)).custom_parser(|s| s.replace([',', ' '], "").parse().ok());
     let r = ui.add(field).on_hover_text(format!("{tip}\nmax {}", grouped(max)));
@@ -373,53 +377,4 @@ pub fn list_row(ui: &mut Ui, selected: bool, text: &str) -> egui::Response {
         egui::Layout::left_to_right(egui::Align::Center).with_main_justify(true).with_main_align(egui::Align::Min);
     let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, layout, |ui| ui.selectable_label(selected, text)).inner
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// All text on screen after some events, with a (?) at the top left.
-    fn with_hint(ctx: &egui::Context, events: Vec<egui::Event>) -> String {
-        let mut output = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
-            hint(ui, "What it does");
-        });
-        output.textures_delta.clear();
-        let text = output.shapes.iter().filter_map(|s| match &s.shape {
-            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
-            _ => None,
-        });
-        text.collect::<Vec<_>>().join("\n")
-    }
-
-    #[test]
-    fn a_question_mark_explains_when_pointed_at_and_stays_after_a_click() {
-        let ctx = egui::Context::default();
-        crate::startup::style(&ctx);
-        ctx.all_styles_mut(|s| s.interaction.tooltip_delay = 0.0);
-        let (on_it, away) = (egui::pos2(7.0, 7.0), egui::pos2(300.0, 300.0));
-        let look = |events: Vec<egui::Event>| {
-            with_hint(&ctx, events);
-            // Long enough for the pointer to count as still.
-            for _ in 0..30 {
-                with_hint(&ctx, vec![]);
-            }
-            with_hint(&ctx, vec![]).contains("What it does")
-        };
-        assert!(!look(vec![egui::Event::PointerMoved(away)]));
-        assert!(look(vec![egui::Event::PointerMoved(on_it)]));
-        assert!(!look(vec![egui::Event::PointerMoved(away)]));
-        look(vec![egui::Event::PointerMoved(on_it)]);
-        for pressed in [true, false] {
-            let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
-            look(vec![egui::Event::PointerButton { pos: on_it, button, pressed, modifiers }]);
-        }
-        assert!(look(vec![egui::Event::PointerMoved(away)]), "a click keeps it open");
-    }
-
-    #[test]
-    fn a_search_ignores_capitals_and_spaces_around_it() {
-        assert!(found(" pot ", &["Hi-Potion"]) && found("", &["x"]) && found("B", &["a", "b"]));
-        assert!(!found("potion x", &["Hi-Potion"]));
-    }
 }

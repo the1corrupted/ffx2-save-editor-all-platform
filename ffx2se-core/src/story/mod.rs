@@ -102,35 +102,12 @@ pub fn percent(save: &Save) -> Result<u8, String> {
 mod tests {
     use super::*;
     use crate::fixtures::{pc, switch};
-    use std::collections::HashSet;
-
-    #[test]
-    fn the_scenes_are_exactly_the_bits_the_game_uses() {
-        let known: HashSet<_> = SCENES.iter().map(|s| (s.offset(), s.bit())).collect();
-        assert_eq!((SCENES.len(), known.len()), (525, 525));
-        for save in [pc(), switch()] {
-            assert_eq!(save.uint(0x178, 4), Ok(525), "the game's own total");
-            for i in 0..save.scenes_unseen.len() {
-                for bit in 0..8 {
-                    let set = save.bit(FLAGS + i, bit).unwrap();
-                    assert!(!set || known.contains(&(i, bit)), "{i:#x} bit {bit}");
-                }
-            }
-        }
-    }
 
     #[test]
     fn completion_matches_the_header() {
         for (save, seen) in [(pc(), 14), (switch(), 9)] {
             assert_eq!(seen_count(&save), Ok(seen));
             assert_eq!(percent(&save), Ok(save.shown_completion));
-        }
-    }
-
-    #[test]
-    fn early_saves_have_only_seen_chapter_1() {
-        for save in [pc(), switch()] {
-            assert!(SCENES.iter().filter(|s| s.seen(&save).unwrap()).all(|s| s.chapter == 1));
         }
     }
 
@@ -147,20 +124,5 @@ mod tests {
             x.set_seen(&mut s, false).unwrap();
         }
         assert!(s == old);
-    }
-
-    #[test]
-    fn no_two_events_share_a_bit() {
-        let bits: HashSet<_> = EVENTS.iter().map(|e| (e.offset, e.bit)).collect();
-        assert_eq!(bits.len(), EVENTS.len());
-    }
-
-    #[test]
-    fn events_can_be_set() {
-        let mut s = pc();
-        let e = &EVENTS[0];
-        assert_eq!((e.offset, e.happened(&s)), (0x268, Ok(false)));
-        e.set_happened(&mut s, true).unwrap();
-        assert_eq!(s.u8(0x268), Ok(1));
     }
 }

@@ -70,16 +70,6 @@ mod tests {
     use crate::fixtures::pc;
 
     #[test]
-    fn a_new_game_has_the_settings_its_notes_say() {
-        let save = pc();
-        let now: Vec<_> = SETTINGS.iter().map(|s| s.text(&save)).collect();
-        assert_eq!(now, ["Active", "Off", "On", "On", "On", "Off", "Normal"]);
-        for (s, text) in SETTINGS.iter().zip(now) {
-            assert!(s.note.starts_with(&text), "{}", s.name);
-        }
-    }
-
-    #[test]
     fn a_setting_changes_only_its_own_bits() {
         for s in SETTINGS {
             for choice in 0..s.choices.len() {

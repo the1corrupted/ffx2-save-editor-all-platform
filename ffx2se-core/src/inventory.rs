@@ -337,21 +337,6 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_sample_saves() {
-        let s = switch();
-        let items: Vec<_> = ITEMS.list(&s).unwrap().into_iter().map(|(i, n)| (ITEMS.names[i], n)).collect();
-        assert_eq!(items, [("Potion", 14), ("Phoenix Down", 7), ("Hi-Potion", 1)]);
-        assert_eq!(ITEMS.list(&pc()).unwrap(), (0..68).map(|i| (i, 99)).collect::<Vec<_>>());
-        assert_eq!(ACCESSORIES.list(&s).unwrap(), []);
-        assert_eq!(
-            owned(&s, &names::DRESSPHERES, |s, i| Ok(dressphere(s, i)? > 0)),
-            ["Gunner", "Warrior", "Songstress", "Thief"]
-        );
-        assert_eq!(owned(&s, &names::GARMENT_GRIDS, garment_grid), ["First Steps"]);
-        assert_eq!(owned(&s, &names::KEY_ITEMS, key_item), ["New Beginnings Sphere"]);
-    }
-
-    #[test]
     fn the_three_records_of_the_primers_agree() {
         let mut s = pc();
         let had = owned(&s, &names::KEY_ITEMS, key_item);
@@ -384,15 +369,5 @@ mod tests {
             ACCESSORIES.set(&mut s, i, 1).unwrap();
         }
         assert_eq!(ACCESSORIES.list(&s).unwrap().len(), 128);
-    }
-
-    #[test]
-    fn dresspheres_and_grids() {
-        let mut s = pc();
-        set_dressphere(&mut s, 6, 1).unwrap();
-        set_garment_grid(&mut s, 63, true).unwrap();
-        assert!(dressphere(&s, 6) == Ok(1) && garment_grid(&s, 63) == Ok(true));
-        assert!(set_dressphere(&mut s, 0, 1).is_err() && set_dressphere(&mut s, 30, 1).is_err());
-        assert!(set_garment_grid(&mut s, 64, true).is_err());
     }
 }

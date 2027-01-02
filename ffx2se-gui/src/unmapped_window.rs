@@ -129,9 +129,14 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
             if v.covered != 0 {
                 ui.label(old.to_string()).on_hover_text(COVERED);
             } else if !v.float {
-                let field = DragValue::new(&mut new).range(0..=v.max()).update_while_editing(false);
+                let field = DragValue::new(&mut new)
+                    .range(0..=v.max())
+                    .clamp_existing_to_range(false)
+                    .update_while_editing(false);
                 ui.add(field).on_hover_text(format!("{tip}\nmax {}", v.max()));
-            } else if ui.add(DragValue::new(&mut decimal).speed(0.1).update_while_editing(false)).changed() {
+            } else if ui.add(DragValue::new(&mut decimal).speed(0.1).update_while_editing(false)).changed()
+                && !decimal.is_nan()
+            {
                 new = decimal.to_bits();
             }
         });
@@ -141,7 +146,11 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
                 return;
             }
             let mut hex = old;
-            let field = DragValue::new(&mut hex).range(0..=v.max()).hexadecimal(digits, false, true).prefix("0x");
+            let field = DragValue::new(&mut hex)
+                .range(0..=v.max())
+                .clamp_existing_to_range(false)
+                .hexadecimal(digits, false, true)
+                .prefix("0x");
             if ui.add(field.update_while_editing(false)).on_hover_text(&tip).changed() {
                 new = hex;
             }
@@ -170,9 +179,7 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
 pub mod tests {
     use super::*;
 
-    /// Draw one of the groups.
-    pub fn draw_group(ui: &mut Ui, save: &mut Save) {
-        let mut st = State { open: true, picked: (2, false), ..Default::default() };
-        show(ui, &mut st, save).unwrap();
+    pub fn pick(st: &mut State, group: usize, named: bool) {
+        st.picked = (group, named);
     }
 }

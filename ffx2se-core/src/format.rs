@@ -5,11 +5,16 @@
 //! | PC (Steam) | 91,808    | save data                                                      |
 //! | Switch     | 91,816    | Unix time (little-endian u32), four zero bytes, then save data |
 
+use crate::names;
 use crate::save::{Save, SAVE_LEN};
+use crate::story::SCENES;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SWITCH_HEADER_LEN: usize = 8;
+const SWITCH_LEN: usize = SAVE_LEN + SWITCH_HEADER_LEN;
 /// Every FFX save of the HD Remaster is about this long, on all platforms.
 const FFX_LENS: [usize; 3] = [25848, 26872, 26880];
 
@@ -53,20 +58,43 @@ pub struct SaveFile {
     header: Vec<u8>,
 }
 
+const PROGRAM: &str = "this is a program, not an FFX-2 save";
+
+/// Whether a file starts like a program for Windows or Linux.
+fn is_program(raw: &[u8]) -> bool {
+    raw.starts_with(b"MZ") || raw.starts_with(b"\x7FELF")
+}
+
+fn wrong_size(len: u64) -> String {
+    format!("not an FFX-2 save: {len} bytes, expected {SAVE_LEN} (PC) or {SWITCH_LEN} (Switch)")
+}
+
+/// Whether anything here is as in a save. One sign is enough, and they are far apart, so that a damaged save still opens.
+/// The checksum is none: it is right for a file full of 0xFF.
+fn looks_like_a_save(save: &Save) -> bool {
+    let worn = save.party.iter().filter(|c| names::worn_dressphere(c.dressphere.get().into()).is_some()).count();
+    save.scene_counts[0].get() == SCENES.len() as u32 || worn >= 2
+}
+
 impl SaveFile {
-    /// Read a save file. The size tells the platform. A wrong checksum is no error here: see `Save::crc_status`.
+    /// Read a save file. The size tells the platform. A wrong checksum is no error here: see `Save::crc_status`. Something
+    /// else of the same size is refused.
     pub fn parse(raw: &[u8]) -> Result<SaveFile, String> {
-        const SWITCH_LEN: usize = SAVE_LEN + SWITCH_HEADER_LEN;
         let platform = match raw.len() {
             SAVE_LEN => Platform::Pc,
             SWITCH_LEN => Platform::Switch,
+            _ if is_program(raw) => return Err(PROGRAM.into()),
             n if FFX_LENS.contains(&n) => return Err("this looks like a Final Fantasy X save, not X-2".into()),
-            n => {
-                return Err(format!("not an FFX-2 save: {n} bytes, expected {SAVE_LEN} (PC) or {SWITCH_LEN} (Switch)"))
-            }
+            n => return Err(wrong_size(n as u64)),
         };
         let (header, data) = raw.split_at(raw.len() - SAVE_LEN);
-        Ok(SaveFile { save: Save::from_bytes(data)?, platform, header: header.to_vec() })
+        let save = Save::from_bytes(data)?;
+        if !looks_like_a_save(&save) {
+            return Err(
+                if is_program(raw) { PROGRAM } else { "not an FFX-2 save, though it has the size of one" }.into()
+            );
+        }
+        Ok(SaveFile { save, platform, header: header.to_vec() })
     }
 
     /// A file for the PC version.
@@ -75,7 +103,15 @@ impl SaveFile {
     }
 
     pub fn open(path: &Path) -> Result<SaveFile, String> {
-        let raw = std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
+        let fail = |e| format!("can't read {}: {e}", path.display());
+        let file = File::open(path).map_err(fail)?;
+        let len = file.metadata().map_err(fail)?.len();
+        // Never read a huge file that can't be a save. Its start is enough to tell what it is.
+        let mut raw = Vec::new();
+        file.take(SWITCH_LEN as u64 + 1).read_to_end(&mut raw).map_err(fail)?;
+        if raw.len() > SWITCH_LEN && !is_program(&raw) {
+            return Err(wrong_size(len));
+        }
         SaveFile::parse(&raw)
     }
 
@@ -156,6 +192,29 @@ mod tests {
         assert!(SaveFile::parse(&[0; 26880]).unwrap_err().contains("Final Fantasy X save"));
         assert!(SaveFile::parse(&[]).is_err());
         assert!(SaveFile::parse(&PC[1..]).is_err());
+        // Of the right size, but with nothing of a save in it.
+        for (start, says) in [(&b"MZ"[..], "a program"), (b"\x7FELF", "a program"), (b"text", "the size of one")] {
+            for len in [SAVE_LEN, SWITCH_LEN] {
+                let mut raw = vec![0; len];
+                raw[..start.len()].copy_from_slice(start);
+                assert!(SaveFile::parse(&raw).unwrap_err().contains(says));
+            }
+        }
+    }
+
+    /// Any part may be lost, whatever is there instead.
+    #[test]
+    fn a_save_with_a_lost_part_still_opens() {
+        for raw in [PC, SWITCH] {
+            for byte in [0, 0xFF] {
+                for lost in [0..raw.len() / 3, raw.len() / 3..raw.len()] {
+                    let mut raw = raw.to_vec();
+                    raw[lost].fill(byte);
+                    let save = SaveFile::parse(&raw).unwrap().save;
+                    assert!(matches!(save.crc_status(), CrcStatus::Mismatch { .. }));
+                }
+            }
+        }
     }
 
     #[test]

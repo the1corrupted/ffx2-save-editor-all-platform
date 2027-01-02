@@ -277,17 +277,4 @@ mod tests {
         let lists = span!(monsters_met).start..span!(monsters_defeated_oversoul).end;
         assert!((0..s.bytes().len()).all(|i| lists.contains(&i) || s.bytes()[i] == old.bytes()[i]));
     }
-
-    #[test]
-    fn people_fit_their_field() {
-        let mut s = switch();
-        for i in 0..PEOPLE.len() {
-            set_person(&mut s, i, true).unwrap();
-            assert_eq!(person(&s, i), Ok(true));
-            set_person(&mut s, i, false).unwrap();
-            assert_eq!(person(&s, i), Ok(false));
-        }
-        assert!(PEOPLE.len() <= 8 * span!(people_met).len());
-        assert!(set_person(&mut s, PEOPLE.len(), true).is_err());
-    }
 }

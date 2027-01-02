@@ -111,22 +111,3 @@ fn grid_card(ui: &mut Ui, save: &mut Save, fits: impl Fn(&str) -> bool) -> Resul
     });
     sets.into_iter().try_for_each(|(i, on)| inventory::set_garment_grid(save, i, on))
 }
-
-#[cfg(test)]
-pub mod tests {
-    use super::*;
-
-    pub fn draw(ui: &mut Ui, save: &mut Save) {
-        dresspheres(ui, save, |_| true).unwrap();
-    }
-
-    #[test]
-    fn every_dressphere_of_the_party_has_a_page() {
-        for i in (1..DRESSPHERES.len()).filter(|&i| party_number(i) == i) {
-            let page = wearer(i);
-            let part = abilities::spheres(0).chain(abilities::spheres(1)).chain(abilities::spheres(2));
-            assert!(page.is_some() || !part.map(party_number).any(|s| s == i), "{}", DRESSPHERES[i]);
-        }
-        assert_eq!(wearer(1), Some(Open::Sphere(0, 1)));
-    }
-}

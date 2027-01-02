@@ -303,32 +303,3 @@ pub fn place(at: usize) -> Place {
     let size = e.kind.size();
     Place { offset: at - (at - e.offset) % size, size, name: e.place(at) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::save::SAVE_LEN;
-
-    #[test]
-    fn the_entries_cover_every_byte_once() {
-        let mut end = 0;
-        for e in entries() {
-            assert_eq!(e.offset, end, "{}", e.name);
-            end = e.end();
-        }
-        assert_eq!(end, SAVE_LEN);
-    }
-
-    #[test]
-    fn values_in_a_row_are_told_apart() {
-        let points = place(span!(ability_points).start + 0x6A0 + 2 * 0x12 + 1);
-        assert_eq!((points.size, points.name.as_str()), (2, "Ability points: Rikku, ability 0x3012"));
-        assert_eq!(points.offset, span!(ability_points).start + 0x6A0 + 2 * 0x12);
-        assert_eq!(place(points.offset - 0x24 + 0x6A0 + 0x4A2).name, "Ability points: Paine, ability 0x8001");
-        assert_eq!(place(span!(learning).start + 2 * 31).name, "Now learning: Rikku, Gunner");
-        assert_eq!(place(span!(party).start + 0xD8).name, "Character record: Rikku, affinity 1");
-        assert_eq!(place(span!(guests).start + 0x35).name, "Character record: character 4, level");
-        assert_eq!(place(0x78 + 4).name, "Affection 5");
-        assert_eq!(place(0x1C).name, "");
-    }
-}

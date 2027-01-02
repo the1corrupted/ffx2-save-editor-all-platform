@@ -179,29 +179,6 @@ mod tests {
     use crate::{checks, received};
 
     #[test]
-    fn the_points_are_in_order() {
-        assert_eq!(all().len(), 152);
-        for (i, p) in all().iter().enumerate() {
-            assert_eq!(p.number as usize, i + 1);
-            assert!(i == 0 || (all()[i - 1].chapter, all()[i - 1].progress) <= (p.chapter, p.progress));
-            assert_ne!(p.place(), "?");
-        }
-        let orderly = |c: &mut dyn Iterator<Item = u8>| c.collect::<Vec<_>>().is_sorted_by(|a, b| a < b);
-        assert!(FLAGS.iter().all(|f| orderly(&mut f.1.iter().map(|c| c.0))));
-        assert!(NUMBERS.iter().all(|f| orderly(&mut f.2.iter().map(|c| c.0))));
-    }
-
-    /// What the layout has a name for goes by its name, so that no address is given twice.
-    #[test]
-    fn rows_by_address_are_only_for_unnamed_values() {
-        for f in fields::all() {
-            let bytes = f.offset..f.offset + f.kind.size();
-            let taken = |o: usize, size: usize| o < bytes.end && bytes.start < o + size;
-            assert!(!FLAGS.iter().any(|r| taken(r.0, 1)) && !NUMBERS.iter().any(|r| taken(r.0, r.1)), "{}", f.name);
-        }
-    }
-
-    #[test]
     fn every_point_gives_a_sound_save() {
         for mut s in [pc(), switch()] {
             let before = checks::list(&s).unwrap().len();

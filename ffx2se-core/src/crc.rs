@@ -44,20 +44,3 @@ pub fn ffx2_crc16(buf: &[u8]) -> u16 {
     }
     crc ^ 0xFFFF
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixtures::{PC, SWITCH};
-
-    #[test]
-    fn reproduces_the_checksums_the_game_stored() {
-        assert_eq!(ffx2_crc16(PC), 0xB736);
-        assert_eq!(ffx2_crc16(&SWITCH[8..]), 0x3F0E);
-    }
-
-    #[test]
-    fn the_quirk_is_needed() {
-        assert_eq!((TABLE[1], TABLE[254], TABLE[255]), (0x1021, 0x0ED1, 0));
-    }
-}

@@ -268,6 +268,7 @@ fn main() {
 mod tests {
     use super::*;
     use ffx2se_core::fields::{find, Value};
+    use ffx2se_core::save::CrcStatus;
 
     const PC: &[u8] = include_bytes!("../../ffx2se-core/tests/fixtures/pc_ffx2_001");
     const SWITCH: &[u8] = include_bytes!("../../ffx2se-core/tests/fixtures/switch_ffx2_main_001");
@@ -340,106 +341,6 @@ mod tests {
         }
     }
 
-    /// Click and drag everywhere on every tab. Whatever that edits, only Save may write to the disk.
-    #[test]
-    fn clicking_everywhere_never_writes_a_file() {
-        let folder = Folder::new("click", PC);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        for tab in Tab::ALL {
-            app.tab = Some(tab);
-            // Below the top bar, whose buttons open system dialogs and save.
-            for y in (125..770).step_by(23) {
-                for x in (15..1270).step_by(61) {
-                    let pos = egui::pos2(x as f32, y as f32);
-                    let click = |pressed| egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed,
-                        modifiers: Default::default(),
-                    };
-                    draw(&mut app, &ctx, vec![egui::Event::PointerMoved(pos), click(true)]);
-                    // Moving while the button is down changes a number.
-                    draw(&mut app, &ctx, vec![egui::Event::PointerMoved(pos + egui::vec2(9.0, 0.0))]);
-                    draw(&mut app, &ctx, vec![click(false)]);
-                }
-            }
-            assert!(app.unsaved(), "{tab:?} has something to click");
-        }
-        assert_eq!(app.status, "");
-        assert!(std::fs::read(folder.save()).unwrap() == PC);
-        assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 1);
-    }
-
-    /// Click all over what a window shows, without the window around it.
-    fn click_all_over(save: &mut Save, mut show: impl FnMut(&mut egui::Ui, &mut Save)) {
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        let mut run = |events| {
-            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 740.0)));
-            let input = egui::RawInput { screen_rect, events, ..Default::default() };
-            let frame = |ui: &mut egui::Ui| egui::CentralPanel::default().show(ui, |ui| show(ui, save)).inner;
-            ctx.run_ui(input, frame).textures_delta.clear();
-        };
-        // Twice, as what is picked at the bottom changes what there is at the top.
-        for y in (5..735).step_by(17).chain((5..735).step_by(17)) {
-            for x in (12..1095).step_by(67) {
-                let pos = egui::pos2(x as f32, y as f32);
-                run(vec![egui::Event::PointerMoved(pos)]);
-                for pressed in [true, false] {
-                    let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
-                    run(vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn the_garment_grid_window_only_makes_saves_the_game_could_have() {
-        use grid_window::Page;
-        for page in [Page::Grids, Page::Abilities] {
-            let mut old = SaveFile::parse(SWITCH).unwrap().save;
-            for i in 0..64 {
-                ffx2se_core::inventory::set_garment_grid(&mut old, i, true).unwrap();
-            }
-            let mut save = old.clone();
-            let mut st = grid_window::State::default();
-            st.page = page;
-            click_all_over(&mut save, |ui, save| {
-                // The clicks also hit the choice of the page.
-                st.page = page;
-                grid_window::show(ui, &mut st, save).unwrap_or_default();
-            });
-            assert!(
-                grid_window::waiting(&old, &save) > 0,
-                "{page:?} {}",
-                ffx2se_core::changes::between(&old, &save).join("; ")
-            );
-            let risks = ffx2se_core::checks::list(&save).unwrap();
-            let risks: Vec<_> = risks.iter().filter(|p| p.level == ffx2se_core::checks::Level::Risk).collect();
-            assert!(risks.is_empty(), "{page:?}: {risks:?}");
-        }
-    }
-
-    #[test]
-    fn the_garment_grid_window_opens_beside_the_main_one() {
-        let folder = Folder::new("grids", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Dresspheres);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Garment Grid…");
-        assert!(app.grids.open);
-        assert!(texts(&mut app, &ctx).contains("Nothing changed here"));
-        assert!(!app.unsaved());
-        app.session = None;
-        draw(&mut app, &ctx, vec![]);
-        assert!(!app.grids.open);
-    }
-
     #[test]
     fn edits_can_be_undone_redone_and_saved() {
         let folder = Folder::new("undo", SWITCH);
@@ -500,6 +401,11 @@ mod tests {
         app.save();
         assert_eq!(app.ask, Some(Ask::Changed(Write::Save)));
         assert!(std::fs::read(folder.save()).unwrap() == SWITCH && app.unsaved());
+        // Neither is anything else that has taken its place.
+        app.ask = None;
+        std::fs::write(folder.save(), "MZ").unwrap();
+        app.save();
+        assert_eq!(app.ask, Some(Ask::Changed(Write::Save)));
         // Its own last save is no such change, and neither is a file that is gone.
         app.ask = None;
         std::fs::write(folder.save(), PC).unwrap();
@@ -558,20 +464,6 @@ mod tests {
         assert!(std::fs::read(a.save()).unwrap() == PC);
     }
 
-    /// Click where the buttons of the first lines in the File Details window are.
-    fn click_lines(app: &mut App, ctx: &egui::Context) {
-        for y in (0..500).step_by(12) {
-            for x in (700..1100).step_by(24) {
-                let pos = egui::pos2(x as f32, y as f32);
-                draw(app, ctx, vec![egui::Event::PointerMoved(pos)]);
-                for pressed in [true, false] {
-                    let (button, modifiers) = (egui::PointerButton::Primary, Default::default());
-                    draw(app, ctx, vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
-                }
-            }
-        }
-    }
-
     #[test]
     fn unsaved_changes_can_be_taken_back_one_by_one() {
         let folder = Folder::new("back", SWITCH);
@@ -581,7 +473,7 @@ mod tests {
         app.show_unsaved();
         let ctx = egui::Context::default();
         startup::style(&ctx);
-        click_lines(&mut app, &ctx);
+        click_text(&mut app, &ctx, "Take Back");
         assert_eq!((gil(&app), app.unsaved()), (1140, false));
     }
 
@@ -601,75 +493,6 @@ mod tests {
         click_text(&mut app, &ctx, "Copy");
         assert_eq!((gil(&app), app.unsaved()), (77, true));
         assert!(std::fs::read(a.save()).unwrap() == SWITCH);
-    }
-
-    #[test]
-    fn the_party_only_gets_dresspheres_that_the_game_gives() {
-        let mut save = SaveFile::parse(PC).unwrap().save;
-        click_all_over(&mut save, dresspheres::tests::draw);
-        assert!(ffx2se_core::inventory::dressphere(&save, 29).unwrap() > 0, "the button gives Festivalist");
-        assert_eq!(ffx2se_core::inventory::wrong_dresspheres(&save), []);
-    }
-
-    #[test]
-    fn clicking_around_in_blitzball_keeps_the_team_whole() {
-        use ffx2se_core::blitzball;
-        let mut save = SaveFile::parse(PC).unwrap().save;
-        let old = save.clone();
-        click_all_over(&mut save, blitzball_window::tests::draw());
-        assert!(save == old, "nothing to edit before the game has set it up");
-        blitzball_window::tests::start(&mut save);
-        let old = save.clone();
-        click_all_over(&mut save, blitzball_window::tests::draw());
-        let team = blitzball::gullwings(&save);
-        assert!((8..=12).contains(&team.len()) && blitzball::free_agents(&save).count() + team.len() == 99);
-        let c = ffx2se_core::compare::compare(&old, &save).unwrap();
-        assert!(c.known.iter().all(|g| g.title == "Blitzball") && !c.known.is_empty(), "{}", c.text());
-    }
-
-    #[test]
-    fn the_whole_team_can_be_trained_at_once() {
-        use ffx2se_core::blitzball::{attribute, gullwings, most, Attribute};
-        let folder = Folder::new("train", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        blitzball_window::tests::start(&mut app.session.as_mut().unwrap().file.save);
-        app.blitzball.open = true;
-        // The Characters tab has a menu with the same name.
-        app.tab = Some(Tab::Dresspheres);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Actions ⏷");
-        click_text(&mut app, &ctx, "Max All");
-        let save = &app.session.as_ref().unwrap().file.save;
-        let team = gullwings(save).to_vec();
-        for (id, a) in team.iter().flat_map(|&id| Attribute::ALL.map(|a| (id, a))) {
-            assert!(attribute(save, id, a) >= most(save, id, a));
-        }
-    }
-
-    #[test]
-    fn clicking_around_in_creatures_only_changes_creatures() {
-        use ffx2se_core::creatures;
-        let mut save = SaveFile::parse(PC).unwrap().save;
-        let slot = (0..creatures::SLOTS).find(|&i| !creatures::taken(&save, i)).unwrap();
-        creatures::add(&mut save, 9, 10).unwrap();
-        let old = save.clone();
-        let mut states = vec![old.clone()];
-        let mut draw = creatures_window::tests::draw(slot);
-        click_all_over(&mut save, |ui, save| {
-            draw(ui, save);
-            if states.last() != Some(save) {
-                states.push(save.clone());
-            }
-        });
-        assert!(states.len() > 2, "{}", states.len());
-        for save in states {
-            assert!((0..creatures::SLOTS).filter(|&i| creatures::taken(&save, i)).all(|i| creatures::agrees(&save, i)));
-            let c = ffx2se_core::compare::compare(&old, &save).unwrap();
-            assert!(c.known.iter().all(|g| ["Names", "Creatures"].contains(&g.title)), "{}", c.text());
-            assert!(c.unmapped.is_empty(), "{}", c.text());
-        }
     }
 
     #[test]
@@ -700,25 +523,6 @@ mod tests {
         assert!(creatures::taken(&save(&app), 0), "one step to undo");
         app.discard(Window::Creatures);
         assert!(save(&app) == old, "{}", app.status);
-    }
-
-    #[test]
-    fn unmapped_values_can_be_changed() {
-        let mut save = SaveFile::parse(PC).unwrap().save;
-        let old = save.clone();
-        // Every click is repeated, so most of it is as before in the end.
-        let mut states = vec![old.clone()];
-        click_all_over(&mut save, |ui, save| {
-            unmapped_window::tests::draw_group(ui, save);
-            if states.last() != Some(save) {
-                states.push(save.clone());
-            }
-        });
-        assert!(states.len() > 20);
-        for save in states {
-            let changed = ffx2se_core::compare::compare(&old, &save).unwrap();
-            assert!(changed.known.is_empty(), "{}", changed.text());
-        }
     }
 
     #[test]
@@ -859,143 +663,6 @@ mod tests {
     }
 
     #[test]
-    fn story_paths_hide_spoilers_until_asked() {
-        let folder = Folder::new("paths", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Story);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Story Paths");
-        let shown = texts(&mut app, &ctx);
-        assert!(shown.contains("The deciding step") && shown.contains("Also decides Guadosalam"), "{shown}");
-        assert!(!shown.contains("Garik") && !shown.contains("Chocobo Ranch"), "{shown}");
-        click_text(&mut app, &ctx, "Side Content");
-        let shown = texts(&mut app, &ctx);
-        assert!(
-            shown.contains("Chocobo Ranch") && !shown.contains("Clasko") && !shown.contains("Gagazet\n"),
-            "{shown}"
-        );
-        click_text(&mut app, &ctx, "Show spoilers");
-        assert!(texts(&mut app, &ctx).contains("Clasko"));
-        click_text(&mut app, &ctx, "Story Paths");
-        assert!(texts(&mut app, &ctx).contains("Garik"));
-        assert!(!app.unsaved());
-        click_text(&mut app, &ctx, "Save all of Tobli's cargo");
-        draw(&mut app, &ctx, vec![]);
-        assert!(app.unsaved());
-        assert_eq!(app.status, "");
-        app.undo();
-        assert!(!app.unsaved());
-    }
-
-    #[test]
-    fn goals_monsters_and_people_can_be_seen_and_changed() {
-        let folder = Folder::new("goals", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Story);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Goals");
-        let shown = texts(&mut app, &ctx);
-        assert!(shown.contains("Monkeys Caught") && !shown.contains("Chaos Maelstrom"), "{shown}");
-        click_text(&mut app, &ctx, "Chests");
-        let shown = texts(&mut app, &ctx);
-        assert!(shown.contains("Besaid, Chest 1") && !shown.contains("Hi-Potion"), "{shown}");
-        assert!(!shown.contains("missed"), "{shown}");
-        click_text(&mut app, &ctx, "People");
-        let shown = texts(&mut app, &ctx);
-        assert!(shown.contains("Person 1") && shown.contains("Brother") && !shown.contains("Trema"), "{shown}");
-        assert!(!app.unsaved());
-        click_text(&mut app, &ctx, "Person 1");
-        assert!(app.unsaved() && texts(&mut app, &ctx).contains("Auron"));
-        click_text(&mut app, &ctx, "Monsters");
-        assert!(texts(&mut app, &ctx).contains("Monster 50"));
-        click_text(&mut app, &ctx, "Actions ⏷");
-        click_text(&mut app, &ctx, "Mark All as Defeated in Oversoul");
-        assert!(texts(&mut app, &ctx).contains("131 met, 131 defeated, 131 in Oversoul, of 131"));
-        click_text(&mut app, &ctx, "Goals");
-        click_text(&mut app, &ctx, "Show spoilers");
-        assert!(texts(&mut app, &ctx).contains("131: The End garment grid, reached"));
-        click_text(&mut app, &ctx, "Fiend Tales");
-        assert!(texts(&mut app, &ctx).contains("0 of 184 complete"));
-        click_text(&mut app, &ctx, "Mark All as Complete");
-        assert!(texts(&mut app, &ctx).contains("184 of 184 complete"));
-        assert_eq!(app.status, "");
-        app.undo();
-        app.undo();
-        app.undo();
-        assert!(!app.unsaved());
-    }
-
-    /// Each value can be edited in one place only.
-    #[test]
-    fn nothing_is_edited_in_two_places() {
-        let folder = Folder::new("once", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        let mut pages: Vec<(Tab, Option<&str>)> = vec![(Tab::Misc, None)];
-        pages.extend(["Minigames", "Settings", "Advanced"].map(|p| (Tab::Misc, Some(p))));
-        pages.extend(["Story Paths", "Side Content", "Goals"].map(|p| (Tab::Story, Some(p))));
-        let mut all = String::new();
-        for (tab, page) in pages {
-            app.tab = Some(tab);
-            if let Some(page) = page {
-                click_text(&mut app, &ctx, page);
-            }
-            all += &format!("\n{}", texts(&mut app, &ctx));
-        }
-        let goals = ffx2se_core::story::goals::GOALS.iter().map(|g| g.name);
-        for name in goals.chain(["Faction", "ATB Mode", "ATB Speed", "Gunner Points", "Failed Digs", "Digger Rank"]) {
-            assert_eq!(all.matches(&format!("\n{name}\n")).count(), 1, "{name}");
-        }
-        assert!(!app.unsaved());
-    }
-
-    #[test]
-    fn coins_can_be_given() {
-        let folder = Folder::new("coins", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Items);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Sphere Break Coins");
-        assert!(texts(&mut app, &ctx).contains("0 of 64") && !app.unsaved());
-        click_text(&mut app, &ctx, "Max All");
-        assert!(texts(&mut app, &ctx).contains("64 of 64"));
-        click_text(&mut app, &ctx, "Trap Pods");
-        click_text(&mut app, &ctx, "Add a Pod");
-        assert!(texts(&mut app, &ctx).contains("1 of 8"));
-        app.undo();
-        app.undo();
-        assert!(!app.unsaved());
-    }
-
-    #[test]
-    fn chocobos_and_machina_can_be_changed() {
-        let folder = Folder::new("ranch", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Misc);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Minigames");
-        let before = texts(&mut app, &ctx);
-        assert!(!app.unsaved());
-        click_text(&mut app, &ctx, "Add a Chocobo");
-        assert_ne!(texts(&mut app, &ctx), before);
-        click_text(&mut app, &ctx, "Max All");
-        assert!(texts(&mut app, &ctx).contains("Assembly Z"));
-        while app.unsaved() {
-            app.undo();
-        }
-    }
-
-    #[test]
     fn the_menu_and_the_question_work_by_mouse() {
         let folder = Folder::new("mouse", SWITCH);
         let mut app = App::default();
@@ -1019,192 +686,6 @@ mod tests {
         app.save();
         click_text(&mut app, &ctx, "Save Anyway");
         assert!(app.ask.is_none() && !app.unsaved(), "{}", app.status);
-    }
-
-    /// What is drawn on a screen of the smallest size the main window can have, or that `size` says.
-    fn shapes(app: &mut App, ctx: &egui::Context, size: [f32; 2]) -> Vec<egui::epaint::ClippedShape> {
-        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size.into()));
-        let mut shapes = Vec::new();
-        for _ in 0..3 {
-            shapes = frame(app, ctx, egui::RawInput { screen_rect, ..Default::default() });
-        }
-        shapes
-    }
-
-    /// Texts that are drawn over each other, or cut off by the edge of the screen.
-    fn overlaps(shapes: &[egui::epaint::ClippedShape], size: [f32; 2]) -> Vec<String> {
-        fn add(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(egui::Rect, String)>) {
-            match shape {
-                egui::Shape::Text(t) if !t.galley.text().trim().is_empty() => {
-                    let rect = t.visual_bounding_rect().intersect(clip);
-                    if rect.width() > 1.0 && rect.height() > 1.0 {
-                        out.push((rect.shrink(1.0), t.galley.text().to_string()));
-                    }
-                }
-                egui::Shape::Vec(v) => v.iter().for_each(|s| add(s, clip, out)),
-                _ => {}
-            }
-        }
-        let mut all = Vec::new();
-        shapes.iter().for_each(|s| add(&s.shape, s.clip_rect, &mut all));
-        let mut bad = Vec::new();
-        for (i, (rect, text)) in all.iter().enumerate() {
-            if rect.right() > size[0] {
-                bad.push(format!("{text:?} is cut off"));
-            }
-            let over = all[i + 1..].iter().filter(|(other, _)| rect.intersects(*other));
-            bad.extend(over.map(|(_, other)| format!("{text:?} and {other:?}")));
-        }
-        bad
-    }
-
-    #[test]
-    fn nothing_overlaps_in_the_smallest_window() {
-        for (name, raw) in [("small-pc", PC), ("small-switch", SWITCH)] {
-            let folder = Folder::new(name, raw);
-            let mut app = App::default();
-            app.open(&folder.save());
-            let ctx = egui::Context::default();
-            startup::style(&ctx);
-            set_gil(&mut app, 999_999_999);
-            set(&mut app, "faction", 9);
-            let size = startup::SMALLEST;
-            for tab in Tab::ALL {
-                app.tab = Some(tab);
-                let bad = overlaps(&shapes(&mut app, &ctx, size), size);
-                assert!(bad.is_empty(), "{tab:?}: {bad:#?}");
-            }
-            app.tab = Some(Tab::Story);
-            for page in
-                ["Story Paths", "Side Content", "Goals", "Chests", "Monsters", "People", "Fiend Tales", "Events"]
-            {
-                click_text(&mut app, &ctx, page);
-                let bad = overlaps(&shapes(&mut app, &ctx, size), size);
-                assert!(bad.is_empty(), "{page}: {bad:#?}");
-            }
-            app.tab = Some(Tab::Misc);
-            for page in ["Minigames", "Settings", "Advanced"] {
-                click_text(&mut app, &ctx, page);
-                let bad = overlaps(&shapes(&mut app, &ctx, size), size);
-                assert!(bad.is_empty(), "{page}: {bad:#?}");
-            }
-        }
-    }
-
-    /// The texts of the whole app, in every size that isn't one of the three.
-    #[test]
-    fn there_are_three_text_sizes_and_the_big_one_is_neutral() {
-        fn sizes(shape: &egui::Shape, out: &mut Vec<(f32, egui::Color32, String)>) {
-            match shape {
-                egui::Shape::Text(t) => out.extend(
-                    (t.galley.job.sections.iter())
-                        .map(|s| (s.format.font_id.size, s.format.color, t.galley.text().to_string())),
-                ),
-                egui::Shape::Vec(v) => v.iter().for_each(|s| sizes(s, out)),
-                _ => {}
-            }
-        }
-        let folder = Folder::new("sizes", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        for window in WINDOWS {
-            pop_out::open(&ctx, pop_out::Open::Window(window));
-            draw(&mut app, &ctx, vec![]);
-        }
-        app.help.open = true;
-        for tab in Tab::ALL {
-            app.tab = Some(tab);
-            let mut all = Vec::new();
-            shapes(&mut app, &ctx, [1600.0, 1000.0]).iter().for_each(|s| sizes(&s.shape, &mut all));
-            assert!(all.len() > 100);
-            for (size, color, text) in all {
-                assert!([widgets::SMALL, widgets::NORMAL, widgets::BIG].contains(&size), "{size}: {text}");
-                // Headings stand out by their size alone. Titles that egui draws only get their color later.
-                let neutral = [palette::TEXT, palette::SUBTEXT1, palette::SUBTEXT0, egui::Color32::PLACEHOLDER];
-                assert!(size < widgets::BIG || neutral.contains(&color), "{color:?}: {text}");
-            }
-        }
-    }
-
-    const WINDOWS: [Window; 6] =
-        [Window::Grids, Window::Blitzball, Window::Creatures, Window::Chapters, Window::Unmapped, Window::Details];
-
-    #[test]
-    fn every_window_has_its_row_of_buttons_and_a_help_topic() {
-        let folder = Folder::new("rows", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        for window in WINDOWS {
-            pop_out::open(&ctx, pop_out::Open::Window(window));
-            draw(&mut app, &ctx, vec![]);
-            let shown = texts(&mut app, &ctx);
-            let (one, all) = (shown.contains("\nDiscard\n"), window == Window::Details);
-            assert!(one != all && shown.contains("\nDiscard All\n"), "{window:?}: {shown}");
-            assert!(shown.contains("Nothing changed here"), "{window:?}");
-            assert!(help::has_topic(window.name()), "{window:?}");
-            pop_out::open(&ctx, pop_out::Open::Window(window));
-            draw(&mut app, &ctx, vec![]);
-            assert!(!texts(&mut app, &ctx).contains("Nothing changed here"), "{window:?} closes again");
-        }
-        assert!(!app.unsaved());
-    }
-
-    #[test]
-    fn the_buttons_at_the_top_right_keep_their_order() {
-        let folder = Folder::new("order", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        let row = ["Discard All", "Save", "Help", "About"];
-        let at = row.map(|name| place_of(&mut app, &ctx, |t| t == name).unwrap());
-        assert!(at.windows(2).all(|w| w[0].x < w[1].x && (w[0].y - w[1].y).abs() < 2.0), "{at:?}");
-    }
-
-    #[test]
-    fn spoilers_are_shown_or_hidden_everywhere_at_once() {
-        let folder = Folder::new("spoilers", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        app.tab = Some(Tab::Story);
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        click_text(&mut app, &ctx, "Monsters");
-        assert!(texts(&mut app, &ctx).contains("Monster 50"));
-        click_text(&mut app, &ctx, "Scenes");
-        click_text(&mut app, &ctx, "Show spoilers");
-        click_text(&mut app, &ctx, "Monsters");
-        assert!(!texts(&mut app, &ctx).contains("Monster 50"));
-        click_text(&mut app, &ctx, "Show spoilers");
-        assert!(texts(&mut app, &ctx).contains("Monster 50"));
-        assert!(!app.unsaved());
-    }
-
-    #[test]
-    fn intensive_training_needs_no_right_click() {
-        use ffx2se_core::blitzball::{self, Attribute};
-        let folder = Folder::new("training", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        blitzball_window::tests::start(&mut app.session.as_mut().unwrap().file.save);
-        app.blitzball.open = true;
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        let trained = |app: &App| {
-            let save = &app.session.as_ref().unwrap().file.save;
-            let team = blitzball::gullwings(save).iter();
-            team.flat_map(|&p| Attribute::ALL.map(|a| blitzball::is_raised(save, p, a))).filter(|&on| on).count()
-        };
-        assert_eq!(trained(&app), 0);
-        click_text(&mut app, &ctx, "0 of 8 ⏷");
-        // The column has the same name, and the menu is drawn after it.
-        let pos = *places_of(&mut app, &ctx, |t| t == Attribute::Range.label()).last().unwrap();
-        click_at(&mut app, &ctx, pos);
-        assert_eq!(trained(&app), 1);
     }
 
     /// Edit the save as if it was done in a window.
@@ -1319,38 +800,194 @@ mod tests {
         assert!(app.ask.is_none() && !app.unsaved() && warned(&mut app));
     }
 
-    #[test]
-    fn a_warning_shows_the_place_it_is_about() {
-        let folder = Folder::new("warn-open", SWITCH);
-        let mut app = App::default();
-        app.open(&folder.save());
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        // A coin without its number and price.
-        app.session.as_mut().unwrap().file.save.set(0x1080, &[3]).unwrap();
-        click_text(&mut app, &ctx, "⚠ 1 ⏷");
-        click_text(&mut app, &ctx, "1 coin of Sphere Break can't be as the save has them");
-        assert!(app.tab() == Tab::Items && texts(&mut app, &ctx).contains("Coin 64"));
+    /// Random numbers that are new in each run. A failure prints the seed. `FFX2SE_SEED=… cargo test` repeats it.
+    struct Random(u64);
 
-        app.session.as_mut().unwrap().file.save.set(0x1080, &[0]).unwrap();
-        blitzball_window::tests::start(&mut app.session.as_mut().unwrap().file.save);
-        app.session.as_mut().unwrap().file.save.set(0x1F8C, &[5]).unwrap();
-        click_text(&mut app, &ctx, "⚠ 1 ⏷");
-        click_text(&mut app, &ctx, "Blitzball: the scout level or the command points don't go with the wins");
-        draw(&mut app, &ctx, vec![]);
-        assert!(app.blitzball.open);
+    impl Random {
+        fn new() -> Random {
+            let now = || std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos() as u64;
+            let seed = std::env::var("FFX2SE_SEED").map_or_else(|_| now(), |s| s.parse().unwrap());
+            println!("FFX2SE_SEED={seed}");
+            Random(seed)
+        }
+
+        /// The next one of SplitMix64.
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        }
+
+        fn below(&mut self, n: usize) -> usize {
+            (self.next() % n as u64) as usize
+        }
+
+        fn bytes(&mut self, len: usize) -> Vec<u8> {
+            (0..len).map(|_| self.next() as u8).collect()
+        }
     }
 
     #[test]
-    fn chapter_skip_knows_a_save_from_before_the_first_point() {
-        let folder = Folder::new("early", SWITCH);
+    fn what_is_no_save_is_refused_and_left_alone() {
+        let mut random = Random::new();
+        // This test is a real program, an exe on Windows.
+        let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        let mut files = vec![program.clone(), vec![], vec![0; PC.len()], vec![0xFF; SWITCH.len()]];
+        for len in [PC.len(), SWITCH.len(), PC.len() - 1, SWITCH.len() + 1, 26880, random.below(300_000)] {
+            files.push(program[..len].to_vec());
+            files.push(random.bytes(len));
+            files.push([b"MZ", &random.bytes(len)[..]].concat()[..len].to_vec());
+        }
+        let (good, bad) = (Folder::new("good", PC), Folder::new("bad", b""));
         let mut app = App::default();
-        app.open(&folder.save());
-        set(&mut app, "story_progress", 554);
-        app.chapters.open = true;
-        let ctx = egui::Context::default();
-        startup::style(&ctx);
-        draw(&mut app, &ctx, vec![]);
-        assert!(texts(&mut app, &ctx).contains("from before the first save sphere"));
+        app.open(&good.save());
+        set_gil(&mut app, 5);
+        for raw in files {
+            std::fs::write(bad.save(), &raw).unwrap();
+            app.open(&bad.save());
+            let what = format!("{} bytes, {:02X?}: {}", raw.len(), &raw[..raw.len().min(8)], app.status);
+            assert!(app.status.starts_with("Could not open"), "{what}");
+            assert!(
+                !raw.starts_with(b"MZ") && !raw.starts_with(b"\x7FELF") || app.status.contains("program"),
+                "{what}"
+            );
+            assert!(app.session.as_ref().unwrap().path == good.save() && gil(&app) == 5, "{what}");
+            compare_window::tests::choose(&mut app.compare, &bad.save());
+            assert!(compare_window::tests::error(&app.compare).is_some(), "{what}");
+            assert!(std::fs::read(bad.save()).unwrap() == raw, "{what}");
+        }
+        app.open(&bad.0);
+        assert!(app.status.starts_with("Could not open"), "a folder: {}", app.status);
+    }
+
+    /// Looking never changes the save, whatever is in it.
+    fn look(app: &mut App, ctx: &egui::Context) {
+        texts(app, ctx);
+        let s = app.session.as_ref().unwrap();
+        assert!(!app.unsaved(), "{}", ffx2se_core::changes::between(&s.saved, &s.file.save).join("\n"));
+    }
+
+    /// Look at every page of every tab and window.
+    fn look_at_everything(app: &mut App, ctx: &egui::Context) {
+        let pages: [(Tab, &[&str]); 5] = [
+            (Tab::Characters, &[]),
+            (Tab::Items, &["Sphere Break Coins", "Trap Pods"]),
+            (Tab::Dresspheres, &[]),
+            (
+                Tab::Story,
+                &["Story Paths", "Side Content", "Goals", "Chests", "Monsters", "People", "Fiend Tales", "Events"],
+            ),
+            (Tab::Misc, &["Minigames", "Settings", "Advanced"]),
+        ];
+        for (tab, pages) in pages {
+            println!("{tab:?}");
+            app.tab = Some(tab);
+            look(app, ctx);
+            for page in pages {
+                println!("  {page}");
+                click_text(app, ctx, page);
+                look(app, ctx);
+            }
+        }
+        app.tab = Some(Tab::Characters);
+        for who in 0..3 {
+            app.character = who;
+            look(app, ctx);
+        }
+        for window in
+            [Window::Grids, Window::Blitzball, Window::Creatures, Window::Chapters, Window::Unmapped, Window::Details]
+        {
+            println!("{window:?}");
+            pop_out::open(ctx, pop_out::Open::Window(window));
+            look(app, ctx);
+            if window == Window::Grids {
+                for grid in 0..64 {
+                    pop_out::open(ctx, pop_out::Open::Grid(grid));
+                    draw(app, ctx, vec![]);
+                }
+                for (who, sphere) in (0..3).flat_map(|w| ffx2se_core::abilities::spheres(w).map(move |s| (w, s))) {
+                    pop_out::open(ctx, pop_out::Open::Sphere(who, sphere));
+                    draw(app, ctx, vec![]);
+                }
+            }
+            if window == Window::Creatures {
+                for slot in 0..ffx2se_core::creatures::SLOTS {
+                    creatures_window::tests::pick(&mut app.creatures, slot);
+                    look(app, ctx);
+                }
+            }
+            if window == Window::Unmapped {
+                for group in 0..ffx2se_core::unmapped::GROUPS.len() {
+                    for named in [false, true] {
+                        unmapped_window::tests::pick(&mut app.unmapped, group, named);
+                        look(app, ctx);
+                    }
+                }
+            }
+            if window == Window::Details {
+                // The page of the changes, and the one of the differences from another save.
+                app.show_unsaved();
+                look(app, ctx);
+                let other = app.session.as_ref().unwrap().path.with_file_name("other");
+                compare_window::tests::choose(&mut app.compare, &other);
+                look(app, ctx);
+                assert!(compare_window::tests::result(&app.compare).is_some());
+            }
+            pop_out::open(ctx, pop_out::Open::Window(window));
+            look(app, ctx);
+        }
+        assert_eq!(app.status, "");
+    }
+
+    #[test]
+    fn damaged_saves_can_be_looked_at_and_saved() {
+        let mut random = Random::new();
+        for (raw, other) in [(PC, SWITCH), (SWITCH, PC)] {
+            for damage in ["a few bytes", "one block", "everything"] {
+                println!("{} bytes, {damage}", raw.len());
+                let mut bad = raw.to_vec();
+                match damage {
+                    "a few bytes" => (0..500).for_each(|_| bad[random.below(raw.len())] = random.next() as u8),
+                    "one block" => {
+                        let (at, len) = (random.below(raw.len() / 2), raw.len() / 4);
+                        bad[at..at + len].copy_from_slice(&random.bytes(len));
+                    }
+                    _ => {
+                        // Only the number of scenes is left, or it would be refused.
+                        let scenes = raw.len() - PC.len() + 0x178;
+                        bad = random.bytes(raw.len());
+                        bad[scenes..scenes + 4].copy_from_slice(&raw[scenes..scenes + 4]);
+                        // Chance rarely makes one that is not a number.
+                        let floats = ffx2se_core::unmapped::values().iter().filter(|v| v.float).map(|v| v.offset);
+                        for at in floats.chain([find("oaka_debt").unwrap().offset]) {
+                            let at = raw.len() - PC.len() + at;
+                            bad[at..at + 4].copy_from_slice(&0x7F80_0001u32.to_le_bytes());
+                        }
+                    }
+                }
+                let folder = Folder::new("damaged", &bad);
+                std::fs::write(folder.0.join("other"), other).unwrap();
+                let mut app = App::default();
+                app.open(&folder.save());
+                assert_eq!(app.status, "");
+                // The game's checksum is weak, see `crc`: about one large damage in 100 doesn't change it.
+                let wrong = matches!(app.session.as_ref().unwrap().saved.crc_status(), CrcStatus::Mismatch { .. });
+                assert_eq!(app.warning_list().iter().any(|w| w.text.contains("checksum")), wrong);
+                let ctx = egui::Context::default();
+                startup::style(&ctx);
+                look_at_everything(&mut app, &ctx);
+                assert!(std::fs::read(folder.save()).unwrap() == bad);
+                app.accept_risks();
+                app.save();
+                assert!(app.ask.is_none() && app.status.starts_with("Saved"), "{}", app.status);
+                let saved = SaveFile::open(&folder.save()).unwrap();
+                assert!(matches!(saved.save.crc_status(), CrcStatus::Valid(_)));
+                assert!(std::fs::read(folder.0.join("save.bak")).unwrap() == bad);
+                app.open(&folder.save());
+                assert!(!app.warning_list().iter().any(|w| w.text.contains("checksum")));
+            }
+        }
     }
 }

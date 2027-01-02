@@ -190,7 +190,7 @@ fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     }
     ui.horizontal(|ui| {
         ui.label("Level");
-        ui.add(DragValue::new(&mut st.level).range(1..=99).update_while_editing(false));
+        ui.add(DragValue::new(&mut st.level).range(1..=99).clamp_existing_to_range(false).update_while_editing(false));
         let room = (0..SLOTS).any(|i| !creatures::taken(save, i));
         let add = ui.add_enabled(room && st.picked.is_some(), egui::Button::new("Add"));
         let add = add.on_hover_text("Joins like one that was just caught. Your trap pods stay.");
@@ -358,7 +358,11 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
         ui.label("Level");
         let mut level = creatures::level(save, slot);
         let old = level;
-        if ui.add(DragValue::new(&mut level).range(1..=99).update_while_editing(false)).changed() && level != old {
+        if ui
+            .add(DragValue::new(&mut level).range(1..=99).clamp_existing_to_range(false).update_while_editing(false))
+            .changed()
+            && level != old
+        {
             creatures::set_level(save, slot, level)?;
         }
         ui.add_space(12.0);
@@ -450,12 +454,7 @@ pub mod tests {
         st.search = name.into();
     }
 
-    /// The window with one creature picked, whatever the clicks in the list say.
-    pub fn draw(slot: usize) -> impl FnMut(&mut Ui, &mut Save) {
-        let mut st = State { open: true, ..State::default() };
-        move |ui, save| {
-            (st.slot, st.adding) = (slot, false);
-            show(ui, &mut st, save).unwrap();
-        }
+    pub fn pick(st: &mut State, slot: usize) {
+        st.slot = slot;
     }
 }

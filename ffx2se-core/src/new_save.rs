@@ -416,6 +416,27 @@ mod tests {
             }
             assert_eq!((real.room_again, real.spawn_point_again), (real.room, real.spawn_point));
         }
+        // A real save from the start of a game on Steam. What the game sets up itself is the same there.
+        let real = fixtures::pc();
+        for i in 0..23 {
+            assert_eq!(new.names[i][38..], real.names[i][38..], "{i}");
+        }
+        assert_eq!(new.names[..13], real.names[..13]);
+        for (new, real) in new.guests.iter().zip(&real.guests).skip(6) {
+            assert_eq!(
+                (new.name_start, new.name_number, new.next_level_exp, new.hp, new.max_hp, new.strength, new.level),
+                (
+                    real.name_start,
+                    real.name_number,
+                    real.next_level_exp,
+                    real.hp,
+                    real.max_hp,
+                    real.strength,
+                    real.level
+                )
+            );
+        }
+        assert!(new.config == real.config && new.rooms_when_saved == real.rooms_when_saved);
     }
 
     #[test]
@@ -446,31 +467,6 @@ mod tests {
         assert!(write_new(&dir.join("ffx2_001"), &file).is_err());
         assert_eq!(std::fs::read(dir.join("ffx2_001")).unwrap(), b"mine");
         assert_eq!(free_name(&dir).unwrap(), "ffx2_003");
-    }
-
-    /// A real save from the start of a game on Steam. What the game sets up itself is the same there.
-    #[test]
-    fn characters_and_abilities_are_as_in_a_real_early_save() {
-        let (new, real) = (create().unwrap(), fixtures::pc());
-        for i in 0..23 {
-            assert_eq!(new.names[i][38..], real.names[i][38..], "{i}");
-        }
-        assert_eq!(new.names[..13], real.names[..13]);
-        for (new, real) in new.guests.iter().zip(&real.guests).skip(6) {
-            assert_eq!(
-                (new.name_start, new.name_number, new.next_level_exp, new.hp, new.max_hp, new.strength, new.level),
-                (
-                    real.name_start,
-                    real.name_number,
-                    real.next_level_exp,
-                    real.hp,
-                    real.max_hp,
-                    real.strength,
-                    real.level
-                )
-            );
-        }
-        assert!(new.config == real.config && new.rooms_when_saved == real.rooms_when_saved);
     }
 
     #[test]

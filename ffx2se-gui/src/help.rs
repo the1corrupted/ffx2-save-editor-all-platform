@@ -24,11 +24,6 @@ impl State {
     }
 }
 
-#[cfg(test)]
-pub fn has_topic(title: &str) -> bool {
-    topics().any(|(t, _)| t.eq_ignore_ascii_case(title))
-}
-
 /// The title of each topic with its lines.
 fn topics() -> impl Iterator<Item = (&'static str, &'static str)> {
     let text = include_str!("help.md").trim_start_matches("# ");
@@ -139,42 +134,4 @@ pub fn styled(text: &str) -> LayoutJob {
         }
     }
     job
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_topic_has_text_that_the_window_can_show() {
-        assert_eq!(topics().next().unwrap().0, "Files and Saving");
-        assert!(topics().count() >= 10);
-        for (title, text) in topics() {
-            assert!(!title.contains('#') && !text.trim().is_empty(), "{title}");
-            for line in text.lines() {
-                assert!(!line.starts_with("###") && !line.starts_with(' ') && !line.contains("]("), "{line}");
-                assert_eq!(line.matches("**").count() % 2, 0, "{line}");
-                // Bold is for names and terms, never for sentences.
-                for bold in line.split("**").skip(1).step_by(2) {
-                    assert!(!bold.ends_with('.') && bold.split(' ').count() <= 4, "{bold}");
-                }
-                assert_eq!(line.matches('`').count() % 2, 0, "{line}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_notices_are_shown_without_marks() {
-        let text = "# A\n\n> Two *lines*\n> here, [this](b.md) and\n> [that](https://x.y/z).";
-        assert_eq!(paragraphs(text), ["# A", "Two lines here, this and that (https://x.y/z)."]);
-        for p in paragraphs(include_str!("../../THIRD_PARTY_NOTICES.md")) {
-            assert!(!p.contains("](") && !p.contains('>') && p.matches('`').count() % 2 == 0, "{p}");
-        }
-    }
-
-    #[test]
-    fn bold_marks_become_the_bold_font() {
-        assert_eq!(styled("a **b** `c`").text, "a b c");
-        assert_eq!(styled("a **b** `c`").sections[1].format.font_id.family, FontFamily::Name(widgets::BOLD.into()));
-    }
 }

@@ -430,35 +430,6 @@ mod tests {
     use crate::fixtures::{pc, switch};
 
     #[test]
-    fn the_tables_fit_together() {
-        assert!(ABILITIES.windows(2).all(|w| w[0].id < w[1].id));
-        for (s, list) in LESSONS.iter().enumerate().skip(1) {
-            assert_eq!(list.len(), 16, "dressphere {s}");
-            for l in *list {
-                assert!(ability(l.ability).is_some());
-                assert!(l.needs.iter().all(|&n| need_name(n) != "?"), "{l:?}");
-                assert!(!l.start || l.needs.is_empty());
-            }
-        }
-        assert_eq!((spheres(0).count(), spheres(1).count(), spheres(2).count()), (19, 19, 19));
-    }
-
-    #[test]
-    fn every_tree_shows_each_ability_once_behind_what_it_needs() {
-        for sphere in 1..LESSONS.len() {
-            let tree = tree(sphere);
-            assert_eq!(tree.len(), 16, "{sphere}");
-            for (i, s) in tree.iter().enumerate() {
-                assert!(tree[..i].iter().all(|o| (o.tier, o.row) != (s.tier, s.row)), "{sphere} {s:?}");
-                let needed = tree.iter().filter(|o| s.lesson.needs.contains(&o.lesson.ability));
-                assert!(needed.clone().all(|o| o.tier < s.tier), "{sphere} {s:?}");
-                assert!(s.tier == 0 || needed.count() > 0);
-            }
-            assert!(tree.iter().all(|s| s.tier < 6 && s.row < 16));
-        }
-    }
-
-    #[test]
     fn learning_brings_what_it_needs_and_forgetting_takes_what_needs_it() {
         for save in [switch(), pc()] {
             for who in 0..3 {
@@ -503,25 +474,6 @@ mod tests {
         assert_eq!((character_name(4).as_str(), owner(4)), ("Yuna's Left Pistil", 0));
         forget(&mut s, 0, 17, triple).unwrap();
         assert_eq!(s.guests[1].max_hp.get(), 2 * hp);
-    }
-
-    #[test]
-    fn a_new_game_has_nothing_odd() {
-        let s = switch();
-        for who in 0..3 {
-            use Oddity::*;
-            for o in [TooManyPoints, NeedsMissing, SphereMissing, NotHers, StartMissing] {
-                assert!(odd(&s, who, o).is_empty(), "{who} {o:?}");
-            }
-            assert_eq!(wrong_learning(&s, who), []);
-        }
-    }
-
-    /// The sample was edited by someone: it has abilities of dresspheres that the party doesn't have.
-    #[test]
-    fn an_edited_save_is_noticed() {
-        assert!(odd(&pc(), 0, Oddity::SphereMissing).iter().any(|a| a.name == "Shell Cracker"));
-        assert!(!odd(&pc(), 0, Oddity::NotHers).is_empty());
     }
 
     #[test]

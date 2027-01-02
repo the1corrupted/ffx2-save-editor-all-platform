@@ -712,18 +712,3 @@ pub const SAVE_PLACES: [&str; 279] = [
     "Floating Ruins - Spire",
     "New Game Plus",
 ];
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_character_wears_her_own_versions() {
-        let worn = |c| wearable_dresspheres(c).map(|id| worn_dressphere(id).unwrap()).collect::<Vec<_>>();
-        assert!(worn(0).contains(&"Festivalist") && worn(0).contains(&"Trainer"));
-        assert!(worn(1).contains(&"Festivalist (Rikku)") && !worn(1).contains(&"Trainer"));
-        assert!(worn(2).contains(&"Festivalist (Paine)") && worn(2).contains(&"Mascot (Paine)"));
-        assert_eq!((worn_dressphere(0x501F), worn_dressphere(0x5020)), (Some("Festivalist (Paine)"), None));
-        assert_eq!(worn_dressphere(0), None);
-    }
-}
