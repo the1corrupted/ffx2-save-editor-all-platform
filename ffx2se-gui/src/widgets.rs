@@ -162,7 +162,7 @@ pub fn confirm(ctx: &egui::Context, text: &str, yes: &str) -> Option<bool> {
 
 /// A question or warning in the middle of the window, over the tabs.
 pub fn dialog(ctx: &egui::Context, title: &str, add: impl FnOnce(&mut Ui)) {
-    egui::Window::new(title)
+    egui::Window::new(RichText::new(title).color(HEADING))
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])

@@ -42,7 +42,9 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 | | | |
 | --- | --- | --- |
-| [![The Garment Grid Editor](docs/screenshots/garment_grid.png)](docs/screenshots/garment_grid.png) | [![Story paths](docs/screenshots/story_paths.png)](docs/screenshots/story_paths.png) | [![Chapter Skip](docs/screenshots/chapter_skip.png)](docs/screenshots/chapter_skip.png) |
+| [![The opening screen](docs/screenshots/opening_screen.png)](docs/screenshots/opening_screen.png) | [![Items, accessories and key items](docs/screenshots/items.png)](docs/screenshots/items.png) | [![The Garment Grid window](docs/screenshots/garment_grid.png)](docs/screenshots/garment_grid.png) |
+| [![Story paths](docs/screenshots/story_paths.png)](docs/screenshots/story_paths.png) | [![Chapter Skip](docs/screenshots/chapter_skip.png)](docs/screenshots/chapter_skip.png) | [![Blitzball](docs/screenshots/blitzball.png)](docs/screenshots/blitzball.png) |
+| [![Minigames](docs/screenshots/misc.png)](docs/screenshots/misc.png) | [![The list of warnings](docs/screenshots/warnings.png)](docs/screenshots/warnings.png) | [![Help](docs/screenshots/help.png)](docs/screenshots/help.png) |
 
 ### Edit your save
 
