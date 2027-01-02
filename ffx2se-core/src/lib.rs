@@ -1,8 +1,7 @@
 //! Everything the editor knows about Final Fantasy X-2 HD Remaster saves, without any user interface.
 //!
 //! Start with `format::SaveFile`, which opens and writes a file, and `save::Save`, the data in it. `layout`
-//! lists every part of that data. `docs/FORMAT.md`
-//! describes the save and how each part was checked.
+//! lists every part of that data. `docs/DEVELOPMENT.md` describes the save and how each part was checked.
 
 pub mod abilities;
 pub mod auto_build;

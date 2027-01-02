@@ -1,6 +1,6 @@
 //! Counts that give something once they are high enough: best scores, points and things to collect.
 //!
-//! The numbers and prizes come from the game's event scripts, and agree with the guides unless FORMAT.md says otherwise.
+//! The numbers and prizes come from the game's event scripts, and agree with the guides unless DEVELOPMENT.md says otherwise.
 
 use super::data::*;
 use super::Event;
