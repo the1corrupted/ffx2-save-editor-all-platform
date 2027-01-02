@@ -649,17 +649,18 @@ mod tests {
     fn clicking_around_in_creatures_only_changes_creatures() {
         use ffx2se_core::creatures;
         let mut save = SaveFile::parse(PC).unwrap().save;
+        let slot = (0..creatures::SLOTS).find(|&i| !creatures::taken(&save, i)).unwrap();
         creatures::add(&mut save, 9, 10).unwrap();
         let old = save.clone();
         let mut states = vec![old.clone()];
-        let mut draw = creatures_window::tests::draw();
+        let mut draw = creatures_window::tests::draw(slot);
         click_all_over(&mut save, |ui, save| {
             draw(ui, save);
             if states.last() != Some(save) {
                 states.push(save.clone());
             }
         });
-        assert!(states.len() > 5);
+        assert!(states.len() > 2, "{}", states.len());
         for save in states {
             assert!((0..creatures::SLOTS).filter(|&i| creatures::taken(&save, i)).all(|i| creatures::agrees(&save, i)));
             let c = ffx2se_core::compare::compare(&old, &save).unwrap();

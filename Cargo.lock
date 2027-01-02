@@ -1058,14 +1058,14 @@ dependencies = [
 
 [[package]]
 name = "ffx2se-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "zerocopy",
 ]
 
 [[package]]
 name = "ffx2se-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "ffx2se-core",

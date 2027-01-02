@@ -1,7 +1,7 @@
 //! The Creatures window: the creatures in the party, their levels, stats and abilities, and adding new ones.
 
 use crate::pop_out::{Look, Window};
-use crate::widgets::{self, MUTED, WARN};
+use crate::widgets::{self, grouped, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
 use ffx2se_core::creatures::{self, CHOICES, LONGEST_NAME, SLOTS, STAT_NAMES};
@@ -341,12 +341,12 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
             creatures::set_experience(save, slot, n)?;
         }
         if next > 0 {
-            ui.label(RichText::new(format!("next level at {}", widgets::grouped(next))).color(MUTED));
+            ui.label(RichText::new(format!("next level at {}", grouped(next))).color(MUTED));
         }
         ui.add_space(12.0);
         let [hp, mp] = creatures::condition(save, slot);
         let most = creatures::stats(save, slot);
-        ui.label(format!("HP {hp} / {}   MP {mp} / {}", most[0], most[1]));
+        ui.label(format!("HP {} / {}   MP {mp} / {}", grouped(hp), grouped(most[0]), most[1]));
         if ui.add_enabled([hp, mp] != most[..2], egui::Button::new("Heal")).clicked() {
             creatures::heal(save, slot);
         }
@@ -354,10 +354,17 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
     })
     .inner?;
     ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("TOTAL AND ADDED").small().color(MUTED));
+        let text = "Total: what level, equipment and the added part give together.\n\nAdded: what a stat has gained for good. In \
+                    the game that comes from feeding.";
+        widgets::hint(ui, text);
+    });
+    ui.add_space(4.0);
     let mut result = Ok(());
     widgets::columns(ui, "creature stats", STAT_NAMES.len(), 290.0, |ui, i| {
         widgets::cell(ui, 110.0, STAT_NAMES[i]);
-        widgets::cell(ui, 50.0, creatures::stats(save, slot)[i].to_string());
+        widgets::cell(ui, 50.0, grouped(creatures::stats(save, slot)[i]));
         ui.label(RichText::new("added").small().color(MUTED));
         let tip = "Added for good, on top of level and equipment. In the game this comes from feeding it.";
         if let Some(n) = widgets::number(ui, creatures::bonus(save, slot, i), creatures::most_bonus(i), tip) {
@@ -409,8 +416,12 @@ pub mod tests {
         st.search = name.into();
     }
 
-    pub fn draw() -> impl FnMut(&mut Ui, &mut Save) {
+    /// The window with one creature picked, whatever the clicks in the list say.
+    pub fn draw(slot: usize) -> impl FnMut(&mut Ui, &mut Save) {
         let mut st = State { open: true, ..State::default() };
-        move |ui, save| show(ui, &mut st, save).unwrap()
+        move |ui, save| {
+            (st.slot, st.adding) = (slot, false);
+            show(ui, &mut st, save).unwrap();
+        }
     }
 }

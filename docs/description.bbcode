@@ -4,12 +4,25 @@ A save editor for [i]Final Fantasy X-2[/i] from [i]Final Fantasy X/X-2 HD Remast
 
 [b]FFX-2 Save Editor is open source and actively developed on [url=https://github.com/the1corrupted/ffx2-save-editor-all-platform]GitHub[/url], under the Apache License 2.0.[/b] Bug reports and contributions are welcome there.
 
-[b]Version 0.1.0, the first release.[/b]
+[b]Version 0.1.1: easier to read and use, with more for creatures, warnings and new saves.[/b]
 
 [size=4][b]Please read first[/b][/size]
-I cannot stress enough, this 0.1.0 release is [b]NOT FULLY TESTED[/b] - It's the starting point built off the backbone of game files, game guides, sourced saves from the internet, and other information that could be sourced for FFX-2. I am releasing this to the community as-is and will continue development until it reaches more complete maturity.
+I cannot stress enough, this 0.1.1 release is [b]NOT FULLY TESTED[/b] - It's still an early version, built off the backbone of game files, game guides, sourced saves from the internet, and other information that could be sourced for FFX-2. I am releasing this to the community as-is and will continue development until it reaches more complete maturity.
 
 It only edits save files. It doesn't change the game's own files.
+
+[size=4][b]New in 0.1.1[/b][/size]
+
+[list]
+[*][b]New names:[/b] the programs are now ffx2se-gui and ffx2se-cli. Update shortcuts that use the old names.[/*]
+[*][b]One look for every window:[/b] larger text, one search box, and Undo, Redo, Discard, Save and Help everywhere. Discard takes back what you changed in that window only.[/*]
+[*][b]Creatures:[/b] rename, dress and release them, and add 64 kinds that no trap catches, such as bosses and Kimahri.[/*]
+[*][b]Autosave:[/b] a pop-up offers to go on under another name when you open the game's own ffx2_000.[/*]
+[*][b]Warnings:[/b] now also for creatures, blitzball, Sphere Break coins, trap pods, the chocobo ranch and the Experiment.[/*]
+[*][b]New games:[/b] they now match what the game itself writes at the first save sphere.[/*]
+[*][b]Chests:[/b] 16 more, in Guadosalam, the Floating Ruins, Mt. Gagazet and the Farplane.[/*]
+[*][b]Linux with Wayland:[/b] the editor is now a Wayland window. Files can't be dropped on it there.[/*]
+[/list]
 
 [size=4][b]What it can do[/b][/size]
 
@@ -20,7 +33,8 @@ It only edits save files. It doesn't change the game's own files.
 [*][b]Garment Grid Editor:[/b] the dresspheres on each grid, who wears it, and the abilities of each dressphere.[/*]
 [*][b]Story:[/b] completion scenes, the choices that decide how each place ends, chests, and what can be missed. Spoilers stay hidden until you ask for them.[/*]
 [*][b]Chapter Skip and Auto-Build:[/b] move a save to one of 152 points of the story, then catch the party up to it.[/*]
-[*][b]Minigames:[/b] blitzball team, creatures, Sphere Break coins, chocobo ranch and more.[/*]
+[*][b]Creatures:[/b] level, stats, abilities, equipment and names of the eight in the party.[/*]
+[*][b]Minigames:[/b] blitzball team, Sphere Break coins, chocobo ranch and more.[/*]
 [*][b]Compare:[/b] see what differs between two saves, and copy single things over.[/*]
 [*][b]Warnings:[/b] a list of values that could break something in the game, each with a Fix. (These warnings are built off known game scripts/values, and still require refinement)[/*]
 [/list]
@@ -36,7 +50,7 @@ It only edits save files. It doesn't change the game's own files.
 
 [list=1]
 [*]Close the game and copy your save.[/*]
-[*]Choose "Open detected saves folder", or drop the save on the window.[/*]
+[*]Choose "Open detected saves folder", or Open. On Windows you can also drop the save on the window.[/*]
 [*]Make your changes. Every one can be undone.[/*]
 [*]Save. The first time, the original is kept beside it as a .bak file.[/*]
 [/list]

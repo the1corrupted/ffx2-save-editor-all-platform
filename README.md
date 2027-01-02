@@ -32,7 +32,7 @@ If it doesn't open, see [Troubleshooting](#troubleshooting).
 ## Getting started
 
 1. Close the game and copy your save.
-2. Choose "Open detected saves folder", or drop the save on the window. No save yet? Make a new one there.
+2. Choose "Open detected saves folder", or Open. No save yet? Make a new one there.
 3. Make your changes. Point at almost anything for an explanation.
 4. Save with Ctrl+S. The first time, the original is kept beside it as a `.bak` file.
 
@@ -51,7 +51,8 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 * **Dresspheres:** how many you have, what is on each garment grid, who wears it, and the abilities of each dressphere.
 * **Story:** the scenes that count toward completion, the choices that decide how each place ends, treasure chests, and what can be
   missed. Spoilers stay hidden until you ask for them.
-* **Creatures:** the eight creatures of the party, with level, stats and abilities.
+* **Creatures:** the eight creatures of the party, with level, stats, abilities, equipment and names. Add any of 191 kinds, also some
+  that no trap catches, or release one.
 * **Blitzball:** the party's team, its players and contracts, wins and prizes.
 * **Misc:** gil, play time, settings, the chocobo ranch and the other minigames.
 

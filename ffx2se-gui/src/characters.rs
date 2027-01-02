@@ -117,9 +117,13 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
         return field_rows(ui, save, "stored", &names, &prefix);
     };
     let gear = stats::gear(save, who);
-    ui.label(RichText::new("LEVEL + GEAR + BONUS = TOTAL").small().color(MUTED)).on_hover_text(
-        "Level: from level and dressphere\nGear: from accessories and garment grid\nBonus: added for good",
-    );
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("LEVEL + GEAR + BONUS = TOTAL").small().color(MUTED));
+        let text =
+            "Level: what level and dressphere give.\n\nGear: what accessories and garment grid add.\n\nBonus: what is \
+                    added for good. It is the only part to edit here, and 0 in a normal game.";
+        widgets::hint(ui, text);
+    });
     ui.add_space(4.0);
     egui::Grid::new("stats")
         .num_columns(5)

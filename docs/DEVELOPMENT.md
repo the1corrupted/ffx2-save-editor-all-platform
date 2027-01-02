@@ -189,8 +189,8 @@ one on Linux with `zip -r`, so that the programs stay executable.
 Once that is on `main`, push a version tag:
 
 ```
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 Creating the release (with a new tag) on GitHub's website works too. The workflow builds the files and attaches them to the
@@ -355,6 +355,8 @@ nothing done in between: what differs there, such as play time, is noise in ever
 ### Still to find out
 
 * Nothing has been loaded in the game yet.
+* Whether the kinds of creatures that aren't caught in traps work in the party, and which equipment each kind may wear.
+* Which garment grids add 10 to the stats of a creature.
 * When the game works out a character's stats again. An edit to a total alone may be undone then.
 * Whether the bonuses of the girls for HP and MP count before the percentages of accessories, as those of creatures do. The
   editor takes it that they do.
@@ -422,13 +424,32 @@ says that one is there. The tables `mon_get.bin`, `monster.bin` and `job.bin` gi
 
 * 0x58 has 16 affinities, 16 times the numbers of the table for a new creature. Fights raise them. 0x78 is the species, 0x1000
   and up, and 0x7A its size.
-* Stats go by level with the formula of the girls. A dressphere adds to them, HP and MP in percent. Without a garment grid, 5
-  are added to Strength, Defense, Magic and Magic Defense. What is added for good counts before the percentages.
+* Stats go by level with the formula of the girls. A dressphere adds to them, HP and MP in percent. What a
+  garment grid adds is [below](#what-a-garment-grid-adds). What is added for good counts before the percentages.
 * A level ends at level² × (a × (level + 1) + b) / 10, with two numbers of the species.
 * From 0xD5B0, 0xE38 bytes for each: four commands and four auto-abilities in use, 0xFF for none, then a bit for each known
   ability from 0x10 (0x3000 and up), 0x5A (0x4000 and up) and 0xA4 (0x8000 and up).
 * From 0xC4 in there, 8 × 0x180 bytes and one for each monster at 0xCC4 change with fights. What they mean isn't known.
 * 0xD588 is the order of everyone in the party, 0xFF for nobody.
+
+### Which creatures can be added
+
+The window offers 191 kinds: the 127 that the game lists as caught, and 64 that it has data for but doesn't list, such as bosses
+and people from the story. Three more, 0x153, 0x16F and 0x170, have no abilities and are left out. 0x134 to 0x148 are people
+from the story. The game gives those for what the party does, and players report that it doesn't give them again after a release.
+
+### What a garment grid adds
+
+Without one, and with First Steps (number 0), 5 are added to Strength, Defense, Magic and Magic Defense. Tricks of the Trade (47)
+adds 0 and Abominable (61) 20, both from a player's finished save. Guides say that some add 10, but not which. With a grid that
+isn't known, the editor doesn't call the stats wrong. Total Limit Break (0x80A1) lifts the limit of HP like Break HP Limit.
+
+### Equipment, names and releasing
+
+* The save holds what a creature wears, but no table is known that says what each kind may wear. The editor offers what the party
+  owns, takes accessories out of the bag, and warns about what the game isn't known to allow.
+* A name has up to 16 letters, in the same form as the girls' names.
+* A released creature leaves its place as it is in a new game. Its accessories go back to the bag.
 
 In the 180 saves of the developers, the stats of all creatures come out right whose level fits their experience and who
 weren't changed by hand. New ones put together like this are the same as theirs byte for byte, but for the experience and a

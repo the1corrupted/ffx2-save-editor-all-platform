@@ -31,7 +31,8 @@ fn the_short_name_is_ffx2se_everywhere() {
         assert!(!path.strip_prefix(root).unwrap().to_string_lossy().contains("ffx2-"), "{}", path.display());
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
         let text = NOT_OURS.iter().fold(text, |t, name| t.replace(name, ""));
-        for (i, line) in text.lines().enumerate() {
+        // The notes of 0.1.1 say what the programs were called before.
+        for (i, line) in text.lines().enumerate().filter(|l| !l.1.contains("The programs have new names")) {
             let old =
                 ["ffx2-", "ffx2_core", "ffx2_gui", "FFX2_RENDERER", "FFX2_WINDOW"].iter().find(|n| line.contains(**n));
             assert!(old.is_none(), "{}:{}: {line}", path.display(), i + 1);
