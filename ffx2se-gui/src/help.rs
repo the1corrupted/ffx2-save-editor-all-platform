@@ -65,8 +65,47 @@ pub fn show(ui: &mut Ui, st: &mut State) {
     });
 }
 
+/// A document with lines that are broken at some width, quotes and links.
+pub fn document(ui: &mut Ui, text: &str) {
+    for line in paragraphs(text) {
+        draw(ui, &line);
+    }
+}
+
+/// Each paragraph as one line, as `draw` takes them.
+fn paragraphs(text: &str) -> Vec<String> {
+    let mut all = vec![String::new()];
+    for line in text.lines().map(|l| l.trim_start_matches('>').trim()) {
+        match all.last_mut() {
+            Some(last) if !line.is_empty() && !last.is_empty() => *last += &format!(" {line}"),
+            Some(last) if !line.is_empty() => *last = line.into(),
+            _ => all.push(String::new()),
+        }
+    }
+    all.iter().filter(|p| !p.is_empty()).map(|p| plain_links(p)).collect()
+}
+
+/// `[text](address)` as the address if it is one on the web, and else as the text. Marks for *italics* go.
+fn plain_links(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, name, address, after)) = rest.split_once('[').and_then(|(before, r)| {
+        let (name, r) = r.split_once("](")?;
+        let (address, after) = r.split_once(')')?;
+        Some((before, name, address, after))
+    }) {
+        out += before;
+        out += name;
+        if address.starts_with("https:") {
+            out += &format!(" ({address})");
+        }
+        rest = after;
+    }
+    (out + rest).replace("**", "\0").replace('*', "").replace('\0', "**")
+}
+
 fn draw(ui: &mut Ui, line: &str) {
-    if let Some(heading) = line.strip_prefix("## ") {
+    if let Some(heading) = line.strip_prefix("## ").or(line.strip_prefix("### ")) {
         ui.add_space(8.0);
         ui.label(RichText::new(heading).strong().color(HEADING));
     } else if let Some(point) = line.strip_prefix("- ") {
@@ -111,6 +150,15 @@ mod tests {
                 assert_eq!(line.matches("**").count() % 2, 0, "{line}");
                 assert_eq!(line.matches('`').count() % 2, 0, "{line}");
             }
+        }
+    }
+
+    #[test]
+    fn the_notices_are_shown_without_marks() {
+        let text = "# A\n\n> Two *lines*\n> here, [this](b.md) and\n> [that](https://x.y/z).";
+        assert_eq!(paragraphs(text), ["# A", "Two lines here, this and that (https://x.y/z)."]);
+        for p in paragraphs(include_str!("../../THIRD_PARTY_NOTICES.md")) {
+            assert!(!p.contains("](") && !p.contains('>') && p.matches('`').count() % 2 == 0, "{p}");
         }
     }
 

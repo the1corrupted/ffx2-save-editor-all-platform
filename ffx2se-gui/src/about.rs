@@ -1,6 +1,7 @@
 //! The About window: the version, the third-party notices and the licence.
 
 use crate::pop_out::Look;
+use crate::widgets::HEADING;
 use crate::App;
 use eframe::egui::{self, RichText};
 
@@ -13,12 +14,14 @@ impl App {
             return;
         }
         self.show_about = self.pop_out(ctx, &LOOK, |_, ui| {
-            ui.label(RichText::new(concat!("FFX-2 Save Editor ", env!("CARGO_PKG_VERSION"))).heading().strong());
+            ui.label(RichText::new(concat!("FFX-2 Save Editor ", env!("CARGO_PKG_VERSION"))).heading().color(HEADING));
             ui.hyperlink(REPO);
             ui.separator();
             // The licence texts travel inside the program, which may be a single file.
             egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-                ui.label(include_str!("../../THIRD_PARTY_NOTICES.md"));
+                // Its first line is its title.
+                let notices = include_str!("../../THIRD_PARTY_NOTICES.md");
+                crate::help::document(ui, notices.split_once('\n').map_or(notices, |(_, text)| text));
                 ui.separator();
                 ui.label(include_str!("../../LICENSE"));
             });
