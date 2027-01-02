@@ -203,7 +203,7 @@ fn actions(ui: &mut Ui, bag: &Bag, save: &Save) -> Option<Action> {
             let items = kind.first..=kind.last;
             ui.menu_button(format!("{} ⏵", kind.name), |ui| {
                 let all = items.clone().map(|i| (i, kind.count)).collect();
-                if ui.button(RichText::new("All of these").strong()).clicked() {
+                if ui.button(widgets::bold("All of these")).clicked() {
                     picked = Some(Action::Add(all));
                     ui.close();
                 }

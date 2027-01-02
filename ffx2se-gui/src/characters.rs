@@ -3,7 +3,7 @@
 
 use crate::misc_tab::field_rows;
 use crate::pop_out;
-use crate::widgets::{self, card, grouped, number, HEADING, MUTED, REVIEW};
+use crate::widgets::{self, card, grouped, number, MUTED, REVIEW};
 use eframe::egui::{self, RichText, Ui};
 use ffx2se_core::abilities;
 use ffx2se_core::fields::{self, Field, Value, CHARACTERS};
@@ -48,7 +48,7 @@ pub fn show(ui: &mut Ui, picked: &mut usize, save: &mut Save) -> Result<(), Stri
     let who = *picked;
     let mut result = Ok(());
     ui.horizontal(|ui| {
-        ui.label(RichText::new(CHARACTERS[who]).heading().color(HEADING));
+        ui.label(crate::widgets::heading(CHARACTERS[who]));
         ui.add_space(12.0);
         ui.label("Dressphere");
         result = dressphere(ui, save, who);
@@ -120,7 +120,7 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
     ui.horizontal(|ui| {
         ui.label(RichText::new("LEVEL + GEAR + BONUS = TOTAL").small().color(MUTED));
         let text =
-            "Level: what level and dressphere give.\n\nGear: what accessories and garment grid add.\n\nBonus: what is \
+            "**Level** is what level and dressphere give.\n\n**Gear** is what accessories and garment grid add.\n\n**Bonus** is what is \
                     added for good. It is the only part to edit here, and 0 in a normal game.";
         widgets::hint(ui, text);
     });

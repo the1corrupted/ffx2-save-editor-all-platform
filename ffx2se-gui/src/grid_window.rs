@@ -1,8 +1,9 @@
 //! The Garment Grid window, named and divided like the game's menus: the grids with their dresspheres, and the abilities of each
 //! dressphere. Flat drawings, without anything of the game's own art.
 
+use crate::palette;
 use crate::pop_out::{Look, Window};
-use crate::widgets::{self, ACCENT, HEADING, MUTED, OK, WARN};
+use crate::widgets::{self, ACCENT, MUTED, OK, WARN};
 use crate::App;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui};
@@ -17,10 +18,9 @@ use ffx2se_core::save::Save;
 const LOOK: Look =
     Look { id: "garment_grids", title: "Garment Grid - FFX-2 Save Editor", size: [1060.0, 720.0], min: [820.0, 520.0] };
 /// One color for each girl, for the marks on the grids.
-const GIRLS: [Color32; 3] =
-    [Color32::from_rgb(150, 190, 240), Color32::from_rgb(240, 180, 90), Color32::from_rgb(190, 150, 220)];
+const GIRLS: [Color32; 3] = [palette::BLUE, palette::PEACH, palette::MAUVE];
 const LIST_W: f32 = 230.0;
-const LINE: Color32 = Color32::from_gray(95);
+const LINE: Color32 = palette::OVERLAY0;
 
 #[derive(Default, Clone, Copy, PartialEq, Debug)]
 pub enum Page {
@@ -129,8 +129,8 @@ fn row(ui: &mut Ui, picked: bool, text: &str, dim: bool, end: impl FnOnce(&egui:
         paint.rect_filled(rect, 5.0, ui.visuals().widgets.hovered.weak_bg_fill);
     }
     let color = match (picked, dim) {
-        (true, _) => Color32::WHITE,
-        (_, true) => Color32::from_gray(150),
+        (true, _) => palette::TEXT,
+        (_, true) => palette::SUBTEXT0,
         _ => ui.visuals().text_color(),
     };
     paint.text(
@@ -147,13 +147,13 @@ fn row(ui: &mut Ui, picked: bool, text: &str, dim: bool, end: impl FnOnce(&egui:
 /// A small circle with the first letter of a girl's name.
 fn badge(paint: &egui::Painter, at: Pos2, who: usize) {
     paint.circle_filled(at, 8.0, GIRLS[who]);
-    paint.text(at, Align2::CENTER_CENTER, &CHARACTERS[who][..1], FontId::proportional(widgets::SMALL), Color32::BLACK);
+    paint.text(at, Align2::CENTER_CENTER, &CHARACTERS[who][..1], FontId::proportional(widgets::SMALL), palette::CRUST);
 }
 
 /// Three points and a band: everything is learned.
 fn crown(paint: &egui::Painter, at: Pos2) {
     let p = |x: f32, y: f32| at + vec2(x, y);
-    let gold = Color32::from_rgb(235, 195, 80);
+    let gold = palette::YELLOW;
     for x in [-5.0, 0.0, 5.0] {
         paint.add(egui::Shape::convex_polygon(vec![p(x - 3.0, 3.0), p(x, -5.0), p(x + 3.0, 3.0)], gold, Stroke::NONE));
     }
@@ -194,7 +194,7 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let g = st.grid;
     let inner = egui::CentralPanel::default().show(ui, |ui| -> Result<(), String> {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(GARMENT_GRIDS[g]).heading().color(HEADING));
+            ui.label(crate::widgets::heading(GARMENT_GRIDS[g]));
             ui.add_space(12.0);
             let mut has = owned(save, g);
             let worn = (0..CHARACTERS.len()).any(|w| garment_grids::worn_grid(save, w) == Some(g));
@@ -211,10 +211,10 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
                 let on = garment_grids::worn_grid(save, w) == Some(g);
                 // The dot has her color, as on the grids. The name is white, as on every button that does something.
                 let mut text = LayoutJob::default();
-                for (part, color) in [("●  ", GIRLS[w]), (*name, Color32::WHITE)] {
+                for (part, color) in [("●  ", GIRLS[w]), (*name, palette::TEXT)] {
                     text.append(part, 0.0, TextFormat::simple(FontId::proportional(widgets::NORMAL), color));
                 }
-                let fill = if on { ACCENT.linear_multiply(0.55) } else { Color32::from_rgb(38, 42, 52) };
+                let fill = if on { palette::picked() } else { palette::SURFACE0 };
                 let b = egui::Button::new(text).fill(fill);
                 let tip =
                     "She keeps her dressphere if it is on this grid, or takes the first one there that she can wear. \
@@ -254,7 +254,7 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
     let size = vec2(ui.available_width().clamp(420.0, 620.0), 330.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let paint = ui.painter_at(rect);
-    paint.rect_filled(rect, 10.0, Color32::from_rgb(18, 20, 28));
+    paint.rect_filled(rect, 10.0, palette::CRUST);
     let places = garment_grids::places(grid);
     let reach = (rect.size() - NODE) / 2.0 - vec2(18.0, 18.0);
     let at = |i: usize| {
@@ -262,7 +262,7 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
         rect.center() + vec2(turn.cos() * reach.x, turn.sin() * reach.y)
     };
     for i in 0..places.len() {
-        paint.line_segment([at(i), at((i + 1) % places.len())], Stroke::new(2.0_f32, Color32::from_rgb(50, 58, 80)));
+        paint.line_segment([at(i), at((i + 1) % places.len())], Stroke::new(2.0_f32, palette::SURFACE1));
     }
     let mut set = None;
     for (i, &place) in places.iter().enumerate() {
@@ -272,7 +272,7 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
         let r = ui.interact(node, ui.scope_id().with(("place", grid, place)), Sense::click());
         let lack = now.is_some_and(|s| inventory::dressphere(save, s) == Ok(0));
         let edge = if r.hovered() {
-            Color32::WHITE
+            palette::TEXT
         } else if lack {
             WARN
         } else if now.is_some() {
@@ -280,8 +280,8 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
         } else {
             LINE
         };
-        paint.rect(node, 20.0, Color32::from_rgb(34, 40, 56), Stroke::new(1.5_f32, edge), egui::StrokeKind::Inside);
-        let color = if now.is_some() { Color32::WHITE } else { MUTED };
+        paint.rect(node, 20.0, palette::SURFACE0, Stroke::new(1.5_f32, edge), egui::StrokeKind::Inside);
+        let color = if now.is_some() { palette::TEXT } else { MUTED };
         paint.text(node.center(), Align2::CENTER_CENTER, name, FontId::proportional(widgets::NORMAL), color);
         let hers = |w: &usize| {
             let worn = garment_grids::worn(save, *w).unwrap_or(0);
@@ -318,10 +318,10 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
 
 fn gate_color(name: &str) -> Option<Color32> {
     Some(match name {
-        "red" => Color32::from_rgb(225, 90, 90),
-        "blue" => Color32::from_rgb(95, 145, 240),
-        "yellow" => Color32::from_rgb(235, 205, 85),
-        "green" => Color32::from_rgb(100, 200, 120),
+        "red" => palette::RED,
+        "blue" => palette::BLUE,
+        "yellow" => palette::YELLOW,
+        "green" => palette::GREEN,
         _ => return None,
     })
 }
@@ -398,7 +398,7 @@ fn ability_page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), Stri
     let sphere = st.sphere;
     let inner = egui::CentralPanel::default().show(ui, |ui| -> Result<(), String> {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(name_of(sphere)).heading().color(HEADING));
+            ui.label(crate::widgets::heading(name_of(sphere)));
             let (known, all) = abilities::progress(save, who, sphere);
             ui.label(RichText::new(format!("{known} of {all} learned")).color(MUTED));
             widgets::divider(ui);
@@ -476,9 +476,9 @@ fn ability_box(
     let r = ui.interact(rect, ui.scope_id().with(("ability", who, sphere, id)), Sense::click());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, a.name));
     let paint = ui.painter();
-    let fill = if done { Color32::from_rgb(38, 62, 52) } else { Color32::from_rgb(34, 38, 48) };
+    let fill = if done { OK.gamma_multiply(0.15) } else { palette::SURFACE0 };
     let edge = match () {
-        _ if r.hovered() => Color32::WHITE,
+        _ if r.hovered() => palette::TEXT,
         _ if next == Some(id) && !done => ACCENT,
         _ if done => OK.gamma_multiply(0.7),
         _ => LINE,
@@ -490,7 +490,7 @@ fn ability_box(
         paint.rect_filled(bar, 1.0, ACCENT);
     }
     let dim = !done && !needs.is_empty();
-    let color = if dim { Color32::from_gray(150) } else { Color32::from_gray(225) };
+    let color = if dim { palette::SUBTEXT0 } else { palette::TEXT };
     let clipped = paint.with_clip_rect(rect.shrink(4.0));
     clipped.text(
         rect.left_top() + vec2(8.0, 4.0),
@@ -522,7 +522,7 @@ fn ability_box(
     let clicked = r.clicked() && !l.start;
     let mut result = Ok(());
     r.context_menu(|ui| {
-        ui.label(RichText::new(a.name).strong());
+        ui.label(widgets::bold(a.name));
         ui.add_enabled_ui(!l.start, |ui| {
             ui.horizontal(|ui| {
                 ui.label("AP");

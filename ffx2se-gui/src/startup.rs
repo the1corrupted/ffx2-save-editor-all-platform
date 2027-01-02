@@ -1,8 +1,9 @@
 //! Opening the app's window, and saying what went wrong if that fails.
 
-use crate::widgets::{ACCENT, BIG, NORMAL, SMALL};
+use crate::palette;
+use crate::widgets::{BIG, BOLD, NORMAL, SMALL};
 use crate::App;
-use eframe::egui::{self, Color32, TextStyle};
+use eframe::egui::{self, TextStyle};
 use std::path::PathBuf;
 
 /// The smallest size of the main window.
@@ -83,13 +84,35 @@ fn relaunch(vars: &[(&str, &str)]) {
 }
 
 pub fn style(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let bold = egui::FontData::from_static(include_bytes!("../fonts/Ubuntu-Bold.ttf"));
+    fonts.font_data.insert(BOLD.into(), std::sync::Arc::new(bold));
+    // The others stay behind it, for the signs that it doesn't have.
+    let others = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+    let family = std::iter::once(BOLD.to_owned()).chain(others).collect();
+    fonts.families.insert(egui::FontFamily::Name(BOLD.into()), family);
+    ctx.set_fonts(fonts);
+
     let mut v = egui::Visuals::dark();
-    v.panel_fill = Color32::from_rgb(24, 26, 31);
-    v.window_fill = Color32::from_rgb(30, 33, 40);
-    v.faint_bg_color = Color32::from_rgb(32, 35, 43);
-    v.extreme_bg_color = Color32::from_rgb(18, 20, 24);
-    v.selection.bg_fill = ACCENT.linear_multiply(0.6);
-    v.hyperlink_color = ACCENT;
+    v.panel_fill = palette::BASE;
+    v.window_fill = palette::MANTLE;
+    v.window_stroke.color = palette::SURFACE1;
+    v.faint_bg_color = palette::MANTLE;
+    v.extreme_bg_color = palette::CRUST;
+    v.selection.bg_fill = palette::picked();
+    v.selection.stroke.color = palette::TEXT;
+    v.hyperlink_color = palette::BLUE;
+    v.warn_fg_color = palette::YELLOW;
+    v.error_fg_color = palette::RED;
+    for (w, fill, line, text) in [
+        (&mut v.widgets.noninteractive, palette::BASE, palette::SURFACE1, palette::SUBTEXT1),
+        (&mut v.widgets.inactive, palette::SURFACE0, palette::SURFACE1, palette::TEXT),
+        (&mut v.widgets.hovered, palette::SURFACE1, palette::OVERLAY0, palette::TEXT),
+        (&mut v.widgets.active, palette::SURFACE2, palette::OVERLAY0, palette::TEXT),
+        (&mut v.widgets.open, palette::SURFACE1, palette::OVERLAY0, palette::TEXT),
+    ] {
+        (w.bg_fill, w.weak_bg_fill, w.bg_stroke.color, w.fg_stroke.color) = (fill, fill, line, text);
+    }
     v.widgets.noninteractive.corner_radius = 6.0.into();
     v.widgets.inactive.corner_radius = 6.0.into();
     v.widgets.hovered.corner_radius = 6.0.into();

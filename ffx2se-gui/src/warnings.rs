@@ -4,6 +4,7 @@
 //! What is wrong inside a save is worked out by `ffx2se_core::checks`, so a new check belongs there. Here are only those that
 //! need to know the file as it was opened.
 
+use crate::palette;
 use crate::pop_out::{self, Window};
 use crate::widgets::{REVIEW, WARN};
 use crate::{App, Session, Tab};
@@ -131,7 +132,7 @@ impl App {
     pub fn warnings(&mut self, ui: &mut Ui) {
         let list = self.warning_list();
         let Some(worst) = list.first() else { return };
-        let button = egui::Button::new(RichText::new(format!("⚠ {} ⏷", list.len())).color(Color32::BLACK))
+        let button = egui::Button::new(RichText::new(format!("⚠ {} ⏷", list.len())).color(palette::CRUST))
             .fill(color(worst.level));
         let (mut go, mut fix) = (None, None);
         let stay_open =
@@ -153,7 +154,7 @@ impl App {
                         });
                         let Some((repair, does)) = &w.fix else { return };
                         // Menus draw buttons without a background; these should stand out from the text.
-                        let text = RichText::new("Fix").color(Color32::BLACK);
+                        let text = RichText::new("Fix").color(palette::CRUST);
                         let b = egui::Button::new(text).fill(color(w.level)).min_size(egui::vec2(FIX_W, 0.0));
                         if ui.add(b).on_hover_text(does).clicked() {
                             fix = Some((repair.clone(), does.clone()));

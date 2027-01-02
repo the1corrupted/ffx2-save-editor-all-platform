@@ -74,7 +74,7 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 ## Known limits
 
-* **No save changed by this editor has been loaded in the game yet**, as far as we know. If you try one, please
+* No save changed by this editor has been loaded in the game yet, as far as we know. If you try one, please
   [say how it went](https://github.com/the1corrupted/ffx2-save-editor-all-platform/issues).
 * What New Game+ keeps follows guides, not the game itself.
 * Only Steam and Switch saves are supported. Switch exports haven't been tried on a console.
@@ -102,10 +102,10 @@ Export writes a copy for the other platform, Steam or Switch, and leaves the ope
 
 ## Troubleshooting
 
-* **The app doesn't open:** it needs Direct3D 12, Vulkan or OpenGL. Set `FFX2SE_RENDERER=glow` (OpenGL) or `FFX2SE_RENDERER=wgpu` to
+* The app doesn't open: it needs Direct3D 12, Vulkan or OpenGL. Set `FFX2SE_RENDERER=glow` (OpenGL) or `FFX2SE_RENDERER=wgpu` to
   choose one. The error is also in `ffx2se-gui-error.log` in your temp folder (`%TEMP%` on Windows, usually `/tmp` on Linux).
-* **Linux, missing libraries:** install the usual X11 and Wayland ones, such as `libxkbcommon-x11-0` and `libgl1`.
-* **Linux, dropping a file does nothing:** that doesn't work on Wayland. Use Open, or start the editor through X11 with
+* Linux, missing libraries: install the usual X11 and Wayland ones, such as `libxkbcommon-x11-0` and `libgl1`.
+* Linux, dropping a file does nothing: that doesn't work on Wayland. Use Open, or start the editor through X11 with
   `WAYLAND_DISPLAY= ./ffx2se-gui`.
 
 ## Command-line tool

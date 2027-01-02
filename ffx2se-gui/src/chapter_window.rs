@@ -1,7 +1,8 @@
 //! The Chapter Skip window: pick a point of the story to move the open save to. Auto-Build brings the party up to it.
 
+use crate::palette;
 use crate::pop_out::{Look, Window};
-use crate::widgets::{cell, confirm, found, grouped, hint, nothing_matches, search, HEADING, MUTED, OK, WARN};
+use crate::widgets::{cell, confirm, found, grouped, hint, nothing_matches, search, MUTED, OK, WARN};
 use crate::App;
 use eframe::egui::{self, Color32, RichText, Sense, Ui};
 use ffx2se_core::auto_build::{self, Added, Goal};
@@ -119,7 +120,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
         }
         Some(p) => {
             ui.label("This save is at:");
-            ui.colored_label(OK, format!("{}, {}, {}", p.number, chapter(p), place(p, st.spoilers))).on_hover_text(
+            ui.label(format!("{}, {}, {}", p.number, chapter(p), place(p, st.spoilers))).on_hover_text(
                 "A guess from the save's story progress, room and flags: the closest point it has reached.",
             );
         }
@@ -266,7 +267,7 @@ fn list(ui: &mut Ui, st: &mut State, here: Option<usize>) {
                     ];
                     for ((_, width), text) in COLUMNS.into_iter().zip(texts) {
                         let text = RichText::new(text);
-                        cell(ui, width, if picked || is_here { text.color(Color32::WHITE) } else { text });
+                        cell(ui, width, if picked || is_here { text.color(palette::TEXT) } else { text });
                     }
                 });
             });
@@ -308,7 +309,7 @@ fn compare(ui: &mut Ui, p: &Point, save: &Save) {
 /// for not skipping at all.
 fn ask(ui: &mut Ui, point: &Point, added: &Added, spoilers: bool) -> Option<Option<bool>> {
     let title = format!("Skip to {}: {}", point.number, place(point, spoilers));
-    ui.label(RichText::new(title).heading().color(HEADING));
+    ui.label(crate::widgets::heading(title));
     ui.add_space(4.0);
     ui.label("Your party has less than the developers had at this point. Auto-Build would add:");
     ui.add_space(6.0);

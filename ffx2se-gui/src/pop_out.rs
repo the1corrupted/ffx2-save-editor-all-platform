@@ -1,7 +1,7 @@
 //! The windows beside the main one. Each is a window of the desktop, so it can stand next to the main one or on another screen.
 //! Those that belong to the open save all begin with the same row of buttons and end with the same bar.
 
-use crate::widgets::{self, HEADING, MUTED, WARN};
+use crate::widgets::{self, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, Align, Layout, RichText, Ui, ViewportBuilder, ViewportCommand, ViewportId};
 
@@ -186,7 +186,7 @@ impl App {
     /// Undo, Redo, Discard, Save and Help, in the same place in every window.
     fn action_row(&mut self, ui: &mut Ui, window: Window) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(window.name()).heading().color(HEADING));
+            ui.label(crate::widgets::heading(window.name()));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button(widgets::window_text("Help")).on_hover_text("Opens Help at this window").clicked() {
                     self.help.open_at(window.name());

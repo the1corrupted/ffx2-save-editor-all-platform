@@ -1,30 +1,34 @@
 Version 0.1.1 makes the editor easier to read and use, and adds to creatures, warnings and new saves. FFX-2 Save Editor edits saves of *Final Fantasy X-2* from the *Final Fantasy X/X-2 HD Remaster*. It is the sister of the [FFX Save Editor](https://github.com/the1corrupted/ffx-save-editor-all-platform), and runs on Windows and Linux.
 
 > [!WARNING]
-> **No save changed by this editor has been loaded in the game yet.** Work on a copy, change a little at a time, and keep your original. If you try one, please [say how it went](https://github.com/the1corrupted/ffx2-save-editor-all-platform/issues).
+> No save changed by this editor has been loaded in the game yet. Work on a copy, change a little at a time, and keep your original. If you try one, please [say how it went](https://github.com/the1corrupted/ffx2-save-editor-all-platform/issues).
 
 > [!IMPORTANT]
-> **The programs have new names:** `ffx2-gui` is now `ffx2se-gui`, and the command-line tool `ffx2-save-editor` is now `ffx2se-cli`. Update shortcuts and scripts that use the old ones. `FFX2_RENDERER` is now `FFX2SE_RENDERER`.
+> The programs have new names: `ffx2-gui` is now `ffx2se-gui`, and the command-line tool `ffx2-save-editor` is now `ffx2se-cli`. Update shortcuts and scripts that use the old ones. `FFX2_RENDERER` is now `FFX2SE_RENDERER`.
 
 ## New in 0.1.1
 
-**Easier to use**
-* Every tab and window has the same look: larger text, one search box, and headings in a color of their own. Blue text opens a window.
-* Undo, Redo, Discard, Save and Help are in every window. **Discard** takes back what you changed in that window only.
+### Easier to use
+
+* Every tab and window has the same look: larger text, one search box, and headings that stand out by size. Blue text opens a window. The colors are the Mocha palette of [Catppuccin](https://catppuccin.com/palette).
+* Undo, Redo, Discard, Save and Help are in every window. Discard takes back what you changed in that window only.
 * Nothing overlaps anymore when the window is small.
-* Details opens with a summary of the save. **Raw bytes** shows where each value is stored.
+* Details opens with a summary of the save. Raw bytes shows where each value is stored.
 * On Linux with Wayland, such as SteamOS, the editor is a Wayland window. Files can't be dropped on it there, so use "Open detected saves folder".
 
-**More to edit**
-* **Creatures** can be renamed, dressed and released. 64 kinds that no trap catches can be added too, such as bosses and Kimahri.
+### More to edit
+
+* Creatures can be renamed, dressed and released. 64 kinds that no trap catches can be added too, such as bosses and Kimahri.
 * 16 more treasure chests, in Guadosalam, the Floating Ruins, Mt. Gagazet and the Farplane.
 
-**Safer**
-* A pop-up when you open the game's **autosave**, which offers to go on under another name.
+### Safer
+
+* A pop-up when you open the game's autosave, which offers to go on under another name.
 * Warnings for creatures, blitzball, Sphere Break coins, trap pods, the chocobo ranch and the Experiment.
 * The editor asks before it clears a list or skips back in the story.
 
-**Fixed**
+### Fixed
+
 * New games now match what the game itself writes at the first save sphere.
 * Auto-Build and the suggested items also work before the first save sphere.
 

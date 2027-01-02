@@ -103,13 +103,23 @@ address, or open **Raw bytes** at the bottom of a screen for all of them.
 * **Windows:** each belongs to one value of `pop_out::Window`, whose name is also its title and its topic in Help.
   `App::save_window` draws the row of buttons at the top and the message bar at the bottom. `pop_out::button` and
   `pop_out::link` open it from anywhere.
-* **Colors:** headings are lavender (`HEADING`), and what opens a window is blue (`window_text`). Yellow is for warnings and
-  unsaved changes, grey for what needs no attention. Color never says something alone.
+* **Colors:** all are in `palette.rs`, from the Mocha palette of Catppuccin, and no other file makes one. Text is neutral. Blue
+  text opens a window or a link (`window_text`), and nothing else is blue text. Green, yellow and red tell a state: done, needs
+  a look, lost. Color never says something alone, and never marks what is only important.
 * **Lists** get `widgets::search` at the top, and `widgets::nothing_matches` if it finds nothing.
-* **What can't be seen again at a glance** asks first, through `widgets::confirm`: clearing a bag, going back in the story.
+* What can't be seen again at a glance asks first, through `widgets::confirm`: clearing a bag, going back in the story.
 * Nothing may overlap in the smallest window, 900 x 600. A test draws every tab and looks.
 
 ### Text sizes and emphasis
+
+Headings stand out by their size, not by a color: `widgets::heading` for a page or window, and `widgets::subheading`, a little
+darker, within one. These roles, and blue for links, follow the
+[style guide of Catppuccin](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
+
+Bold is for a term of the game where a text explains it first, such as **dressphere**, and for the names of buttons, pages and
+list entries that a text is about. Never make a whole sentence bold, and add no bold to wording that somebody else gave. In the
+app, `widgets::bold` has a bold font, and the texts of Help and `widgets::hint` take `**` for it. egui's own `strong` only
+changes the color.
 
 There are three sizes, 13, 10 and 8 points, set in `startup::style` from the constants in `widgets.rs`. Write `.heading()`,
 nothing, or `.small()`, and never `.size(…)`.

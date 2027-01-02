@@ -1,10 +1,11 @@
 //! "Raw bytes" at the bottom of each screen: the part of the save behind it. Only to look at. Values are changed in Unmapped
 //! Values.
 
+use crate::palette;
 use crate::widgets::{MUTED, WARN};
 use crate::{App, Session};
 use eframe::egui::text::{LayoutJob, TextFormat};
-use eframe::egui::{self, Color32, FontId, RichText, Ui};
+use eframe::egui::{self, FontId, RichText, Ui};
 use ffx2se_core::raw;
 use std::ops::Range;
 
@@ -45,7 +46,7 @@ fn line(row: &raw::Row, saved: &[u8], now: &[u8]) -> LayoutJob {
     let mut add = |text: &str, color| job.append(text, 0.0, TextFormat::simple(font.clone(), color));
     add(&format!("{:05X}  ", row.bytes.start), MUTED);
     for i in row.bytes.clone() {
-        add(&format!("{:02X} ", now[i]), if saved[i] == now[i] { Color32::from_gray(210) } else { WARN });
+        add(&format!("{:02X} ", now[i]), if saved[i] == now[i] { palette::TEXT } else { WARN });
     }
     add(&"   ".repeat(16 - row.bytes.len().min(16)), MUTED);
     add(if row.name.is_empty() { "unknown" } else { &row.name }, MUTED);

@@ -54,6 +54,17 @@ its FFX-2 offsets. This program has none of its code or descriptions. Which bits
 game's own scripts, the scene descriptions were written for this program, and the names of items, accessories,
 dresspheres, garment grids and key items were compared with the game's English tables.
 
+### Ubuntu font (Ubuntu Font Licence 1.0)
+
+The bold text of the app is in Ubuntu Bold, Copyright 2011 Canonical Ltd., unchanged, from
+[google/fonts](https://github.com/google/fonts/tree/main/ufl/ubuntu). Its license is in `ffx2se-gui/fonts/UFL.txt`, and in
+`THIRD_PARTY_LICENSES.txt` of each release.
+
+### Catppuccin (MIT)
+
+The colors are the Mocha palette of [Catppuccin](https://github.com/catppuccin/catppuccin), Copyright (c) 2021 Catppuccin, used
+under the same MIT terms as above.
+
 ### Game data
 
 The names, numbers and dialogue of *Final Fantasy X-2* belong to Square Enix. This project contains none of the game's files.

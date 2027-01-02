@@ -1,8 +1,9 @@
 //! The top of the main window: a row for the app and its files, one for the open save, and one for the tabs.
 
 use crate::misc_tab;
+use crate::palette;
 use crate::pop_out::{self, Window};
-use crate::widgets::{self, ACCENT, HEADING, MUTED, OK, WARN};
+use crate::widgets::{self, ACCENT, MUTED, OK, WARN};
 use crate::{App, Tab};
 use eframe::egui::{self, Color32, RichText};
 use ffx2se_core::fields;
@@ -34,13 +35,13 @@ impl App {
                 // Selected: filled accent. Others: outlined chips that light up on hover, so they read as clickable
                 // tabs rather than labels.
                 let b = if selected {
-                    egui::Button::new(text.color(Color32::WHITE))
-                        .fill(ACCENT.linear_multiply(0.55))
+                    egui::Button::new(text.color(palette::TEXT))
+                        .fill(palette::picked())
                         .stroke(egui::Stroke::new(1.5_f32, ACCENT))
                 } else {
-                    egui::Button::new(text.color(Color32::from_gray(200)))
-                        .fill(Color32::from_rgb(38, 42, 52))
-                        .stroke(egui::Stroke::new(1.0_f32, Color32::from_gray(90)))
+                    egui::Button::new(text.color(palette::SUBTEXT1))
+                        .fill(palette::SURFACE0)
+                        .stroke(egui::Stroke::new(1.0_f32, palette::SURFACE2))
                 };
                 if ui.add(b.corner_radius(14.0).min_size(egui::vec2(80.0, 30.0))).clicked() {
                     self.tab = Some(t);
@@ -56,7 +57,7 @@ impl App {
     }
 
     fn bar_buttons(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("FFX-2 Save Editor").heading().color(HEADING));
+        ui.label(crate::widgets::heading("FFX-2 Save Editor"));
         if ui.button("Open…").clicked() {
             let folder = self.saves_folders.first().cloned();
             self.pick_file(folder.as_deref());
@@ -124,7 +125,7 @@ impl App {
             let name = egui::Label::new(RichText::new(name).color(MUTED)).truncate();
             ui.add(name).on_hover_text(s.path.display().to_string());
         });
-        pill(ui, s.file.platform().name(), OK);
+        pill(ui, s.file.platform().name(), MUTED);
         if s.unsaved() {
             pill(ui, "Unsaved", WARN);
         } else {

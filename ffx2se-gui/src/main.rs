@@ -21,6 +21,7 @@ mod help;
 mod history;
 mod items;
 mod misc_tab;
+mod palette;
 mod pop_out;
 mod raw_bytes;
 mod records_view;
@@ -1052,11 +1053,13 @@ mod tests {
 
     /// The texts of the whole app, in every size that isn't one of the three.
     #[test]
-    fn there_are_only_three_text_sizes() {
-        fn sizes(shape: &egui::Shape, out: &mut Vec<(f32, String)>) {
+    fn there_are_three_text_sizes_and_the_big_one_is_neutral() {
+        fn sizes(shape: &egui::Shape, out: &mut Vec<(f32, egui::Color32, String)>) {
             match shape {
-                egui::Shape::Text(t) => out
-                    .extend(t.galley.job.sections.iter().map(|s| (s.format.font_id.size, t.galley.text().to_string()))),
+                egui::Shape::Text(t) => out.extend(
+                    (t.galley.job.sections.iter())
+                        .map(|s| (s.format.font_id.size, s.format.color, t.galley.text().to_string())),
+                ),
                 egui::Shape::Vec(v) => v.iter().for_each(|s| sizes(s, out)),
                 _ => {}
             }
@@ -1076,8 +1079,11 @@ mod tests {
             let mut all = Vec::new();
             shapes(&mut app, &ctx, [1600.0, 1000.0]).iter().for_each(|s| sizes(&s.shape, &mut all));
             assert!(all.len() > 100);
-            for (size, text) in all {
+            for (size, color, text) in all {
                 assert!([widgets::SMALL, widgets::NORMAL, widgets::BIG].contains(&size), "{size}: {text}");
+                // Headings stand out by their size alone. Titles that egui draws only get their color later.
+                let neutral = [palette::TEXT, palette::SUBTEXT1, palette::SUBTEXT0, egui::Color32::PLACEHOLDER];
+                assert!(size < widgets::BIG || neutral.contains(&color), "{color:?}: {text}");
             }
         }
     }

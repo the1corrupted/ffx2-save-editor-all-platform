@@ -147,7 +147,7 @@ pub fn monsters(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, S
     let note = format!("{} met, {} defeated, {} in Oversoul, of {}", met?, defeated?, oversoul?, MONSTERS.len());
     card(ui, "Monsters", &note, |ui| {
         ui.horizontal_wrapped(|ui| {
-            let text = "Oversoul: after enough monsters of one kind are defeated, the next one is stronger and fights in another \
+            let text = "In **Oversoul**, after enough monsters of one kind are defeated, the next one is stronger and fights in another \
                         way. The game remembers for each monster if the party has defeated it like that.";
             crate::widgets::hint(ui, text);
             for (name, how, on) in [

@@ -1,22 +1,24 @@
 //! Small reusable widgets, in the look of the FFX Save Editor.
 
-use eframe::egui::{self, Color32, RichText, Ui};
+use crate::palette;
+use eframe::egui::{self, Color32, FontFamily, RichText, Ui};
 use std::path::Path;
 
-/// Headings and the titles of cards. If lavender looks too much like `ACCENT`, the other choice is pink, (245, 194, 231).
-pub const HEADING: Color32 = Color32::from_rgb(180, 190, 254);
-/// As text, this is only for what opens a window. Text of buttons that do something is white.
-pub const ACCENT: Color32 = Color32::from_rgb(86, 156, 214);
-pub const OK: Color32 = Color32::from_rgb(106, 190, 120);
-pub const WARN: Color32 = Color32::from_rgb(230, 180, 80);
+/// Headings are neutral and stand out by their size. Catppuccin's style guide gives them Text and Subtext.
+const HEADING: Color32 = palette::TEXT;
+const SUBHEADING: Color32 = palette::SUBTEXT1;
+/// As text, this is only for what opens a window. Text of buttons that do something is neutral.
+pub const ACCENT: Color32 = palette::BLUE;
+pub const OK: Color32 = palette::GREEN;
+pub const WARN: Color32 = palette::YELLOW;
 /// For what is worth a look, but does no harm.
-pub const REVIEW: Color32 = Color32::from_rgb(185, 190, 200);
-pub const RED: Color32 = Color32::from_rgb(224, 108, 108);
-pub const MUTED: Color32 = Color32::from_rgb(160, 166, 180);
+pub const REVIEW: Color32 = palette::SUBTEXT1;
+pub const RED: Color32 = palette::RED;
+pub const MUTED: Color32 = palette::SUBTEXT0;
 
 /// The editor's three font sizes: 8, 10 and 13 points. egui counts in pixels at 96 dpi, of which a point has 4/3.
-/// `startup::style` gives them to egui's text styles, so `.small()`, `.heading()` or nothing picks one. Big is for the heading
-/// of a page or window. Small is for the titles of columns, counts, and labels in drawings, never for what one has to read
+/// `startup::style` gives them to egui's text styles, so `.small()`, `.heading()` or nothing picks one. Big is for
+/// headings. Small is for the titles of columns, counts, and labels in drawings, never for what one has to read
 /// before doing something.
 pub const SMALL: f32 = 8.0 * 4.0 / 3.0;
 pub const NORMAL: f32 = 10.0 * 4.0 / 3.0;
@@ -28,7 +30,7 @@ pub const BAR_GAP: f32 = 12.0;
 /// A line with the wider space that sets groups of buttons apart.
 pub fn divider(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(BAR_GAP, 16.0), egui::Sense::hover());
-    ui.painter().vline(r.center().x, r.y_range(), egui::Stroke::new(1.0_f32, Color32::from_gray(70)));
+    ui.painter().vline(r.center().x, r.y_range(), egui::Stroke::new(1.0_f32, palette::SURFACE1));
 }
 
 /// A button with a curved arrow: to the left for undo, or to the right for redo. As high as the buttons with text.
@@ -49,6 +51,24 @@ pub fn arrow_button(ui: &mut Ui, enabled: bool, name: &str, right: bool) -> egui
     .inner
 }
 
+/// The name of the font for `bold`, which `startup::style` loads. egui's own `strong` only changes the color.
+pub const BOLD: &str = "bold";
+
+/// Bold text: for the name of what follows, and where a term of the game is explained.
+pub fn bold(text: impl Into<String>) -> RichText {
+    RichText::new(text).family(FontFamily::Name(BOLD.into())).color(palette::TEXT)
+}
+
+/// The heading of a page or window.
+pub fn heading(text: impl Into<String>) -> RichText {
+    RichText::new(text).heading().color(HEADING)
+}
+
+/// A heading within a page or window, such as the title of a card.
+pub fn subheading(text: impl Into<String>) -> RichText {
+    RichText::new(text).heading().color(SUBHEADING)
+}
+
 /// The text of a button that opens a window.
 pub fn window_text(text: impl Into<String>) -> RichText {
     RichText::new(text).color(ACCENT)
@@ -61,7 +81,7 @@ pub fn hint(ui: &mut Ui, text: &str) {
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Explain"));
     let show = |ui: &mut Ui| {
         ui.set_max_width(380.0);
-        ui.label(text);
+        ui.label(crate::help::styled(text));
     };
     egui::Popup::from_toggle_button_response(&r).show(show);
     if !egui::Popup::is_any_open(ui.ctx()) {
@@ -133,7 +153,7 @@ pub fn blocks(ui: &mut Ui, done: i64, need: i64, color: Color32) {
         ui.allocate_exact_size(egui::vec2(count as f32 * (size.x + gap) - gap, size.y), egui::Sense::hover());
     for i in 0..count {
         let at = egui::Rect::from_min_size(rect.min + egui::vec2(i as f32 * (size.x + gap), 0.0), size);
-        let stroke = egui::Stroke::new(1.0_f32, if i < filled { color } else { Color32::from_gray(95) });
+        let stroke = egui::Stroke::new(1.0_f32, if i < filled { color } else { palette::OVERLAY0 });
         let fill = if i < filled { color } else { Color32::TRANSPARENT };
         ui.painter().rect(at, 2.0, fill, stroke, egui::StrokeKind::Inside);
     }
@@ -162,7 +182,7 @@ pub fn confirm(ctx: &egui::Context, text: &str, yes: &str) -> Option<bool> {
 
 /// A question or warning in the middle of the window, over the tabs.
 pub fn dialog(ctx: &egui::Context, title: &str, add: impl FnOnce(&mut Ui)) {
-    egui::Window::new(RichText::new(title).color(HEADING))
+    egui::Window::new(heading(title))
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
@@ -188,7 +208,7 @@ pub fn card<R>(ui: &mut Ui, title: &str, note: &str, add: impl FnOnce(&mut Ui) -
             ui.set_width(ui.available_width());
             ui.vertical(|ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(title).color(HEADING));
+                    ui.label(subheading(title));
                     if !note.is_empty() {
                         ui.label(RichText::new(note).color(MUTED));
                     }
@@ -225,8 +245,8 @@ pub fn drop_menu(ui: &mut Ui, label: &str, contents: impl FnOnce(&mut Ui)) {
 pub fn chips<T: Copy + PartialEq>(ui: &mut Ui, picked: &mut T, choices: &[(T, String)]) {
     for (value, name) in choices {
         let on = picked == value;
-        let text = RichText::new(name).color(if on { Color32::WHITE } else { Color32::from_gray(180) });
-        let fill = if on { ACCENT.linear_multiply(0.55) } else { Color32::TRANSPARENT };
+        let text = RichText::new(name).color(if on { palette::TEXT } else { palette::SUBTEXT1 });
+        let fill = if on { palette::picked() } else { Color32::TRANSPARENT };
         if ui.add(egui::Button::new(text).fill(fill)).clicked() {
             *picked = *value;
         }

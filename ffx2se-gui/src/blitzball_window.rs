@@ -36,7 +36,7 @@ impl App {
 
 fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     if !blitzball::is_set_up(save) {
-        ui.label(RichText::new("Blitzball hasn't started in this save").heading().color(widgets::HEADING));
+        ui.label(crate::widgets::heading("Blitzball hasn't started in this save"));
         ui.label(
             "The game puts the teams together when you first open the blitzball menu in Luca, late in the story. Do \
              that, save, and open the save here again.",

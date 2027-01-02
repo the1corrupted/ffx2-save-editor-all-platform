@@ -1,18 +1,18 @@
 # Files and saving
 
-**No save changed by this editor has been loaded in the game yet.** Work on a copy, change a little at a time, and keep your original.
+No save changed by this editor has been loaded in the game yet. Work on a copy, change a little at a time, and keep your original.
 
 ## Opening
 
 - **Open detected saves folder** goes straight to the game's saves. The button only shows if the editor found that folder.
 - You can also drop a file on the window, except on Linux with Wayland.
-- If the editor says that the **checksum is wrong**, the file may be damaged. You can still open it.
+- If the editor says that the checksum is wrong, the file may be damaged. You can still open it.
 
 ## Saving
 
 - **Save** writes the changes of every tab and window at once.
-- **A yellow warning asks first.** The ⚠ list has the details and a Fix for each. Grey ones never ask.
-- **A changed file asks first.** If the game wrote the file while you had it open, Save asks before it replaces that version.
+- A yellow warning asks first. The ⚠ list has the details and a Fix for each. Grey ones never ask.
+- A changed file asks first. If the game wrote the file while you had it open, Save asks before it replaces that version.
 - The first time you save over a file, the original is kept beside it with `.bak` at the end of its name.
 - **Save As** keeps your original as it is and suggests the next free number. After that you are editing the new file.
 - **Export** makes a copy for the other platform. The open file stays as it is.
@@ -41,8 +41,8 @@
 
 ## New Game Plus
 
-- **You keep** dresspheres, garment grids, abilities, gil, items, accessories and the completion percentage.
-- **You lose** levels, key items and the choices of the story. The greens for the chocobos go too.
+- You keep dresspheres, garment grids, abilities, gil, items, accessories and the completion percentage.
+- You lose levels, key items and the choices of the story. The greens for the chocobos go too.
 - Key items stay if an ability you have learned needs them.
 
 This follows what guides say about the game's own New Game Plus.
@@ -59,7 +59,7 @@ Point at a line to see how the editor knows.
 # Characters
 
 - **Level** and **Experience** go together. Change one and the other follows, and so do the stats.
-- A stat is **level + gear + bonus**. Level and dressphere give the first part, accessories and garment grid the second. You can only edit the bonus, which is 0 in a normal game.
+- A stat is level, gear and bonus together. Level and dressphere give the first part, accessories and garment grid the second. You can only edit the bonus, which is 0 in a normal game.
 - **Accessories** come out of the party's bag, and what they replace goes back there.
 - **Party order** only swaps places, because the party is always the same three.
 - **Everyone** changes all three at once: level 99, full HP and MP, or every ability of the dresspheres you have.
@@ -73,6 +73,8 @@ Point at a line to see how the editor knows.
 
 # Dresspheres
 
+A **dressphere** is what a character wears to fight in a certain way, such as Gunner or Thief, with its own stats and abilities. A **garment grid** holds the dresspheres that she can change between in a fight.
+
 - The numbers say how many of each dressphere you own, and the checkboxes which garment grids.
 - Click a name to see that dressphere or grid in the **Garment Grid** window.
 
@@ -82,6 +84,7 @@ A window with two pages. **Garment Grid…** at the right of the tabs opens it.
 
 ## Garment grids
 
+- A grid can have **gates** between its places. Passing one by changing dresspheres gives a bonus for the fight.
 - Pick a grid to see its places, and pick a dressphere for each. A grid can't have the same one twice.
 - **Worn by** puts the grid on a character. The first dressphere there that they can wear becomes theirs.
 - The editor also moves the place where each character stands on the grid, so that it fits.
@@ -97,6 +100,7 @@ A window with two pages. **Garment Grid…** at the right of the tabs opens it.
 - Pick a page on the left. The search box looks through that page only.
 - **Scenes** has those that count towards completion. Ticking a scene changes the percentage at once.
 - **Story paths** has the choices that decide how each place ends, and the last chapter for each.
+- **Monsters** keeps what the party has met and defeated. In **Oversoul**, a monster is stronger and fights in another way.
 - **Side content** lists what can be missed. **Goals** has the counts that give a prize.
 - **Chests**: marking one as opened doesn't give you what is in it.
 - Texts that would give the story away are hidden until you tick **Show spoilers**.
@@ -111,7 +115,7 @@ Moves the save to one of 152 points of the story, forward or back. They come fro
 
 ## Auto-Build
 
-If the party is behind, **Auto-Build** catches it up to what the developers had at that point. **It never takes anything away.**
+If the party is behind, **Auto-Build** catches it up to what the developers had at that point. It never takes anything away.
 
 - It raises levels, ability points, gil and healing items.
 - It adds dresspheres and garment grids that you would have by then, and puts accessories in empty slots.

@@ -193,7 +193,7 @@ fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
 fn creature(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let slot = st.slot;
     if !creatures::taken(save, slot) {
-        ui.label(RichText::new("Nobody is here").heading().color(widgets::HEADING));
+        ui.label(crate::widgets::heading("Nobody is here"));
         ui.label("Catch a creature in the game, or use Add a creature… on the left.");
         return Ok(());
     }
@@ -356,7 +356,7 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("TOTAL AND ADDED").small().color(MUTED));
-        let text = "Total: what level, equipment and the added part give together.\n\nAdded: what a stat has gained for good. In \
+        let text = "**Total** is what level, equipment and the added part give together.\n\n**Added** is what a stat has gained for good. In \
                     the game that comes from feeding.";
         widgets::hint(ui, text);
     });

@@ -1,14 +1,14 @@
 //! The Help window: how the editor behaves, one topic per tab or window, from `help.md`. It shows the few kinds of
 //! Markdown that the file uses: headings, bullets, **bold** and `code`.
 
+use crate::palette;
 use crate::pop_out::Look;
-use crate::widgets::{self, HEADING, NORMAL};
+use crate::widgets::{self, NORMAL};
 use crate::App;
 use eframe::egui::text::{LayoutJob, TextFormat};
-use eframe::egui::{self, Color32, FontId, RichText, Ui};
+use eframe::egui::{self, FontFamily, FontId, Ui};
 
 const LOOK: Look = Look { id: "help", title: "FFX-2 Save Editor Help", size: [760.0, 540.0], min: [480.0, 300.0] };
-const TEXT: Color32 = Color32::from_gray(200);
 
 #[derive(Default)]
 pub struct State {
@@ -54,7 +54,7 @@ pub fn show(ui: &mut Ui, st: &mut State) {
     });
     egui::CentralPanel::default().show(ui, |ui| {
         let Some((title, text)) = topics().nth(st.topic) else { return };
-        ui.label(RichText::new(title).heading().color(HEADING));
+        ui.label(crate::widgets::heading(title));
         // One scroll position for each topic, so a new one starts at its top.
         egui::ScrollArea::vertical().id_salt(st.topic).auto_shrink([false; 2]).show(ui, |ui| {
             ui.set_max_width(ui.available_width() - 12.0);
@@ -107,7 +107,7 @@ fn plain_links(text: &str) -> String {
 fn draw(ui: &mut Ui, line: &str) {
     if let Some(heading) = line.strip_prefix("## ").or(line.strip_prefix("### ")) {
         ui.add_space(8.0);
-        ui.label(RichText::new(heading).strong().color(HEADING));
+        ui.label(widgets::subheading(heading));
     } else if let Some(point) = line.strip_prefix("- ") {
         ui.horizontal_top(|ui| {
             // The same height for short points and wrapped ones.
@@ -122,13 +122,19 @@ fn draw(ui: &mut Ui, line: &str) {
 }
 
 /// Text with its **bold** and `code` parts.
-fn styled(text: &str) -> LayoutJob {
+pub fn styled(text: &str) -> LayoutJob {
     let mut job = LayoutJob::default();
     let (body, code) = (FontId::proportional(NORMAL), FontId::monospace(NORMAL));
+    let bold = FontId::new(NORMAL, FontFamily::Name(widgets::BOLD.into()));
     for (i, part) in text.split("**").enumerate() {
-        let color = if i % 2 == 1 { Color32::WHITE } else { TEXT };
+        let is_bold = i % 2 == 1;
+        let color = if is_bold { palette::TEXT } else { palette::SUBTEXT1 };
         for (j, piece) in part.split('`').enumerate() {
-            let font = if j % 2 == 1 { &code } else { &body };
+            let font = match (j % 2 == 1, is_bold) {
+                (true, _) => &code,
+                (_, true) => &bold,
+                _ => &body,
+            };
             job.append(piece, 0.0, TextFormat::simple(font.clone(), color));
         }
     }
@@ -148,6 +154,10 @@ mod tests {
             for line in text.lines() {
                 assert!(!line.starts_with("###") && !line.starts_with(' ') && !line.contains("]("), "{line}");
                 assert_eq!(line.matches("**").count() % 2, 0, "{line}");
+                // Bold is for names and terms, never for sentences.
+                for bold in line.split("**").skip(1).step_by(2) {
+                    assert!(!bold.ends_with('.') && bold.split(' ').count() <= 4, "{bold}");
+                }
                 assert_eq!(line.matches('`').count() % 2, 0, "{line}");
             }
         }
@@ -163,8 +173,8 @@ mod tests {
     }
 
     #[test]
-    fn bold_marks_are_not_shown() {
+    fn bold_marks_become_the_bold_font() {
         assert_eq!(styled("a **b** `c`").text, "a b c");
-        assert_eq!(styled("a **b** `c`").sections[1].format.color, Color32::WHITE);
+        assert_eq!(styled("a **b** `c`").sections[1].format.font_id.family, FontFamily::Name(widgets::BOLD.into()));
     }
 }
