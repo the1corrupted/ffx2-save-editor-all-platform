@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText};
 use ffx2se_core::format::{Platform, SaveFile};
 use ffx2se_core::new_save;
 use ffx2se_core::save::CrcStatus;
+use ffx2se_core::saves_folder;
 use std::path::{Path, PathBuf};
 
 /// How many yellow warnings the question before saving names.
@@ -63,11 +64,19 @@ impl App {
                 self.history = History::new(&file.save);
                 self.accepted.clear();
                 self.chapters.new_save();
-                self.session = Some(Session { path: p.to_path_buf(), saved: file.save.clone(), file });
+                let is_autosave = self.is_autosave(p);
+                self.session = Some(Session { path: p.to_path_buf(), is_autosave, saved: file.save.clone(), file });
+                if is_autosave {
+                    self.ask = Some(Ask::Autosave);
+                }
                 self.status.clear();
             }
             Err(e) => self.status = format!("Could not open {}: {e}", p.display()),
         }
+    }
+
+    fn is_autosave(&self, path: &Path) -> bool {
+        saves_folder::is_autosave(path, &self.saves_folders)
     }
 
     /// Read the open file again, dropping unsaved edits. That is a step to undo like any other.
@@ -141,14 +150,27 @@ impl App {
 
     fn pick_and_write(&mut self) {
         let Some(s) = self.session.as_ref() else { return };
-        let name = new_save::next_name(&s.path);
+        let Some(name) = new_save::next_name(&s.path) else {
+            self.ask = Some(Ask::Full);
+            return;
+        };
         if let Some(p) = widgets::file_dialog("Save As", s.path.parent()).set_file_name(name).save_file() {
-            self.write_to(p);
+            self.save_as_to(p);
+        }
+    }
+
+    /// Save to a file that the user picked.
+    fn save_as_to(&mut self, path: PathBuf) {
+        if self.is_autosave(&path) {
+            self.ask = Some(Ask::OntoAutosave(path, None));
+        } else {
+            self.write_to(path);
         }
     }
 
     fn write_to(&mut self, path: PathBuf) {
         self.record_now();
+        let is_autosave = self.is_autosave(&path);
         let Some(s) = self.session.as_mut() else { return };
         match s.file.write(&path) {
             Ok(bak) => {
@@ -157,37 +179,48 @@ impl App {
                 self.history.saved(&s.saved);
                 let kept = bak.map_or(String::new(), |b| format!(". The original is kept as {}", b.display()));
                 self.status = format!("Saved {}{kept}", path.display());
-                s.path = path;
+                (s.path, s.is_autosave) = (path, is_autosave);
             }
             Err(e) => self.status = format!("Not saved: {e}"),
         }
     }
 
     fn pick_and_export(&mut self, to: Platform) {
-        let Some(s) = self.session.as_ref() else { return };
+        if self.session.is_none() {
+            return;
+        }
         let name = match to {
             Platform::Pc => "ffx2_001",
             Platform::Switch => "ffx2_main_001",
         };
         let title = format!("Export for {}", to.name());
         if let Some(p) = widgets::file_dialog(title, None).set_file_name(name).save_file() {
-            self.status = match s.file.convert(to).write(&p) {
-                Ok(_) => format!("Exported {}", p.display()),
-                Err(e) => format!("Not exported: {e}"),
-            };
+            if self.is_autosave(&p) {
+                self.ask = Some(Ask::OntoAutosave(p, Some(to)));
+            } else {
+                self.export_to(&p, to);
+            }
         }
+    }
+
+    fn export_to(&mut self, path: &Path, to: Platform) {
+        let Some(s) = self.session.as_ref() else { return };
+        self.status = match s.file.convert(to).write(path) {
+            Ok(_) => format!("Exported {}", path.display()),
+            Err(e) => format!("Not exported: {e}"),
+        };
     }
 
     /// What the window shows while no save is open.
     pub fn first_screen(&mut self, ui: &mut egui::Ui) {
         const GAP: f32 = 16.0;
         let button = egui::vec2(260.0, 32.0);
-        let buttons = if self.saves_folder.is_some() { 2.0 } else { 1.0 };
+        let buttons = if !self.saves_folders.is_empty() { 2.0 } else { 1.0 };
         let high = widgets::BIG + buttons * (GAP + button.y);
         ui.add_space(((ui.available_height() - high) / 2.0).max(0.0));
         ui.vertical_centered(|ui| {
             ui.label(RichText::new(welcome(takes_drops())).heading().color(MUTED));
-            if let Some(folder) = self.saves_folder.clone() {
+            if let Some(folder) = self.saves_folders.first().cloned() {
                 ui.add_space(GAP);
                 let b = egui::Button::new("Open detected saves folder").min_size(button);
                 if ui.add(b).on_hover_text(folder.display().to_string()).clicked() {
@@ -209,7 +242,7 @@ impl App {
         if ui.button("New Game+…").on_hover_text(PLUS_TIP).clicked() {
             ui.close();
             let open = self.session.as_ref().and_then(|s| s.path.parent().map(Path::to_path_buf));
-            let folder = open.or(self.saves_folder.clone());
+            let folder = open.or(self.saves_folders.first().cloned());
             if let Some(p) = widgets::file_dialog("New Game+ from which save?", folder.as_deref()).pick_file() {
                 self.ask = Some(Ask::Plus(p));
             }
@@ -241,7 +274,7 @@ impl App {
                 return;
             }
         };
-        let folder = self.saves_folder.clone().filter(|_| file.platform() == Platform::Pc);
+        let folder = self.saves_folders.first().cloned().filter(|_| file.platform() == Platform::Pc);
         let path = match &folder {
             Some(folder) => match new_save::free_name(folder) {
                 Some(name) => folder.join(name),
@@ -278,6 +311,8 @@ impl App {
             Some(Ask::Write(what)) => self.ask_about_risks(ctx, what),
             Some(Ask::Changed(what)) => self.ask_about_change(ctx, what),
             Some(Ask::Plus(from)) => self.ask_about_plus(ctx, from),
+            Some(Ask::Autosave) => self.warn_of_autosave(ctx),
+            Some(Ask::OntoAutosave(path, export)) => self.ask_about_autosave(ctx, path, export),
             Some(Ask::Full) => self.say_full(ctx),
             None => {}
         }
@@ -295,6 +330,58 @@ impl App {
                 if ui.button("Make it").clicked() {
                     self.ask = None;
                     self.request_new(Leave::Plus(from.clone()));
+                }
+                if ui.button("Cancel").clicked() {
+                    self.ask = None;
+                }
+            });
+        });
+    }
+
+    /// Once for each time that the autosave is opened. The grey warning stays after that.
+    fn warn_of_autosave(&mut self, ctx: &egui::Context) {
+        if self.session.as_ref().is_none_or(|s| !s.is_autosave) {
+            self.ask = None;
+            return;
+        }
+        widgets::dialog(ctx, "This is the game's autosave", |ui| {
+            ui.set_max_width(460.0);
+            ui.label(
+                "The game writes this file by itself, so it can overwrite what you change here. Save it under another name to \
+                 keep your changes.",
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Save As…").clicked() {
+                    // This stays open if no file is picked.
+                    self.save_as();
+                }
+                if ui.button("Keep Editing Anyway").clicked() {
+                    self.ask = None;
+                }
+            });
+        });
+    }
+
+    fn ask_about_autosave(&mut self, ctx: &egui::Context, path: PathBuf, export: Option<Platform>) {
+        widgets::dialog(ctx, "That is the game's autosave", |ui| {
+            ui.set_max_width(460.0);
+            ui.label("This replaces the game's autosave, and the game can overwrite it again at any time.");
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Pick Another Name…").clicked() {
+                    self.ask = None;
+                    match export {
+                        Some(to) => self.pick_and_export(to),
+                        None => self.pick_and_write(),
+                    }
+                }
+                if ui.button("Replace the Autosave").clicked() {
+                    self.ask = None;
+                    match export {
+                        Some(to) => self.export_to(&path, to),
+                        None => self.write_to(path.clone()),
+                    }
                 }
                 if ui.button("Cancel").clicked() {
                     self.ask = None;
@@ -433,5 +520,15 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    /// Save As, with what the file dialog would return.
+    pub fn save_as_to(app: &mut App, path: &Path) {
+        app.save_as_to(path.to_path_buf());
     }
 }

@@ -135,7 +135,8 @@ file, or drawing it, never changes a value.
 
 `checks.rs` compares a save with the limits in the list and with the rules in [Limits](#limits). Yellow is for what
 contradicts something the game relies on, and makes Save ask first. Grey is for what a normal game doesn't have. Every warning
-says how the editor knows, and a Fix is offered where one is safe. A feature isn't finished until its warnings, its flags and
+says how the editor knows, and a Fix is offered where one is safe. `checks/side_games.rs` has creatures, blitzball and the minigames.
+A new `Place` opens the page or window where the value is. A feature isn't finished until its warnings, its flags and
 its Help are too.
 
 ### Unsaved changes and comparing
@@ -214,6 +215,10 @@ All numbers are little-endian. Offsets count from the start of the save data.
 
 `saves_folder.rs` looks in the Documents folder, also where OneDrive has taken it over. On Linux it looks in Proton's folder
 for app 359870 in each Steam library. Saves are named `ffx2_` and three digits, and `ffx2_000` is the game's autosave.
+
+**The autosave:** `saves_folder::is_autosave` takes a file for it only if it is called `ffx2_000` and is in one of the folders
+found. A copy elsewhere is a save like any other. Nothing inside the file tells an autosave from a manual save. Opening it shows a
+pop-up once, a grey warning stays, and no new file is ever given the number 000.
 
 ### Platforms
 
@@ -471,20 +476,28 @@ gives the same values there as their 152 saves, byte for byte, except for what b
 
 That the game plays on well from a save moved like this is untested.
 
+A save from before the first point, such as the first autosave (story progress 554), counts as being at the first one. A finished
+save is at none.
+
 ### A new save
 
 `new_save.rs` puts a save together at the first place where the game lets you save. It starts from zeros and sets each known
-value. A test compares it with a real early Steam save. Against the developers' first save, these bytes still differ and
-nobody knows why:
+value. Tests compare it with the two real early saves in the repository. These values have no explanation, or only a guess. New
+saves have what all real saves from the same save sphere have:
 
-| Offset | New | Developers' |
+| Offset | Value | What it may be |
 |---|---|---|
-| 0x04 | 1, as on Steam | 0 |
-| 0xF8 | 0 | 0x04 |
-| 0x15C, 0x164 | 0 | 0xB6, 0x0C. Leads say it is about skipping scenes |
-| 0x168 | 0 | 0x0C. A lead says it is about light |
-| 0x1198 | 0 | 1 |
-| 0x7870 to 0x7872 | 0, as in English saves | 0x7C 0x02 0x40 |
-| 0x89B8, 0x8A38, 0x8AB8, 0x8B38 | 0 | deaths of characters the party never has: 0x0D, 0x0D, 0x08, 0x08 |
+| 0x04 | 1, and 0 in the developers' save | |
+| 0x28 | 1 | |
+| 0x2A | the room, as at 0x40 | |
+| 0xDC, 0xE0, 0xE4 | 6.01, -2.25, 191.06 | where the party stands. Real saves are within a few steps of it |
+| 0xE8 | 0xFFFFFFFF | |
+| 0xF8 | 4 | the entrance or save sphere used last. It is 0, 1 and 11 elsewhere |
+| 0x15C, 0x164 | 182, the room, and 12 | the last skipped scene |
+| 0x168 | 12 | light. Real saves have 0, 12 and 19 here |
+| 0x25F bit 2 | off | a flag of the opening, which only the developers' save has on |
+| 0x1198 | 1 | the number of playthroughs |
+| 0x7870 to 0x7872 | 0, and 0x7C 0x02 0x40 in the developers' save | it may go with the language |
+| 0x89B8, 0x8A38, 0x8AB8, 0x8B38 | 13, 13, 8, 8 | deaths of characters the party never has. They grow with the battles |
 
-The names of the characters differ too, because that save is Japanese.
+The names of the characters in the developers' save are Japanese.

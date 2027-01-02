@@ -67,6 +67,8 @@ impl Tab {
 /// The open save file.
 struct Session {
     path: PathBuf,
+    /// The path is the game's own autosave.
+    is_autosave: bool,
     file: SaveFile,
     /// The save as it is on disk.
     saved: Save,
@@ -108,6 +110,10 @@ enum Ask {
     Write(Write),
     /// This would replace a file that another program has changed since.
     Changed(Write),
+    /// The open file is the game's autosave.
+    Autosave,
+    /// This would write into the game's autosave, to save there or to export.
+    OntoAutosave(PathBuf, Option<Platform>),
     /// Make a New Game+ from this save? It says what goes.
     Plus(PathBuf),
     /// There is no number left for a new save.
@@ -118,8 +124,9 @@ enum Ask {
 #[derive(Default)]
 struct App {
     session: Option<Session>,
-    /// The game's saves folder, if it was found when the app started. The first screen has a shortcut to it.
-    saves_folder: Option<PathBuf>,
+    /// The game's saves folders that were found when the app started, the one with the latest save first. The first screen has a
+    /// shortcut to that one.
+    saves_folders: Vec<PathBuf>,
     tab: Option<Tab>,
     status: String,
     ask: Option<Ask>,
@@ -153,7 +160,7 @@ struct App {
 impl App {
     fn new(cc: &eframe::CreationContext, arg: Option<String>) -> Self {
         startup::style(&cc.egui_ctx);
-        let mut a = App { saves_folder: ffx2se_core::saves_folder::find(), ..Default::default() };
+        let mut a = App { saves_folders: ffx2se_core::saves_folder::all(), ..Default::default() };
         if let Some(p) = arg {
             a.open(Path::new(&p));
         }
@@ -469,7 +476,7 @@ mod tests {
     fn a_new_save_goes_beside_the_others_and_opens() {
         let folder = Folder::new("new", SWITCH);
         std::fs::write(folder.0.join("ffx2_001"), PC).unwrap();
-        let mut app = App { saves_folder: Some(folder.0.clone()), ..App::default() };
+        let mut app = App { saves_folders: vec![folder.0.clone()], ..App::default() };
         app.request_new(Leave::New);
         assert_eq!(app.session.as_ref().unwrap().path, folder.0.join("ffx2_002"), "{}", app.status);
         assert!(!app.unsaved() && app.risks().is_empty());
@@ -1125,5 +1132,85 @@ mod tests {
         assert!(!app.unsaved() && texts(&mut app, &ctx).contains("takes everything out of Items"));
         click_text(&mut app, &ctx, "Cancel");
         assert!(!app.unsaved() && !texts(&mut app, &ctx).contains("Are you sure?"));
+    }
+
+    /// The autosave: one pop-up for each time it is opened, and a grey warning while it is open.
+    #[test]
+    fn the_autosave_asks_to_be_saved_elsewhere() {
+        let folder = Folder::new("autosave", SWITCH);
+        let other = Folder::new("autosave-copy", SWITCH);
+        let auto = folder.save().with_file_name("ffx2_000");
+        let copy = other.save().with_file_name("ffx2_000");
+        for path in [&auto, &copy] {
+            std::fs::write(path, PC).unwrap();
+        }
+        let saves = auto.parent().unwrap().to_path_buf();
+        let mut app = App { saves_folders: vec![other.save().join("gone"), saves.clone()], ..Default::default() };
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        let warned = |app: &mut App| app.warning_list().iter().any(|w| w.text.contains("autosave"));
+
+        app.open(&copy);
+        assert!(app.ask.is_none() && !warned(&mut app), "a copy elsewhere is a save like any other");
+        app.open(&folder.save());
+        assert!(app.ask.is_none() && !warned(&mut app));
+
+        app.open(&auto);
+        assert_eq!(app.ask, Some(Ask::Autosave));
+        assert!(warned(&mut app) && app.risks().is_empty(), "it never stops a save");
+        click_text(&mut app, &ctx, "Keep Editing Anyway");
+        assert!(app.ask.is_none() && warned(&mut app));
+        set_gil(&mut app, 5);
+        app.save();
+        assert!(app.ask.is_none() && !app.unsaved(), "{:?}", app.ask);
+        app.revert();
+        assert!(app.ask.is_none(), "only when it is opened");
+
+        // Under another name the warning is gone, and back onto the autosave asks first.
+        files::tests::save_as_to(&mut app, &saves.join("ffx2_005"));
+        assert!(!warned(&mut app) && app.status.starts_with("Saved"));
+        set_gil(&mut app, 6);
+        files::tests::save_as_to(&mut app, &auto);
+        assert!(matches!(app.ask, Some(Ask::OntoAutosave(..))) && app.unsaved());
+        click_text(&mut app, &ctx, "Cancel");
+        assert!(app.ask.is_none() && app.unsaved() && !warned(&mut app));
+        files::tests::save_as_to(&mut app, &auto);
+        click_text(&mut app, &ctx, "Replace the Autosave");
+        assert!(app.ask.is_none() && !app.unsaved() && warned(&mut app));
+    }
+
+    #[test]
+    fn a_warning_shows_the_place_it_is_about() {
+        let folder = Folder::new("warn-open", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        // A coin without its number and price.
+        app.session.as_mut().unwrap().file.save.set(0x1080, &[3]).unwrap();
+        click_text(&mut app, &ctx, "⚠ 1 ⏷");
+        click_text(&mut app, &ctx, "1 coin of Sphere Break can't be as the save has them");
+        assert!(app.tab() == Tab::Items && texts(&mut app, &ctx).contains("Coin 64"));
+
+        app.session.as_mut().unwrap().file.save.set(0x1080, &[0]).unwrap();
+        blitzball_window::tests::start(&mut app.session.as_mut().unwrap().file.save);
+        app.session.as_mut().unwrap().file.save.set(0x1F8C, &[5]).unwrap();
+        click_text(&mut app, &ctx, "⚠ 1 ⏷");
+        click_text(&mut app, &ctx, "Blitzball: the scout level or the command points don't go with the wins");
+        draw(&mut app, &ctx, vec![]);
+        assert!(app.blitzball.open);
+    }
+
+    #[test]
+    fn chapter_skip_knows_a_save_from_before_the_first_point() {
+        let folder = Folder::new("early", SWITCH);
+        let mut app = App::default();
+        app.open(&folder.save());
+        set(&mut app, "story_progress", 554);
+        app.chapters.open = true;
+        let ctx = egui::Context::default();
+        startup::style(&ctx);
+        draw(&mut app, &ctx, vec![]);
+        assert!(texts(&mut app, &ctx).contains("from before the first save sphere"));
     }
 }

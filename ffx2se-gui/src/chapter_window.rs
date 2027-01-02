@@ -64,7 +64,7 @@ impl State {
 
 impl App {
     pub fn chapter_window(&mut self, ctx: &egui::Context) {
-        let waiting = |app: &App| app.session.as_ref().map_or(0, |s| usize::from(here(&s.saved) != here(&s.file.save)));
+        let waiting = |app: &App| app.session.as_ref().map_or(0, |s| usize::from(at(&s.saved) != at(&s.file.save)));
         self.save_window(ctx, Window::Chapters, &LOOK, waiting, |app, ui| {
             let ui = &mut app.raw_bytes(ui, &raw::progress());
             let Some(s) = app.session.as_mut() else { return Ok(()) };
@@ -75,6 +75,11 @@ impl App {
             Ok(())
         });
     }
+}
+
+/// Where the save is, to tell whether it moved.
+fn at(save: &Save) -> (Option<usize>, bool) {
+    (here(save), points::is_before_first(save))
 }
 
 fn here(save: &Save) -> Option<usize> {
@@ -107,8 +112,11 @@ fn skip(save: &mut Save, point: &Point, build: bool) -> Result<Added, String> {
 }
 
 pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
-    let here = here(save);
+    let (here, early) = at(save);
     ui.horizontal(|ui| match here.map(|i| &points::all()[i]) {
+        Some(_) if early => {
+            ui.label("This save is from before the first save sphere.");
+        }
         Some(p) => {
             ui.label("This save is at:");
             ui.colored_label(OK, format!("{}, {}, {}", p.number, chapter(p), place(p, st.spoilers))).on_hover_text(
@@ -116,7 +124,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             );
         }
         None => {
-            ui.label("This save has finished the story, or is before its first point.");
+            ui.label("This save has finished the story.");
         }
     });
     ui.add_space(4.0);
@@ -174,7 +182,7 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
             }
         });
     });
-    egui::CentralPanel::default().show(ui, |ui| list(ui, st, here));
+    egui::CentralPanel::default().show(ui, |ui| list(ui, st, here.filter(|_| !early)));
     result
 }
 

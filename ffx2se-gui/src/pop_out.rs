@@ -49,7 +49,9 @@ impl Window {
 /// What to show when a window is asked for.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Open {
+    /// Or close it, if it is open.
     Window(Window),
+    Show(Window),
     /// A garment grid, by its number.
     Grid(usize),
     /// The abilities of a character's dressphere.
@@ -60,6 +62,10 @@ pub enum Open {
 pub fn open(ctx: &egui::Context, what: Open) {
     ctx.data_mut(|d| d.insert_temp(request_id(), Some(what)));
     ctx.request_repaint();
+}
+
+pub fn show(ctx: &egui::Context, window: Window) {
+    open(ctx, Open::Show(window));
 }
 
 fn request_id() -> egui::Id {
@@ -76,7 +82,7 @@ pub fn button(ui: &mut Ui, window: Window, text: &str) {
 /// The name of a window inside a sentence. A click opens it.
 pub fn link(ui: &mut Ui, window: Window) {
     if ui.link(window.name()).on_hover_text(window.tip()).clicked() {
-        open(ui.ctx(), Open::Window(window));
+        show(ui.ctx(), window);
     }
 }
 
@@ -94,11 +100,11 @@ impl App {
         let asked = ctx.data_mut(|d| d.remove_temp::<Option<Open>>(request_id()).flatten());
         let Some(asked) = asked.filter(|_| self.session.is_some()) else { return };
         let window = match asked {
-            Open::Window(w) => w,
+            Open::Window(w) | Open::Show(w) => w,
             Open::Grid(_) | Open::Sphere(..) => Window::Grids,
         };
         match asked {
-            Open::Window(_) => {}
+            Open::Window(_) | Open::Show(_) => {}
             Open::Grid(g) => self.grids.show_grid(g),
             Open::Sphere(who, s) => self.grids.show_sphere(who, s),
         }

@@ -31,7 +31,12 @@ const NONE: u16 = 0xFF;
 /// Nobody, in the order in which the characters stand.
 const NOBODY: u8 = 0xFF;
 const SPECIES_NUMBERS: u16 = 0x1000;
-const BREAK_HP_LIMIT: u16 = 0x800B;
+/// Break HP Limit, and Total Limit Break.
+const BREAK_HP: [u16; 2] = [0x800B, 0x80A1];
+/// What a garment grid adds to Strength, Defense, Magic and Magic Defense of a creature, though not of the girls. The first is
+/// also what a creature without one has, and comes from the developers' saves. Abominable is from a player's. Guides say that
+/// others add something too, but not which.
+const GRID_EXTRA: [(u16, i64); 2] = [(0, 5), (61, 20)];
 /// What the game's tables say about an affinity, times this, is in the save.
 const AFFINITY: u16 = 16;
 
@@ -143,7 +148,8 @@ fn totals(save: &Save, slot: usize) -> Option<[u32; 10]> {
     let dressed = DRESSED.get(usize::from(c.dressphere.get()).checked_sub(0x5000)?)?.map(i64::from);
     let gear = stats::gear_of(c);
     let bonuses = stats::bonuses(c);
-    let most_hp = if knows(save, slot, BREAK_HP_LIMIT) { 99_999 } else { stats::hp_limit(c) };
+    let most_hp = if BREAK_HP.iter().any(|&id| knows(save, slot, id)) { 99_999 } else { stats::hp_limit(c) };
+    let grid = GRID_EXTRA.iter().find(|g| g.0 == c.garment_grid.get()).map_or(0, |g| g.1);
     Some(std::array::from_fn(|i| {
         let worn: i64 = gear.iter().map(|g| i64::from(g.adds[i])).sum();
         let own = base[i] + i64::from(bonuses[i]);
@@ -151,9 +157,7 @@ fn totals(save: &Save, slot: usize) -> Option<[u32; 10]> {
             let own = own + own * dressed[i] / 100;
             (own + own * worn / 100, [most_hp, 999][i])
         } else {
-            // Without a garment grid, creatures have 5 more of the stats for attack and defense.
-            let plain = if i < 6 && c.garment_grid.get() == 0 { 5 } else { 0 };
-            (own + dressed[i] + worn + plain, 255)
+            (own + dressed[i] + worn + if i < 6 { grid } else { 0 }, 255)
         };
         sum.clamp(1, most) as u32
     }))
@@ -162,6 +166,36 @@ fn totals(save: &Save, slot: usize) -> Option<[u32; 10]> {
 /// Whether the stats are what the game would work out.
 pub fn agrees(save: &Save, slot: usize) -> bool {
     totals(save, slot) == Some(stats::stored(record(save, slot)))
+}
+
+/// Whether it is known what its garment grid adds to its stats.
+pub fn grid_is_known(save: &Save, slot: usize) -> bool {
+    GRID_EXTRA.iter().any(|g| g.0 == record(save, slot).garment_grid.get())
+}
+
+/// Whether the experience belongs to the level, which the game has from 1 to 99.
+pub fn level_agrees(save: &Save, slot: usize) -> bool {
+    let Some(s) = species(save, slot) else { return true };
+    let (level, (now, _)) = (level(save, slot), experience(save, slot));
+    (1..=MAX_LEVEL).contains(&level) && now >= s.begin(level) && (level == MAX_LEVEL || now < s.begin(level + 1))
+}
+
+/// Store the stats that the game would work out. HP and MP stay within them.
+pub fn recalculate(save: &mut Save, slot: usize) -> Result<(), String> {
+    let new = totals(save, slot).ok_or("its stats are unknown")?;
+    let c = record_mut(save, slot);
+    stats::store(c, new);
+    c.hp.set(c.hp.get().min(new[0]));
+    c.mp.set(c.mp.get().min(new[1]));
+    Ok(())
+}
+
+/// The chosen abilities that it doesn't know: whether it is an auto-ability, and its place.
+pub fn unknown_choices(save: &Save, slot: usize) -> impl Iterator<Item = (bool, usize)> + '_ {
+    [false, true].into_iter().flat_map(move |automatic| {
+        let all = chosen(save, slot, automatic).into_iter().enumerate();
+        all.filter(move |(_, id)| id.is_some_and(|id| !knows(save, slot, id))).map(move |(i, _)| (automatic, i))
+    })
 }
 
 /// Change something that the stats depend on. They follow if they were right before, and full HP or MP stay full.

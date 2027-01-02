@@ -218,6 +218,11 @@ fn made_of(wins: u16) -> (u8, u32) {
     (scout, (80 + 20 * level).min(99_999))
 }
 
+/// Whether the scout level and the command points are what the game makes of the wins.
+pub fn wins_agree(save: &Save) -> bool {
+    made_of(wins(save)) == (scout_level(save), most_points(save)) && points(save) <= most_points(save)
+}
+
 /// Set the wins, with all that the game goes by them. At a higher scout level, better players can be found.
 pub fn set_wins(save: &mut Save, wins: u16) -> Result<(), String> {
     check_set_up(save)?;

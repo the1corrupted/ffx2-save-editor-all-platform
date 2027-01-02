@@ -3,7 +3,7 @@
 
 use crate::bestiary::{self, Known};
 use crate::copying::What;
-use crate::fields::{self, Kind, Value, CHARACTERS};
+use crate::fields::{self, Value, CHARACTERS};
 use crate::inventory::{self, Bag, ACCESSORIES, ITEMS};
 use crate::layout::{self, span, Character};
 use crate::save::{Save, SAVE_LEN};
@@ -176,7 +176,7 @@ impl Diff<'_> {
             let size = f.kind.size();
             self.see(f.offset..f.offset + size);
             if let Some(copy) = f.header_copy {
-                self.copy(copy, f.offset, if f.kind == Kind::U16 { 1 } else { size })?;
+                self.copy(copy, f.offset, f.copied())?;
             }
             if self.old.get(f.offset, size)? == self.new.get(f.offset, size)? {
                 continue;

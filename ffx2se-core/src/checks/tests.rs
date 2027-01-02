@@ -39,6 +39,27 @@ fn teach(s: &mut Save, sphere: usize) {
     abilities::set_points(s, 0, lesson.ability, 1).unwrap();
 }
 
+fn one_chocobo(s: &mut Save, then: fn(&mut Save)) {
+    if crate::chocobos::list(s).is_empty() {
+        crate::chocobos::add(s).unwrap();
+    }
+    then(s);
+}
+
+fn one_creature(s: &mut Save, then: fn(&mut crate::layout::Character)) {
+    let first = creatures::to_add().next().unwrap().id;
+    assert_eq!(creatures::add(s, first, 20), Ok(0));
+    then(&mut s.guests[12]);
+}
+
+/// Blitzball as it is after the first visit, as far as this needs it.
+fn team(s: &mut Save) {
+    s.blitzball_is_set_up = 1;
+    s.blitzball_team_sizes[5] = 1;
+    s.blitzball_teams[5][0] = 94;
+    blitzball::set_wins(s, 0).unwrap();
+}
+
 /// One edit each, with the level and the start of the text that it should give, and the only one of that level.
 #[test]
 fn each_edit_is_noticed_and_fixed() {
@@ -82,6 +103,22 @@ fn each_edit_is_noticed_and_fixed() {
             Review,
             "How Macalania",
         ),
+        (|s| s.coins[5] = 3, Review, "1 coin of Sphere Break"),
+        (|s| s.trap_pods = [20, 0, 21, 0, 0, 0, 0, 0], Review, "The trap pods"),
+        (|s| one_chocobo(s, |s| s.chocobo_natures[0] = 0), Review, "The ranch has 1 chocobo"),
+        (|s| one_chocobo(s, |s| s.chocobo_max_levels[0] = 0), Review, "The ranch has 1 chocobo"),
+        (|s| s.experiment_special.set(3), Review, "The Experiment's level in Special"),
+        (|s| one_creature(s, |c| c.experience.set(0)), Review, "Creature 1, Sallet: the experience"),
+        (|s| one_creature(s, |c| c.level = 120), Review, "Creature 1, Sallet: the experience"),
+        (|s| one_creature(s, |c| c.strength = 200), Review, "Creature 1, Sallet: the stats"),
+        (|s| one_creature(s, |c| c.hp.set(99_999)), Review, "Creature 1, Sallet: more HP"),
+        (
+            |s| (one_creature(s, |_| ()), s.creatures[0].automatic[2].set(0x8001)).0,
+            Review,
+            "Creature 1, Sallet: uses an",
+        ),
+        (|s| (team(s), s.blitzball_scout_level = 5).0, Review, "Blitzball: the scout level"),
+        (|s| (team(s), s.blitzball_players[94].attributes[0] = 255).0, Review, "Blitzball: "),
         (|s| s.shown_gil.set(1), Review, "The load screen"),
         (|s| s.shown_completion = 77, Review, "The load screen"),
         (|s| teach(s, 6), Review, "Yuna has points for 1 ability of dresspheres the party lacks"),

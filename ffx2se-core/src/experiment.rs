@@ -78,6 +78,11 @@ pub fn level(save: &Save, side: Side) -> u32 {
     }
 }
 
+/// The level that the assemblies give.
+pub fn earned(save: &Save, side: Side) -> u32 {
+    level_of(parts(save, side))
+}
+
 /// Make one side the same in `to`. Its level can be behind its assemblies.
 pub(crate) fn copy(from: &Save, to: &mut Save, side: Side) {
     set_parts(to, side, parts(from, side));

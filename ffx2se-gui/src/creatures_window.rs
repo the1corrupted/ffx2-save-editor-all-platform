@@ -27,6 +27,12 @@ impl Default for State {
     }
 }
 
+impl State {
+    pub fn show_slot(&mut self, slot: usize) {
+        self.slot = slot;
+    }
+}
+
 impl App {
     pub fn creatures_window(&mut self, ctx: &egui::Context) {
         let waiting = |app: &App| {

@@ -4,6 +4,7 @@
 //! What is wrong inside a save is worked out by `ffx2se_core::checks`, so a new check belongs there. Here are only those that
 //! need to know the file as it was opened.
 
+use crate::pop_out::{self, Window};
 use crate::widgets::{REVIEW, WARN};
 use crate::{App, Session, Tab};
 use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
@@ -25,6 +26,7 @@ pub enum Repair {
     Save(Fix),
     /// Go back to where the file has the party.
     Location,
+    SaveAs,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +56,18 @@ fn wrong_checksum(s: &Session) -> Option<Warning> {
         tip: "Saving writes a correct checksum, but doesn't repair anything else.".into(),
         place: None,
         fix: None,
+    })
+}
+
+/// The pop-up for this comes only once.
+fn autosave(s: &Session) -> Option<Warning> {
+    s.is_autosave.then(|| Warning {
+        level: Level::Review,
+        text: "This is the game's autosave, which the game can overwrite".into(),
+        tip: "The game writes ffx2_000 in its saves folder by itself. A copy under another name is safe from that."
+            .into(),
+        place: None,
+        fix: Some((Repair::SaveAs, "Save under another name, as Save As… does".into())),
     })
 }
 
@@ -96,6 +110,7 @@ impl App {
             self.checked = Some((save.clone(), checks::list(save)));
         }
         let mut out: Vec<_> = wrong_checksum(s).into_iter().collect();
+        out.extend(autosave(s));
         let mut failed = None;
         match moved(s) {
             Ok(w) => out.extend(w),
@@ -152,7 +167,7 @@ impl App {
             }
         });
         if let Some(place) = go {
-            self.go_to(place);
+            self.go_to(place, ui.ctx());
         }
         if let Some((repair, does)) = fix {
             self.fix(&repair, &does);
@@ -161,8 +176,13 @@ impl App {
 
     /// Run the button of one warning. `does` is what it says it does.
     pub fn fix(&mut self, repair: &Repair, does: &str) {
+        if *repair == Repair::SaveAs {
+            self.save_as();
+            return;
+        }
         let Some(s) = self.session.as_mut() else { return };
         let result = match repair {
+            Repair::SaveAs => Ok(()),
             Repair::Save(fix) => fix.apply(&mut s.file.save),
             Repair::Location => go_back(s),
         };
@@ -172,16 +192,33 @@ impl App {
         };
     }
 
-    fn go_to(&mut self, place: Place) {
+    fn go_to(&mut self, place: Place, ctx: &egui::Context) {
+        match place {
+            Place::Coins => self.items.show_coins(),
+            Place::Pods => self.items.show_pods(),
+            Place::Items => self.items.show_bag(),
+            Place::Minigames => self.misc.show_minigames(),
+            Place::Misc => self.misc.show_general(),
+            _ => {}
+        }
         self.tab = Some(match place {
             Place::Character(who) => {
                 self.character = who;
                 Tab::Characters
             }
-            Place::Items => Tab::Items,
+            Place::Creature(slot) => {
+                self.creatures.show_slot(slot);
+                pop_out::show(ctx, Window::Creatures);
+                return;
+            }
+            Place::Blitzball => {
+                pop_out::show(ctx, Window::Blitzball);
+                return;
+            }
+            Place::Items | Place::Coins | Place::Pods => Tab::Items,
             Place::Dresspheres => Tab::Dresspheres,
             Place::Story => Tab::Story,
-            Place::Misc => Tab::Misc,
+            Place::Misc | Place::Minigames => Tab::Misc,
         });
     }
 

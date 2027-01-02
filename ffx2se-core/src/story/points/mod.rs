@@ -117,6 +117,8 @@ impl Point {
         new.shown_chapter = self.chapter.max(1);
         new.spawn_point = self.spawn_point;
         new.last_spawn_point = self.last_spawn_point;
+        new.room_again.set(self.room);
+        (new.spawn_point_again, new.last_spawn_point_again) = (self.spawn_point, self.last_spawn_point);
         new.battle_scene_group = self.scene_group;
         new.save_place.set(self.place);
         new.shown_place.set(self.shown_place);
@@ -139,13 +141,20 @@ impl Point {
     }
 }
 
-/// The point that a save is at, or the closest one before it, as an index into `all`. None for a finished save.
+/// Whether the save is from before the first point, such as the autosave after the opening.
+pub fn is_before_first(save: &Save) -> bool {
+    how_far(save) < (POINTS[0].chapter, POINTS[0].progress)
+}
+
+/// The point that a save is at, or the closest one before it, as an index into `all`. One from before the first point counts as
+/// being at it. None for a finished save.
 pub fn closest(save: &Save) -> Option<usize> {
     let far = how_far(save);
     if far.1 == u16::MAX {
         return None;
     }
-    let reached = POINTS.iter().map(|p| (p.chapter, p.progress)).filter(|&p| p <= far).max()?;
+    let reached = POINTS.iter().map(|p| (p.chapter, p.progress)).filter(|&p| p <= far).max();
+    let reached = reached.unwrap_or((POINTS[0].chapter, POINTS[0].progress));
     let same = POINTS.iter().enumerate().filter(|(_, p)| (p.chapter, p.progress) == reached);
     // Of points that are alike, the first.
     same.rev().max_by_key(|(_, p)| p.likeness(save)).map(|(i, _)| i)
@@ -260,6 +269,30 @@ mod tests {
         }
         all()[end].apply(&mut s).unwrap();
         assert_eq!(moonflow.outcome(&s), Ok(chains::Outcome::Good));
+    }
+
+    #[test]
+    fn a_save_from_before_the_first_point_counts_as_at_it() {
+        let mut s = pc();
+        assert!(!is_before_first(&s));
+        s.story_progress.set(554);
+        assert!(is_before_first(&s) && closest(&s) == Some(0));
+        crate::inventory::ITEMS.clear(&mut s).unwrap();
+        assert!(!crate::supplies::lacking(&s).unwrap().is_empty(), "there is something to suggest");
+        all()[0].apply(&mut s).unwrap();
+        assert!(!is_before_first(&s) && closest(&s) == Some(0));
+        s.chapter = 5;
+        s.story_progress.set(0);
+        assert!(!is_before_first(&s), "a finished save isn't an early one");
+    }
+
+    #[test]
+    fn a_skip_sets_every_copy_of_the_place() {
+        let mut s = switch();
+        all()[2].apply(&mut s).unwrap();
+        assert_eq!((s.room_again.get(), s.spawn_point_again, s.last_spawn_point_again), (179, 4, 0));
+        fields::find("spawn_point").unwrap().write(&mut s, Value::Int(7)).unwrap();
+        assert_eq!((s.spawn_point, s.spawn_point_again), (7, 7));
     }
 
     #[test]

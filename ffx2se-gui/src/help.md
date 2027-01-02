@@ -17,6 +17,14 @@
 - **Save As** keeps your original as it is and suggests the next free number. After that you are editing the new file.
 - **Export** makes a copy for the other platform. The open file stays as it is.
 
+## The autosave
+
+`ffx2_000` in the game's saves folder is the **autosave**. The game writes it by itself, so it can overwrite what you change there.
+
+- When you open it, a pop-up offers **Save As…** to go on under another name, or **Keep Editing Anyway**.
+- A grey warning stays while it is open.
+- A copy of it in any other folder is a save like any other.
+
 ## Taking changes back
 
 - **Undo** and **Redo** are the two arrows at the top right, or Ctrl+Z and Ctrl+Y. One action is one step.

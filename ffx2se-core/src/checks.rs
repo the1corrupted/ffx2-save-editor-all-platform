@@ -7,11 +7,19 @@
 //! To add a check, write a function that adds its problems to the list, and call it in `list`. Limits of single numbers
 //! belong in the layout instead, as `valid` and `usual`: `numbers` checks them all.
 
+mod side_games;
+
 use crate::abilities::{self, Oddity};
+use crate::blitzball;
+use crate::chocobos::{self, Nature};
+use crate::coins;
+use crate::creatures;
+use crate::experiment;
 use crate::fields::{self, Field, CHARACTERS};
 use crate::garment_grids;
 use crate::inventory::{self, Bag, BagFault, ACCESSORIES, ITEMS};
 use crate::names::{self, DRESSPHERES, GARMENT_GRIDS, KEY_ITEMS};
+use crate::pods;
 use crate::received;
 use crate::save::Save;
 use crate::stats;
@@ -30,9 +38,16 @@ pub enum Level {
 pub enum Place {
     Character(usize),
     Items,
+    Coins,
+    Pods,
     Dresspheres,
     Story,
     Misc,
+    /// The ranch and the Experiment, on a page of Misc.
+    Minigames,
+    /// A window of its own.
+    Creature(usize),
+    Blitzball,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +97,16 @@ pub enum Fix {
     /// Record the result that the steps of this chain give.
     Result(&'static Chain),
     LoadScreen,
+    CreatureLevel(usize),
+    CreatureStats(usize),
+    CreatureHeal(usize),
+    CreatureChoices(usize),
+    BlitzballWins,
+    BlitzballLimits,
+    Coins,
+    Pods,
+    Ranch,
+    Experiment,
 }
 
 /// The first few names, and how many more there are.
@@ -126,8 +151,14 @@ pub fn list(save: &Save) -> Result<Vec<Problem>, String> {
     key_items(save, &mut out);
     story_state(save, &mut out)?;
     load_screen(save, &mut out)?;
+    side_games::check(save, &mut out);
     out.sort_by_key(|p| p.level);
     Ok(out)
+}
+
+/// What the load screen shows is before the room.
+fn offset_of_room() -> usize {
+    std::mem::offset_of!(crate::layout::SaveData, room_again)
 }
 
 /// The limits in the layout.
@@ -141,6 +172,10 @@ fn numbers(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
         };
         let place = match CHARACTERS.iter().position(|c| f.name.starts_with(&format!("{}_", c.to_lowercase()))) {
             Some(who) => Place::Character(who),
+            None if f.name.starts_with("trap_pod") => Place::Pods,
+            None if ["chocobo", "ranch", "experiment", "machina_parts"].iter().any(|n| f.name.starts_with(n)) => {
+                Place::Minigames
+            }
             None => Place::Misc,
         };
         let text =
@@ -482,7 +517,8 @@ fn story_state(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
 fn load_screen(save: &Save, out: &mut Vec<Problem>) -> Result<(), String> {
     let mut wrong = Vec::new();
     for f in fields::all() {
-        if !f.header_copy_agrees(save)? {
+        // The room and the spawn points have a copy too, but not for the load screen.
+        if f.header_copy.is_some_and(|at| at < offset_of_room()) && !f.header_copy_agrees(save)? {
             wrong.push(f.label());
         }
     }
@@ -583,6 +619,46 @@ impl Fix {
                     f.update_header_copy(save)?;
                 }
                 save.shown_completion = story::percent(save)?;
+            }
+            Fix::CreatureLevel(slot) => {
+                let level = creatures::level(save, slot).clamp(1, stats::MAX_LEVEL);
+                creatures::set_level(save, slot, level)?;
+                creatures::recalculate(save, slot)?;
+            }
+            Fix::CreatureStats(slot) => creatures::recalculate(save, slot)?,
+            Fix::CreatureHeal(slot) => creatures::heal(save, slot),
+            Fix::CreatureChoices(slot) => {
+                for (automatic, place) in creatures::unknown_choices(save, slot).collect::<Vec<_>>() {
+                    creatures::clear_chosen(save, slot, automatic, place);
+                }
+            }
+            Fix::BlitzballWins => blitzball::set_wins(save, blitzball::wins(save))?,
+            Fix::BlitzballLimits => {
+                for (id, a) in side_games::above_limit(save).collect::<Vec<_>>() {
+                    blitzball::set_attribute(save, id, a, blitzball::most(save, id, a))?;
+                }
+            }
+            Fix::Coins => {
+                for i in side_games::wrong_coins(save).collect::<Vec<_>>() {
+                    coins::set_count(save, i, coins::count(save, i)?)?;
+                }
+            }
+            Fix::Pods => {
+                let mut list = pods::list(save);
+                list.retain(|p| pods::SIZES.iter().any(|s| s.0 == *p));
+                pods::set(save, &list)?;
+            }
+            Fix::Ranch => {
+                let all = chocobos::list(save);
+                for i in side_games::wrong_chocobos(save).collect::<Vec<_>>() {
+                    let nature = all[i].nature.or(Some(Nature::Normal));
+                    chocobos::set(save, i, chocobos::Chocobo { nature, ..all[i] })?;
+                }
+            }
+            Fix::Experiment => {
+                for side in side_games::ahead(save).collect::<Vec<_>>() {
+                    experiment::set_parts(save, side, experiment::parts(save, side));
+                }
             }
         }
         Ok(())

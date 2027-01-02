@@ -88,6 +88,7 @@ The editor looks in these places for you. Saves are named `ffx2_000`, `ffx2_001`
 | Linux / Steam Deck (Proton) | `~/.local/share/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
 | Linux, Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/data/Steam/steamapps/compatdata/359870/pfx/drive_c/users/steamuser/Documents/SQUARE ENIX/FINAL FANTASY X&X-2 HD Remaster/FINAL FANTASY X-2` |
 
+* **Autosave:** `ffx2_000` is the game's own, and the game can overwrite it. The editor offers to save it under another name.
 * **Steam Cloud:** if Steam reports a conflict after you edit, keep the local files.
 * **Another Steam library or an SD card:** the editor looks there too, in `steamapps/compatdata/359870`.
 * **Hidden folders on Linux:** `.local` and `.var` are hidden. Ctrl+H shows them in most file managers.

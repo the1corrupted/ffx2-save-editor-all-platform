@@ -39,6 +39,13 @@ pub fn set_count(save: &mut Save, coin: usize, count: u8) -> Result<(), String> 
     Ok(())
 }
 
+/// Whether the game could have this coin as it is in the save.
+pub fn is_sound(save: &Save, coin: usize) -> bool {
+    let known = save.bit(span!(coins_known).start, coin) == Ok(true);
+    let complete = known && save.coin_prices[coin].get() > 0 && Some(save.coin_numbers[coin]) == number(coin);
+    save.coins[coin] == 0 || (save.coins[coin] <= MOST && complete)
+}
+
 fn no_coin(coin: usize) -> String {
     format!("there is no coin {}", coin + 1)
 }

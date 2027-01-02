@@ -4,7 +4,7 @@
 //! agree.
 
 pub use crate::layout::Kind;
-use crate::layout::{self, Entry};
+use crate::layout::{self, span, Entry};
 use crate::save::Save;
 use crate::text;
 use std::fmt;
@@ -138,9 +138,9 @@ impl Field {
         Ok(())
     }
 
-    /// The bytes that the header has a copy of. It has room for the low byte of a dressphere only.
-    fn copied(&self) -> usize {
-        if self.kind == Kind::U16 {
+    /// How many bytes the copy has. The load screen has room for the low byte of a dressphere only.
+    pub(crate) fn copied(&self) -> usize {
+        if self.header_copy.is_some_and(|at| span!(shown_dressphere).contains(&at)) {
             1
         } else {
             self.kind.size()
@@ -243,7 +243,7 @@ mod tests {
         for save in [pc(), switch()] {
             for f in all() {
                 if let Some(copy) = f.header_copy {
-                    let len = if f.kind == Kind::U16 { 1 } else { f.kind.size() };
+                    let len = f.copied();
                     assert_eq!(save.get(copy, len), save.get(f.offset, len), "{}", f.name);
                 }
             }

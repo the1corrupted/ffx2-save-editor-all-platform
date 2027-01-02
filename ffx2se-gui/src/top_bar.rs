@@ -58,7 +58,7 @@ impl App {
     fn bar_buttons(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("FFX-2 Save Editor").heading().color(HEADING));
         if ui.button("Open…").clicked() {
-            let folder = self.saves_folder.clone();
+            let folder = self.saves_folders.first().cloned();
             self.pick_file(folder.as_deref());
         }
         widgets::drop_menu(ui, "New", |ui| self.new_menu(ui));

@@ -104,8 +104,13 @@ const NUMBERS: [u16; 3] = [0x28, 0x2D, 0x29];
 const COMPANION: [u32; 10] = [121, 19, 13, 12, 12, 12, 50, 120, 2, 12];
 const MONSTER: [u32; 10] = [1, 1, 5, 5, 5, 5, 1, 1, 0, 1];
 
-/// Bytes that are the same in all saves looked at, or in all from a first playthrough, and that nobody can explain.
-const UNEXPLAINED: [(usize, &[u8]); 8] = [
+/// Where the party probably stands on the bridge, in front of the save sphere.
+const POSITION: [f32; 3] = [6.01, -2.25, 191.06];
+/// Deaths of four characters that the party never has. They grow with the number of battles.
+const DEATHS: [(usize, u32); 4] = [(12, 13), (13, 13), (14, 8), (15, 8)];
+/// Bytes that are the same in all saves looked at, in all from a first playthrough, or in all from the save sphere of the bridge,
+/// and that nobody can explain.
+const UNEXPLAINED: [(usize, &[u8]); 12] = [
     (0x0001D, &[1]),
     (0x0006A, &[1]),
     (0x000ED, &[1, 2, 3, 4, 5, 6, 7]),
@@ -114,6 +119,10 @@ const UNEXPLAINED: [(usize, &[u8]); 8] = [
     (0x082EA, &[1]),
     (0x0836A, &[1]),
     (0x00004, &[1]),
+    (0x00028, &[1]),
+    (0x000E8, &[0xFF; 4]),
+    (0x000F8, &[4]),
+    (0x01198, &[1]),
 ];
 
 /// A save of a new game, for the PC version.
@@ -129,6 +138,17 @@ pub fn create() -> Result<Save, String> {
     party(&mut save)?;
     others(&mut save)?;
     points::all().first().ok_or("no first point")?.apply(&mut save)?;
+    // A flag of the opening, which the developers' playthrough has and the saves of players don't.
+    save.set_bit(0x0025F, 2, false)?;
+    for (i, n) in POSITION.into_iter().enumerate() {
+        save.set(0x000DC + 4 * i, &n.to_le_bytes())?;
+    }
+    save.event_skip_place[0] = save.room;
+    save.event_skip[0].set(12);
+    save.light.set(12);
+    for (who, deaths) in DEATHS {
+        save.guests[who].deaths.set(deaths);
+    }
     // The game works the completion out later, on the airship.
     save.completion.set(0);
     save.oaka_debt.set(OAKA_DEBT as f32);
@@ -207,21 +227,23 @@ pub fn plus(old: &Save) -> Result<Save, String> {
 /// The most saves that the game lists, going by FFX, which is the same on disk.
 const LAST: u16 = 199;
 
-/// The lowest number that no save in the folder has, as a file name. `ffx2_000` is left out, as FFX has its autosave there.
+/// The lowest number that no save in the folder has, as a file name. `ffx2_000` is left out, as the game has its autosave there.
 pub fn free_name(folder: &Path) -> Option<String> {
     (1..=LAST).map(|n| format!("ffx2_{n:03}")).find(|name| std::fs::symlink_metadata(folder.join(name)).is_err())
 }
 
 /// The next free name above this one in its folder, to save a copy as: `ffx2_005` for `ffx2_002` if 3 and 4 are taken. A
-/// name without a number, or one with no free name above it, is the same again.
-pub fn next_name(path: &Path) -> String {
+/// name without a number, or one with no free name above it, is the same again. But none is ever number 0, which the game's
+/// autosave has: then there is no room.
+pub fn next_name(path: &Path) -> Option<String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let digits = name.len() - name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
     let (start, number) = name.split_at(name.len() - digits);
     let folder = path.parent().unwrap_or(Path::new(""));
     let above = number.parse::<u16>().ok().filter(|_| digits == 3).unwrap_or(LAST);
     let mut names = (above.saturating_add(1)..=LAST).map(|n| format!("{start}{n:03}"));
-    names.find(|n| std::fs::symlink_metadata(folder.join(n)).is_err()).unwrap_or_else(|| name.to_string())
+    let free = names.find(|n| std::fs::symlink_metadata(folder.join(n)).is_err());
+    free.or_else(|| (above != 0).then(|| name.to_string()))
 }
 
 /// Write a new file. One that is there already stays as it is, and this fails.
@@ -377,6 +399,25 @@ mod tests {
         assert_eq!(fields::character_name(&save, 0).unwrap(), "Yuna");
     }
 
+    /// What is the same in all real saves from the save sphere of the bridge that were looked at, and in the two here.
+    #[test]
+    fn a_new_save_has_what_real_ones_have_there() {
+        let new = create().unwrap();
+        let same = [0x28..0x2C, 0x40..0x42, 0xE8..0xEC, 0xF8..0xFA, 0x1198..0x119A];
+        for real in [fixtures::pc(), fixtures::switch()] {
+            for at in same.clone() {
+                assert_eq!(new.bytes()[at.clone()], real.bytes()[at.clone()], "{at:x?}");
+            }
+            assert_eq!(new.bit(0x25F, 2), real.bit(0x25F, 2));
+            // The party stands within a few steps of there.
+            for (i, n) in POSITION.into_iter().enumerate() {
+                let there = f32::from_bits(real.uint(0xDC + 4 * i, 4).unwrap());
+                assert!((there - n).abs() < 10.0, "{there}");
+            }
+            assert_eq!((real.room_again, real.spawn_point_again), (real.room, real.spawn_point));
+        }
+    }
+
     #[test]
     fn a_new_game_plus_keeps_what_guides_say_it_keeps() {
         for old in [fixtures::pc(), fixtures::switch()] {
@@ -439,7 +480,15 @@ mod tests {
             std::fs::write(folder.join(name), "").unwrap();
         }
         let next = |name| next_name(&folder.join(name));
-        assert_eq!(["ffx2_002", "ffx2_001", "ffx2_main_001"].map(next), ["ffx2_004", "ffx2_004", "ffx2_main_002"]);
-        assert_eq!(["ffx2_199", "mine", "mine2"].map(next), ["ffx2_199", "mine", "mine2"]);
+        assert_eq!(
+            ["ffx2_002", "ffx2_001", "ffx2_main_001"].map(next),
+            ["ffx2_004", "ffx2_004", "ffx2_main_002"].map(|n| Some(n.into()))
+        );
+        assert_eq!(["ffx2_199", "mine", "mine2"].map(next), ["ffx2_199", "mine", "mine2"].map(|n| Some(n.into())));
+        assert_eq!(next("ffx2_000").unwrap(), "ffx2_001");
+        for n in 1..=LAST {
+            std::fs::write(folder.join(format!("ffx2_{n:03}")), "").unwrap();
+        }
+        assert_eq!(next("ffx2_000"), None, "the autosave's own number is never suggested");
     }
 }

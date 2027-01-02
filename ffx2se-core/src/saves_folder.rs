@@ -10,16 +10,34 @@ const PROTON_DOCUMENTS: &str = "steamapps/compatdata/359870/pfx/drive_c/users/st
 /// Where Steam keeps its files on Linux, from the home folder: installed normally, and as a Flatpak.
 const STEAM: [&str; 2] = [".local/share/Steam", ".var/app/com.valvesoftware.Steam/data/Steam"];
 
-/// The saves folder of the Steam version, if there is one on this computer. If there are several, the one with
-/// the latest save.
-pub fn find() -> Option<PathBuf> {
+/// The game's autosave, in the folder where the game keeps its saves.
+const AUTOSAVE: &str = "ffx2_000";
+
+/// The saves folders of the Steam version on this computer, the one with the latest save first.
+pub fn all() -> Vec<PathBuf> {
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let places = if cfg!(windows) {
         windows(var("USERPROFILE").as_deref(), var("OneDrive").as_deref())
     } else {
         var("HOME").map(|h| linux(&h)).unwrap_or_default()
     };
-    latest(places)
+    sorted(places)
+}
+
+/// Whether the game itself writes this file: the autosave in one of these folders. A copy of it elsewhere is a save like any
+/// other. Links, and capital letters on Windows, make no difference. The file doesn't have to exist.
+pub fn is_autosave(file: &Path, folders: &[PathBuf]) -> bool {
+    let here = |file: &Path| {
+        let name = file.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let dir = match file.parent() {
+            Some(p) if p.as_os_str().is_empty() => Path::new(".").canonicalize(),
+            Some(p) => p.canonicalize(),
+            None => return false,
+        };
+        name.eq_ignore_ascii_case(AUTOSAVE)
+            && dir.is_ok_and(|d| folders.iter().any(|f| f.canonicalize().is_ok_and(|f| f == d)))
+    };
+    here(file) || file.canonicalize().is_ok_and(|real| here(&real))
 }
 
 /// Documents, also where OneDrive has taken it over. `one_drive` is where Windows says OneDrive is.
@@ -52,16 +70,12 @@ fn libraries(vdf: &str) -> Vec<PathBuf> {
     vdf.lines().filter_map(path).collect()
 }
 
-/// The folder that exists and has the latest save. One without saves counts too, if there is no better one.
-fn latest(places: Vec<PathBuf>) -> Option<PathBuf> {
-    let mut best: Option<(Option<SystemTime>, PathBuf)> = None;
-    for dir in places.into_iter().filter(|p| p.is_dir()) {
-        let time = last_saved(&dir);
-        if best.as_ref().is_none_or(|(t, _)| time > *t) {
-            best = Some((time, dir));
-        }
-    }
-    best.map(|(_, dir)| dir)
+/// Those that exist, the one with the latest save first. One without saves counts too, at the end.
+fn sorted(places: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut there: Vec<_> = places.into_iter().filter(|p| p.is_dir()).map(|d| (last_saved(&d), d)).collect();
+    // Keeps the order of those that are alike.
+    there.sort_by_key(|(saved, _)| std::cmp::Reverse(*saved));
+    there.into_iter().map(|(_, dir)| dir).collect()
 }
 
 fn last_saved(dir: &Path) -> Option<SystemTime> {
@@ -74,6 +88,41 @@ mod tests {
     use super::*;
     use crate::fixtures::Folder;
     use std::time::Duration;
+
+    fn latest(places: Vec<PathBuf>) -> Option<PathBuf> {
+        sorted(places).into_iter().next()
+    }
+
+    #[test]
+    fn only_the_file_that_the_game_writes_is_the_autosave() {
+        let (one, two, other) = (Folder::new("auto-1"), Folder::new("auto-2"), Folder::new("auto-other"));
+        let folders = [one.to_path_buf(), two.to_path_buf()];
+        for dir in [&one, &two, &other] {
+            std::fs::write(dir.join("ffx2_000"), "").unwrap();
+            std::fs::write(dir.join("ffx2_001"), "").unwrap();
+        }
+        let is = |p: PathBuf| is_autosave(&p, &folders);
+        assert!(is(one.join("ffx2_000")) && is(two.join("ffx2_000")));
+        assert!(!is(one.join("ffx2_001")) && !is(other.join("ffx2_000")), "a copy is a save like any other");
+        assert!(is(one.join("../").join(one.file_name().unwrap()).join("ffx2_000")), "the same place in other words");
+        std::fs::remove_file(two.join("ffx2_000")).unwrap();
+        assert!(is(two.join("ffx2_000")), "also where there is none yet");
+        assert!(!is_autosave(&one.join("ffx2_000"), &[]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_lead_to_the_autosave() {
+        let (real, other) = (Folder::new("auto-real"), Folder::new("auto-links"));
+        std::fs::write(real.join("ffx2_000"), "").unwrap();
+        for (to, name) in [(real.to_path_buf(), "saves"), (real.join("ffx2_000"), "mine")] {
+            let _ = std::fs::remove_file(other.join(name));
+            std::os::unix::fs::symlink(to, other.join(name)).unwrap();
+        }
+        let folders = [real.to_path_buf()];
+        assert!(is_autosave(&other.join("saves/ffx2_000"), &folders) && is_autosave(&other.join("mine"), &folders));
+        assert!(is_autosave(&real.join("ffx2_000"), &[other.join("saves")]));
+    }
 
     /// Make a saves folder, with a file in it that was written `age` after 1970.
     fn make(dir: &Path, file: Option<(&str, u64)>) -> PathBuf {

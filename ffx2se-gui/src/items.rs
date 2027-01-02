@@ -31,6 +31,18 @@ pub struct State {
 }
 
 impl State {
+    pub fn show_bag(&mut self) {
+        self.page = Page::Bag;
+    }
+
+    pub fn show_coins(&mut self) {
+        self.page = Page::Coins;
+    }
+
+    pub fn show_pods(&mut self) {
+        self.page = Page::Pods;
+    }
+
     pub fn raw(&self) -> Vec<Range<usize>> {
         match self.page {
             Page::Bag => raw::bag(),

@@ -189,6 +189,14 @@ pub struct State {
 }
 
 impl State {
+    pub fn show_general(&mut self) {
+        self.page = Page::General;
+    }
+
+    pub fn show_minigames(&mut self) {
+        self.page = Page::Minigames;
+    }
+
     pub fn raw(&self) -> Vec<Range<usize>> {
         let of = |cards: Cards| cards.iter().flat_map(|(_, names)| raw::of_fields(names)).collect::<Vec<_>>();
         match self.page {

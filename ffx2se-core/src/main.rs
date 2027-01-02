@@ -188,7 +188,7 @@ fn look(cmd: &str, args: &[&str], file: &SaveFile) -> Result<bool, String> {
             print!("{}", if c.is_empty() { "no differences\n".into() } else { c.text() });
         }
         ("points", []) => {
-            let here = points::closest(s);
+            let here = points::closest(s).filter(|_| !points::is_before_first(s));
             for (i, p) in points::all().iter().enumerate() {
                 let mark = if here == Some(i) { '>' } else { ' ' };
                 let place = if p.spoiler { "(a spoiler)" } else { p.place() };

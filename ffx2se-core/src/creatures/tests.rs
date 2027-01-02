@@ -89,9 +89,9 @@ fn hp_stops_at_9999_without_break_hp_limit() {
     let (mut s, slot) = with(FLAME_DRAGON, 40);
     set_bonus(&mut s, slot, 0, 20_000).unwrap();
     assert_eq!(record(&s, slot).max_hp.get(), 9999);
-    learn(&mut s, slot, BREAK_HP_LIMIT, true).unwrap();
+    learn(&mut s, slot, BREAK_HP[0], true).unwrap();
     assert!(record(&s, slot).max_hp.get() > 20_000 && record(&s, slot).hp == record(&s, slot).max_hp);
-    learn(&mut s, slot, BREAK_HP_LIMIT, false).unwrap();
+    learn(&mut s, slot, BREAK_HP[0], false).unwrap();
     assert_eq!((record(&s, slot).max_hp.get(), record(&s, slot).hp.get()), (9999, 9999));
     assert!(set_bonus(&mut s, slot, 2, 256).is_err());
 }
