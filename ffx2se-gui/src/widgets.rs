@@ -3,16 +3,21 @@
 use eframe::egui::{self, Color32, RichText, Ui};
 use std::path::Path;
 
+/// Headings and the titles of cards. If lavender looks too much like `ACCENT`, the other choice is pink, (245, 194, 231).
+pub const HEADING: Color32 = Color32::from_rgb(180, 190, 254);
+/// As text, this is only for what opens a window. Text of buttons that do something is white.
 pub const ACCENT: Color32 = Color32::from_rgb(86, 156, 214);
 pub const OK: Color32 = Color32::from_rgb(106, 190, 120);
 pub const WARN: Color32 = Color32::from_rgb(230, 180, 80);
 /// For what is worth a look, but does no harm.
-pub const REVIEW: Color32 = Color32::from_rgb(170, 175, 185);
+pub const REVIEW: Color32 = Color32::from_rgb(185, 190, 200);
 pub const RED: Color32 = Color32::from_rgb(224, 108, 108);
-pub const MUTED: Color32 = Color32::from_rgb(130, 136, 148);
+pub const MUTED: Color32 = Color32::from_rgb(160, 166, 180);
 
 /// The editor's three font sizes: 8, 10 and 13 points. egui counts in pixels at 96 dpi, of which a point has 4/3.
-/// `startup::style` gives them to egui's text styles, so `.small()`, `.heading()` or nothing picks one.
+/// `startup::style` gives them to egui's text styles, so `.small()`, `.heading()` or nothing picks one. Big is for the heading
+/// of a page or window. Small is for the titles of columns, counts, and labels in drawings, never for what one has to read
+/// before doing something.
 pub const SMALL: f32 = 8.0 * 4.0 / 3.0;
 pub const NORMAL: f32 = 10.0 * 4.0 / 3.0;
 pub const BIG: f32 = 13.0 * 4.0 / 3.0;
@@ -44,6 +49,117 @@ pub fn arrow_button(ui: &mut Ui, enabled: bool, name: &str, right: bool) -> egui
     .inner
 }
 
+/// The text of a button that opens a window.
+pub fn window_text(text: impl Into<String>) -> RichText {
+    RichText::new(text).color(ACCENT)
+}
+
+/// A (?) that explains something, on a click or when pointed at.
+pub fn hint(ui: &mut Ui, text: &str) {
+    let mark = egui::Button::new(RichText::new("?").small().color(MUTED)).corner_radius(9.0);
+    let r = ui.add(mark.small().min_size(egui::vec2(18.0, 18.0)));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Explain"));
+    let show = |ui: &mut Ui| {
+        ui.set_max_width(380.0);
+        ui.label(text);
+    };
+    egui::Popup::from_toggle_button_response(&r).show(show);
+    if !egui::Popup::is_any_open(ui.ctx()) {
+        r.on_hover_ui(show);
+    }
+}
+
+/// The box to search a list with, as wide as its list: `what` is what it searches. Ctrl+F goes to it, and Esc clears it.
+pub fn search(ui: &mut Ui, text: &mut String, what: &str) {
+    ui.horizontal(|ui| {
+        let clear = 24.0;
+        let width = (ui.available_width() - clear - ui.spacing().item_spacing.x).max(60.0);
+        let r = ui.add(egui::TextEdit::singleline(text).hint_text(format!("Search {what}…")).desired_width(width));
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+            r.request_focus();
+        }
+        // egui takes the focus away with Esc.
+        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            text.clear();
+        }
+        let b = ui.add_enabled(!text.is_empty(), egui::Button::new("×").min_size(egui::vec2(clear, 0.0)));
+        if b.on_hover_text("Clear the search").clicked() {
+            text.clear();
+        }
+    });
+}
+
+/// Whether one of these texts has what is searched for. Capitals and spaces around it don't matter.
+pub fn found(search: &str, texts: &[&str]) -> bool {
+    let q = search.trim().to_lowercase();
+    texts.iter().any(|t| t.to_lowercase().contains(&q))
+}
+
+/// In place of a list in which nothing fits the search.
+pub fn nothing_matches(ui: &mut Ui, search: &mut String) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Nothing matches.").color(MUTED));
+        if !search.trim().is_empty() && ui.button("Clear the search").clicked() {
+            search.clear();
+        }
+    });
+}
+
+/// 951459326 as 951,459,326.
+pub fn grouped(n: impl Into<u64>) -> String {
+    let digits = n.into().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// A bar of `need` blocks, as many of them filled as are done. With many, one block stands for several.
+pub fn blocks(ui: &mut Ui, done: i64, need: i64, color: Color32) {
+    const MOST: i64 = 20;
+    if need <= 0 {
+        return;
+    }
+    let worth = (need + MOST - 1) / MOST;
+    let count = (need + worth - 1) / worth;
+    let filled = if done >= need { count } else { done.max(0) / worth };
+    let size = egui::vec2(9.0, 9.0);
+    let gap = 2.0;
+    let (rect, r) =
+        ui.allocate_exact_size(egui::vec2(count as f32 * (size.x + gap) - gap, size.y), egui::Sense::hover());
+    for i in 0..count {
+        let at = egui::Rect::from_min_size(rect.min + egui::vec2(i as f32 * (size.x + gap), 0.0), size);
+        let stroke = egui::Stroke::new(1.0_f32, if i < filled { color } else { Color32::from_gray(95) });
+        let fill = if i < filled { color } else { Color32::TRANSPARENT };
+        ui.painter().rect(at, 2.0, fill, stroke, egui::StrokeKind::Inside);
+    }
+    let each = if worth > 1 { format!(". One block is {worth}") } else { String::new() };
+    r.on_hover_text(format!("{done} of {need}{each}"));
+}
+
+/// An "Are you sure?" before something that takes a lot away. Returns the answer once there is one.
+pub fn confirm(ctx: &egui::Context, text: &str, yes: &str) -> Option<bool> {
+    let mut answer = None;
+    dialog(ctx, "Are you sure?", |ui| {
+        ui.set_max_width(420.0);
+        ui.label(text);
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui.button(yes).clicked() {
+                answer = Some(true);
+            }
+            if ui.button("Cancel").clicked() {
+                answer = Some(false);
+            }
+        });
+    });
+    answer
+}
+
 /// A question or warning in the middle of the window, over the tabs.
 pub fn dialog(ctx: &egui::Context, title: &str, add: impl FnOnce(&mut Ui)) {
     egui::Window::new(title)
@@ -72,9 +188,9 @@ pub fn card<R>(ui: &mut Ui, title: &str, note: &str, add: impl FnOnce(&mut Ui) -
             ui.set_width(ui.available_width());
             ui.vertical(|ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(title).color(ACCENT));
+                    ui.label(RichText::new(title).color(HEADING));
                     if !note.is_empty() {
-                        ui.label(RichText::new(note).small().color(MUTED));
+                        ui.label(RichText::new(note).color(MUTED));
                     }
                 });
                 ui.add_space(4.0);
@@ -94,7 +210,9 @@ pub fn offset_tip(off: usize, len: usize) -> String {
 pub fn number(ui: &mut Ui, value: u32, max: u32, tip: &str) -> Option<u32> {
     let mut v = value;
     let field = egui::DragValue::new(&mut v).range(0..=max.max(value)).speed(1.0).update_while_editing(false);
-    let r = ui.add(field).on_hover_text(format!("{tip}\nmax {max}"));
+    let field =
+        field.custom_formatter(|n, _| grouped(n as u32)).custom_parser(|s| s.replace([',', ' '], "").parse().ok());
+    let r = ui.add(field).on_hover_text(format!("{tip}\nmax {}", grouped(max)));
     (r.changed() && v != value).then_some(v)
 }
 
@@ -149,4 +267,20 @@ pub fn list_row(ui: &mut Ui, selected: bool, text: &str) -> egui::Response {
         egui::Layout::left_to_right(egui::Align::Center).with_main_justify(true).with_main_align(egui::Align::Min);
     let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, layout, |ui| ui.selectable_label(selected, text)).inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_ignores_capitals_and_spaces_around_it() {
+        assert!(found(" pot ", &["Hi-Potion"]) && found("", &["x"]) && found("B", &["a", "b"]));
+        assert!(!found("potion x", &["Hi-Potion"]));
+    }
+
+    #[test]
+    fn digits_are_grouped() {
+        assert_eq!([0u32, 999, 1000, 951_459_326].map(grouped), ["0", "999", "1,000", "951,459,326"]);
+    }
 }

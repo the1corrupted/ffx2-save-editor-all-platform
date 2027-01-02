@@ -1,6 +1,6 @@
 //! The Unmapped Values window, for experiments: the parts of the save that no other part of the editor covers.
 
-use crate::pop_out::Look;
+use crate::pop_out::{Look, Window};
 use crate::widgets::{self, cell, list_row, offset_tip, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
@@ -25,29 +25,14 @@ pub struct State {
 
 impl App {
     pub fn unmapped_window(&mut self, ctx: &egui::Context) {
-        if !self.unmapped.open || self.session.is_none() {
-            self.unmapped.open = false;
-            return;
-        }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            egui::Panel::bottom("save").show(ui, |ui| {
-                ui.add_space(4.0);
-                let waiting = app.session.as_ref().map_or(0, |s| {
-                    let differs = |v: &&Value| v.read(&s.saved) != v.read(&s.file.save);
-                    if s.unsaved() {
-                        unmapped::values().iter().filter(differs).count()
-                    } else {
-                        0
-                    }
-                });
-                app.save_row(ui, waiting);
-            });
-            let Some(s) = app.session.as_mut() else { return };
-            if let Err(e) = show(ui, &mut app.unmapped, &mut s.file.save) {
-                app.status = format!("That didn't work: {e}");
-            }
+        let waiting = |app: &App| {
+            let Some(s) = app.session.as_ref().filter(|s| s.unsaved()) else { return 0 };
+            unmapped::values().iter().filter(|v| v.read(&s.saved) != v.read(&s.file.save)).count()
+        };
+        self.save_window(ctx, Window::Unmapped, &LOOK, waiting, |app, ui| match app.session.as_mut() {
+            Some(s) => show(ui, &mut app.unmapped, &mut s.file.save),
+            None => Ok(()),
         });
-        self.unmapped.open &= open;
     }
 }
 
@@ -75,9 +60,8 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
 }
 
 fn table(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
+    widgets::search(ui, &mut st.search, "every group by name, 697 or 0x2B9");
     ui.horizontal(|ui| {
-        let hint = "Search every group: name, 697 or 0x2B9";
-        ui.add(egui::TextEdit::singleline(&mut st.search).hint_text(hint).desired_width(290.0));
         ui.checkbox(&mut st.hide_zeros, "Hide values that are 0");
     });
     let (group, named) = st.picked;
@@ -102,7 +86,7 @@ fn table(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     });
     ui.separator();
     if rows.is_empty() {
-        ui.label(RichText::new("Nothing here fits.").color(MUTED));
+        widgets::nothing_matches(ui, &mut st.search);
         return Ok(());
     }
     let mut result = Ok(());
@@ -180,16 +164,6 @@ fn row(ui: &mut Ui, v: &Value, old: u32) -> u32 {
         ui.add(egui::Label::new(name).truncate());
     });
     new
-}
-
-/// The button that opens the window.
-pub fn button(ui: &mut Ui, st: &mut State) {
-    widgets::card(ui, "Unmapped values", "for experiments", |ui| {
-        let tip = "Raw values of the save that have no field of their own yet";
-        if ui.button("Show Them…").on_hover_text(tip).clicked() {
-            st.open = !st.open;
-        }
-    });
 }
 
 #[cfg(test)]

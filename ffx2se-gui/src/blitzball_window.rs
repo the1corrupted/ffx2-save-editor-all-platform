@@ -1,10 +1,11 @@
 //! The Blitzball window: the party's team, what it has won, and the players it can sign.
 
-use crate::pop_out::Look;
-use crate::widgets::{self, MUTED, OK, WARN};
+use crate::pop_out::{Look, Window};
+use crate::widgets::{self, MUTED, OK};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
 use ffx2se_core::blitzball::{self, Attribute, Extra, Opponent, EXTRA_TRAINING, SHOTS, TEAMS};
+use ffx2se_core::raw;
 use ffx2se_core::save::Save;
 
 const LOOK: Look =
@@ -19,37 +20,23 @@ pub struct State {
 
 impl App {
     pub fn blitzball_window(&mut self, ctx: &egui::Context) {
-        if !self.blitzball.open || self.session.is_none() {
-            self.blitzball.open = false;
-            return;
-        }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            egui::Panel::bottom("blitzball_save").show(ui, |ui| {
-                ui.add_space(4.0);
-                let waiting = app.session.as_ref().filter(|s| s.unsaved());
-                let waiting = waiting.map_or(0, |s| blitzball::lines(&s.saved, &s.file.save).len());
-                app.save_row(ui, waiting);
-            });
-            let Some(s) = app.session.as_mut() else { return };
-            if let Err(e) = show(ui, &mut app.blitzball, &mut s.file.save) {
-                app.status = format!("That didn't work: {e}");
+        let waiting = |app: &App| {
+            let s = app.session.as_ref().filter(|s| s.unsaved());
+            s.map_or(0, |s| blitzball::lines(&s.saved, &s.file.save).len())
+        };
+        self.save_window(ctx, Window::Blitzball, &LOOK, waiting, |app, ui| {
+            let ui = &mut app.raw_bytes(ui, &raw::blitzball());
+            match app.session.as_mut() {
+                Some(s) => show(ui, &mut app.blitzball, &mut s.file.save),
+                None => Ok(()),
             }
         });
-        self.blitzball.open &= open;
-    }
-}
-
-/// The button that opens the window.
-pub fn button(ui: &mut Ui, st: &mut State) {
-    let tip = "Opens a window of its own: the players of your team, attributes, contracts, wins and command points";
-    if ui.button("Blitzball…").on_hover_text(tip).clicked() {
-        st.open = !st.open;
     }
 }
 
 fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     if !blitzball::is_set_up(save) {
-        ui.heading("Blitzball hasn't started in this save");
+        ui.label(RichText::new("Blitzball hasn't started in this save").heading().color(widgets::HEADING));
         ui.label(
             "The game puts the teams together when you first open the blitzball menu in Luca, late in the story. Do \
              that, save, and open the save here again.",
@@ -57,7 +44,7 @@ fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         return Ok(());
     }
     let note = "Worked out from the game's scripts and not tried in the game yet, so use Save As with a free slot.";
-    ui.label(RichText::new(note).color(WARN));
+    ui.label(RichText::new(note).color(MUTED));
     ui.add_space(6.0);
     egui::ScrollArea::both()
         .auto_shrink([false; 2])
@@ -154,44 +141,54 @@ fn club(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
 
 /// Edits of the whole team.
 fn bulk(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
-    let team = blitzball::gullwings(save).to_vec();
-    ui.horizontal_wrapped(|ui| {
-        let tip = "Every attribute goes to the highest that training brings it to";
-        if ui.button("Train Everyone Fully").on_hover_text(tip).clicked() {
+    type ForAll = fn(&mut Save, &[u8]) -> Result<(), String>;
+    fn each(save: &mut Save, team: &[u8], change: fn(&mut blitzball::Condition)) -> Result<(), String> {
+        team.iter().try_for_each(|&id| {
+            let mut c = blitzball::condition(save, id);
+            change(&mut c);
+            blitzball::set_condition(save, id, c)
+        })
+    }
+    let list: [(&str, String, ForAll); 6] = [
+        ("Max All", "Every attribute goes to the highest that training brings it to".into(), |save, team| {
             for (&id, a) in team.iter().flat_map(|id| Attribute::ALL.map(|a| (id, a))) {
                 let best = blitzball::most(save, id, a).max(blitzball::attribute(save, id, a));
                 blitzball::set_attribute(save, id, a, best)?;
             }
-        }
-        let tip = "Doubles how high every attribute can get, as a prize of the league does for one at a time. The \
-                   attributes themselves stay as they are.";
-        if ui.button("Intensive Training for Everyone").on_hover_text(tip).clicked() {
-            for (&id, a) in team.iter().flat_map(|id| Attribute::ALL.map(|a| (id, a))) {
-                blitzball::set_raised(save, id, a, true)?;
+            Ok(())
+        }),
+        (
+            "Intensive Training for Everyone",
+            "Doubles how high every attribute can get, as a prize of the league does for one at a time. The attributes \
+             themselves stay as they are."
+                .into(),
+            |save, team| {
+                for (&id, a) in team.iter().flat_map(|id| Attribute::ALL.map(|a| (id, a))) {
+                    blitzball::set_raised(save, id, a, true)?;
+                }
+                Ok(())
+            },
+        ),
+        ("Heal and Rest", "No injuries and no fatigue".into(), |save, team| {
+            each(save, team, |c| (c.fatigue, c.matches_out) = (0, 0))
+        }),
+        ("Long Contracts", "99 matches for everyone, as the first players have".into(), |save, team| {
+            each(save, team, |c| c.contract = blitzball::TOP_CONTRACT)
+        }),
+        ("Teach Both Shots", SHOTS.join(" and "), |save, team| each(save, team, |c| c.shots = [true; 2])),
+        ("Perfect Teamwork", "99 between all players of the team".into(), |save, _| blitzball::perfect_teamwork(save)),
+    ];
+    let mut picked = None;
+    widgets::drop_menu(ui, "Actions", |ui| {
+        for (name, tip, run) in &list {
+            if ui.button(*name).on_hover_text(tip).clicked() {
+                picked = Some(*run);
+                ui.close();
             }
         }
-        let mut everyone = |change: fn(&mut blitzball::Condition)| {
-            team.iter().try_for_each(|&id| {
-                let mut c = blitzball::condition(save, id);
-                change(&mut c);
-                blitzball::set_condition(save, id, c)
-            })
-        };
-        if ui.button("Heal and Rest").on_hover_text("No injuries and no fatigue").clicked() {
-            everyone(|c| (c.fatigue, c.matches_out) = (0, 0))?;
-        }
-        if ui.button("Long Contracts").on_hover_text("99 matches for everyone, as the first players have").clicked() {
-            everyone(|c| c.contract = blitzball::TOP_CONTRACT)?;
-        }
-        if ui.button("Teach Both Shots").on_hover_text(SHOTS.join(" and ")).clicked() {
-            everyone(|c| c.shots = [true; 2])?;
-        }
-        if ui.button("Perfect Teamwork").on_hover_text("99 between all players of the team").clicked() {
-            blitzball::perfect_teamwork(save)?;
-        }
-        Ok(())
-    })
-    .inner
+    });
+    let team = blitzball::gullwings(save).to_vec();
+    picked.map_or(Ok(()), |run| run(save, &team))
 }
 
 fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
@@ -243,7 +240,7 @@ fn players(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
         })
         .inner?;
     let note = "Right-click an attribute for intensive training, which doubles its limit. Limits differ by player.";
-    ui.label(RichText::new(note).small().color(MUTED));
+    ui.label(RichText::new(note).color(MUTED));
     gone.map_or(Ok(()), |id| blitzball::release(save, id))
 }
 
@@ -293,8 +290,8 @@ fn signing(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
         let of = |f: fn(&Save, u8, Attribute) -> u8| {
             Attribute::SHOWN.map(|a| format!("{} {}", a.label(), f(save, id, a))).join("  ")
         };
-        ui.label(RichText::new(format!("now  {}", of(blitzball::attribute))).small());
-        ui.label(RichText::new(format!("limits  {}", of(blitzball::most))).small().color(MUTED));
+        ui.label(RichText::new(format!("now  {}", of(blitzball::attribute))));
+        ui.label(RichText::new(format!("limits  {}", of(blitzball::most))).color(MUTED));
         Ok(())
     })
     .inner

@@ -1,10 +1,11 @@
 //! The Creatures window: the creatures in the party, their levels, stats and abilities, and adding new ones.
 
-use crate::pop_out::Look;
+use crate::pop_out::{Look, Window};
 use crate::widgets::{self, MUTED, WARN};
 use crate::App;
 use eframe::egui::{self, DragValue, RichText, Ui};
 use ffx2se_core::creatures::{self, CHOICES, SLOTS, STAT_NAMES};
+use ffx2se_core::raw;
 use ffx2se_core::save::Save;
 
 const LOOK: Look =
@@ -28,37 +29,23 @@ impl Default for State {
 
 impl App {
     pub fn creatures_window(&mut self, ctx: &egui::Context) {
-        if !self.creatures.open || self.session.is_none() {
-            self.creatures.open = false;
-            return;
-        }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            egui::Panel::bottom("creatures_save").show(ui, |ui| {
-                ui.add_space(4.0);
-                let waiting = app.session.as_ref().filter(|s| s.unsaved());
-                let waiting = waiting.map_or(0, |s| creatures::lines(&s.saved, &s.file.save).len());
-                app.save_row(ui, waiting);
-            });
-            let Some(s) = app.session.as_mut() else { return };
-            if let Err(e) = show(ui, &mut app.creatures, &mut s.file.save) {
-                app.status = format!("That didn't work: {e}");
+        let waiting = |app: &App| {
+            let s = app.session.as_ref().filter(|s| s.unsaved());
+            s.map_or(0, |s| creatures::lines(&s.saved, &s.file.save).len())
+        };
+        self.save_window(ctx, Window::Creatures, &LOOK, waiting, |app, ui| {
+            let ui = &mut app.raw_bytes(ui, &raw::creature(app.creatures.slot));
+            match app.session.as_mut() {
+                Some(s) => show(ui, &mut app.creatures, &mut s.file.save),
+                None => Ok(()),
             }
         });
-        self.creatures.open &= open;
-    }
-}
-
-/// The button that opens the window.
-pub fn button(ui: &mut Ui, st: &mut State) {
-    let tip = "Opens a window of its own: the creatures in your party, with levels, stats and abilities";
-    if ui.button("Creatures…").on_hover_text(tip).clicked() {
-        st.open = !st.open;
     }
 }
 
 fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let note = "Worked out from the game's tables and not tried in the game yet, so use Save As with a free slot.";
-    ui.label(RichText::new(note).color(WARN));
+    ui.label(RichText::new(note).color(MUTED));
     ui.add_space(6.0);
     let mut result = Ok(());
     egui::Panel::left("creature_list").exact_size(300.0).show(ui, |ui| {
@@ -86,10 +73,13 @@ fn title(save: &Save, slot: usize) -> String {
 }
 
 fn adding(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
-    ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Search").desired_width(f32::INFINITY));
-    let search = st.search.to_lowercase();
+    widgets::search(ui, &mut st.search, "creatures");
+    if !creatures::to_add().any(|k| widgets::found(&st.search, &[k.name])) {
+        widgets::nothing_matches(ui, &mut st.search);
+    }
+    let search = st.search.clone();
     egui::ScrollArea::vertical().id_salt("kinds").max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
-        for kind in creatures::to_add().filter(|k| k.name.to_lowercase().contains(&search)) {
+        for kind in creatures::to_add().filter(|k| widgets::found(&search, &[k.name])) {
             let text = format!("{}  ({})", kind.name, kind.size());
             if widgets::list_row(ui, st.picked == Some(kind.id), &text).clicked() {
                 st.picked = Some(kind.id);
@@ -134,7 +124,7 @@ fn creature(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
     widgets::card(ui, "In use", "four commands and four auto-abilities", |ui| chosen(ui, slot, save))?;
     ui.add_space(10.0);
     widgets::card(ui, "Abilities", "what its kind can learn, and anything else it knows", |ui| {
-        if ui.button("Learn all of its kind").clicked() {
+        if ui.button("Learn All").clicked() {
             creatures::learn_all(save, slot)?;
         }
         ui.add_space(6.0);
@@ -171,7 +161,7 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
             creatures::set_experience(save, slot, n)?;
         }
         if next > 0 {
-            ui.label(RichText::new(format!("next level at {next}")).color(MUTED));
+            ui.label(RichText::new(format!("next level at {}", widgets::grouped(next))).color(MUTED));
         }
         ui.add_space(12.0);
         let [hp, mp] = creatures::condition(save, slot);
@@ -197,7 +187,7 @@ fn numbers(ui: &mut Ui, slot: usize, save: &mut Save) -> Result<(), String> {
     result?;
     if !creatures::agrees(save, slot) {
         let text = "These stats aren't what the game would work out from the level, so they stay as they are here.";
-        ui.label(RichText::new(text).small().color(WARN));
+        ui.label(RichText::new(text).color(WARN));
     }
     Ok(())
 }

@@ -64,7 +64,7 @@ The Help button explains every tab and window. You can also [read it here](ffx2s
 
 ### Stay safe
 
-* **Undo and redo:** every change can be taken back.
+* **Undo and redo:** every change can be taken back, and each window has a Discard for its own changes.
 * **Warnings:** the ⚠ button lists what looks odd in a save, often with a Fix. Saving asks first if something could break the game, or
   if the file changed since you opened it.
 * **Details:** see what you have changed, and compare the save with another one.
@@ -101,6 +101,8 @@ Export writes a copy for the other platform, Steam or Switch, and leaves the ope
 * **The app doesn't open:** it needs Direct3D 12, Vulkan or OpenGL. Set `FFX2SE_RENDERER=glow` (OpenGL) or `FFX2SE_RENDERER=wgpu` to
   choose one. The error is also in `ffx2se-gui-error.log` in your temp folder (`%TEMP%` on Windows, usually `/tmp` on Linux).
 * **Linux, missing libraries:** install the usual X11 and Wayland ones, such as `libxkbcommon-x11-0` and `libgl1`.
+* **Linux, dropping a file does nothing:** that doesn't work on Wayland. Use Open, or start the editor through X11 with
+  `WAYLAND_DISPLAY= ./ffx2se-gui`.
 
 ## Command-line tool
 

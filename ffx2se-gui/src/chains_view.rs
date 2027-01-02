@@ -1,6 +1,6 @@
 //! Story paths and side content: which choices lead to which result, and until when they can be made.
 
-use crate::widgets::{card, chips, MUTED, OK, RED, WARN};
+use crate::widgets::{blocks, card, chips, MUTED, OK, RED, WARN};
 use eframe::egui::{self, Color32, RichText, Ui};
 use ffx2se_core::fields::{self, Value};
 use ffx2se_core::save::Save;
@@ -16,7 +16,7 @@ pub struct Filter<'a> {
 }
 
 impl Filter<'_> {
-    fn fits(&self, chapters: &[u8], words: &[&str]) -> bool {
+    pub fn fits(&self, chapters: &[u8], words: &[&str]) -> bool {
         (self.chapter == 0 || chapters.contains(&self.chapter))
             && words.iter().any(|w| w.to_lowercase().contains(self.search))
     }
@@ -33,7 +33,8 @@ impl Filter<'_> {
     }
 }
 
-pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result<(), String> {
+/// Returns whether there was nothing to list.
+pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result<bool, String> {
     let mut result = Ok(());
     let mut keep = |r: Result<(), String>| {
         if r.is_err() {
@@ -41,6 +42,11 @@ pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result
         }
     };
     let list: Vec<_> = CHAINS.iter().filter(|c| c.part == part && filter.chain(c)).collect();
+    let has_faction = part == Part::Story && filter.fits(&[2], &["Faction", "Youth League", "New Yevon"]);
+    let has_mystery = part == Part::Story && filter.fits(&[5], &["Mi'ihen Highroad"]);
+    if list.is_empty() && !has_faction && !has_mystery {
+        return Ok(true);
+    }
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         let note = match part {
             Part::Story => {
@@ -49,19 +55,17 @@ pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result
             }
             Part::Side => "Optional content that can be missed. It never leads to the lesser ending of a place.",
         };
-        ui.label(RichText::new(note).small().color(MUTED));
+        ui.label(RichText::new(note).color(MUTED));
         ui.add_space(4.0);
         // Room for the scroll bar.
         ui.set_max_width(ui.available_width() - 12.0);
         ui.columns(2, |ui| {
             let mut side = 0;
-            if part == Part::Story {
-                if filter.fits(&[2], &["Faction", "Youth League", "New Yevon"]) {
-                    keep(faction(&mut ui[0], save));
-                }
-                if filter.fits(&[5], &["Mi'ihen Highroad"]) {
-                    keep(mystery(&mut ui[1], save, filter.spoilers));
-                }
+            if has_faction {
+                keep(faction(&mut ui[0], save));
+            }
+            if has_mystery {
+                keep(mystery(&mut ui[1], save, filter.spoilers));
             }
             for c in &list {
                 keep(chain(&mut ui[side], save, c, filter.spoilers));
@@ -69,7 +73,7 @@ pub fn show(ui: &mut Ui, save: &mut Save, part: Part, filter: &Filter) -> Result
             }
         });
     });
-    result
+    result.map(|()| false)
 }
 
 fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), String> {
@@ -92,6 +96,7 @@ fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), 
                 }
                 if let (Some((now, need)), true) = (step.progress(save)?, known) {
                     ui.label(RichText::new(format!("{now} of {need}")).color(MUTED));
+                    blocks(ui, now, need, OK);
                 }
                 Ok::<(), String>(())
             })
@@ -102,7 +107,7 @@ fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), 
             if !also.is_empty() {
                 line = format!("{line}. Also decides {}", also.join(" and "));
             }
-            ui.indent(i, |ui| ui.label(RichText::new(line).small().color(color)));
+            ui.indent(i, |ui| ui.label(RichText::new(line).color(color)));
         }
         let lost = match (spoilers, c.part) {
             (true, _) => format!("At stake: {}.", c.lost),
@@ -110,7 +115,7 @@ fn chain(ui: &mut Ui, save: &mut Save, c: &Chain, spoilers: bool) -> Result<(), 
             (false, Part::Side) if c.steps_are_apart() => "Each one is for itself.".into(),
             (false, Part::Side) => "If one is missed, something optional is lost.".into(),
         };
-        ui.label(RichText::new(lost).small().color(MUTED));
+        ui.label(RichText::new(lost).color(MUTED));
         Ok(())
     });
     ui.add_space(8.0);
@@ -168,7 +173,7 @@ fn faction(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
         }
         let note =
             "The choice locks out the missions and scenes of the other one. Those that were seen already stay seen.";
-        ui.label(RichText::new(note).small().color(MUTED));
+        ui.label(RichText::new(note).color(MUTED));
         Ok(())
     });
     ui.add_space(8.0);
@@ -195,7 +200,7 @@ fn mystery(ui: &mut Ui, save: &mut Save, spoilers: bool) -> Result<(), String> {
             }
             let clues =
                 format!("Clues found: {}. In the game, only someone with all clues can be named.", clues.join(", "));
-            ui.label(RichText::new(clues).small());
+            ui.label(RichText::new(clues));
             if let (Some(who), true) = (picked, picked != now) {
                 chains::name_culprit(save, who)?;
             }
@@ -205,7 +210,7 @@ fn mystery(ui: &mut Ui, save: &mut Save, spoilers: bool) -> Result<(), String> {
         } else {
             "One choice near the end decides it. Turn on the spoilers to see or change it."
         };
-        ui.label(RichText::new(note).small().color(MUTED));
+        ui.label(RichText::new(note).color(MUTED));
         Ok(())
     });
     ui.add_space(8.0);

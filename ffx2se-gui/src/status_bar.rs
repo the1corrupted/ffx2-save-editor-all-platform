@@ -15,14 +15,14 @@ impl App {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let changes = self.changes.as_ref().map_or(&[][..], |(_, list)| list);
             if changes.is_empty() {
-                ui.label(RichText::new("Saving keeps the first original as .bak").small().color(MUTED));
+                ui.label(RichText::new("Saving keeps the first original as .bak").color(MUTED));
             } else if !self.status.is_empty() {
                 ui.set_max_width(ui.available_width());
-                ui.add(egui::Label::new(RichText::new(&self.status).small().color(MUTED)).truncate());
+                ui.add(egui::Label::new(RichText::new(&self.status).color(MUTED)).truncate());
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 if changes.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(&self.status).small()).truncate());
+                    ui.add(egui::Label::new(RichText::new(&self.status)).truncate());
                     return;
                 }
                 ui.label(RichText::new("Unsaved:").color(WARN));

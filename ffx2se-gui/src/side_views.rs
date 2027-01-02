@@ -11,7 +11,7 @@ const MOST_PARTS: u32 = 99;
 pub fn ranch(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
     let list = chocobos::list(save);
     let mut result = Ok(());
-    let note = format!("{} of {}, the first {RUNNERS} are runners", list.len(), chocobos::ROOM);
+    let note = format!("{} of {}. The first {RUNNERS} are runners", list.len(), chocobos::ROOM);
     card(ui, "Chocobos", &note, |ui| {
         egui::Grid::new("ranch").num_columns(6).spacing([16.0, 6.0]).show(ui, |ui| {
             for title in ["", "Level", "Highest level", "Heart", "Nature", ""] {
@@ -51,7 +51,7 @@ pub fn ranch(ui: &mut Ui, save: &mut Save) -> Result<(), String> {
             if ui.add_enabled(list.len() < chocobos::ROOM, egui::Button::new("Add a chocobo")).clicked() {
                 result = chocobos::add(save);
             }
-            if ui.button("All at level 5").clicked() {
+            if ui.button("Max All").clicked() {
                 result = list.iter().enumerate().try_for_each(|(i, c)| {
                     chocobos::set(save, i, chocobos::Chocobo { level: TOP_LEVEL, heart: TOP_HEART, ..*c })
                 });

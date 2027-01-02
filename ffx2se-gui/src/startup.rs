@@ -5,23 +5,26 @@ use crate::App;
 use eframe::egui::{self, Color32, TextStyle};
 use std::path::PathBuf;
 
+/// The smallest size of the main window.
+pub const SMALLEST: [f32; 2] = [900.0, 600.0];
+
 pub fn run() {
     std::panic::set_hook(Box::new(|info| log_error(&format!("The editor crashed: {info}"))));
 
     let arg = std::env::args().nth(1);
     let renderer = pick_renderer();
-    let prefer_x11 = prefer_x11();
+    let windows = window_system();
     #[allow(unused_mut)]
     let mut opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 800.0])
-            .with_min_inner_size([900.0, 600.0])
+            .with_min_inner_size(SMALLEST)
             .with_title("FFX-2 Save Editor"),
         renderer,
         ..Default::default()
     };
     #[cfg(target_os = "linux")]
-    if prefer_x11 {
+    if windows == WindowSystem::WaylandSkipped {
         opts.event_loop_builder = Some(Box::new(|builder| {
             winit::platform::x11::EventLoopBuilderExtX11::with_x11(builder);
         }));
@@ -53,9 +56,9 @@ pub fn run() {
         }
     };
     // A window system can only be set up once per process, so try the other choices in a fresh copy.
-    if prefer_x11 {
-        log_error(&format!("Could not open the window through X11, trying Wayland: {e}"));
-        relaunch(&[(WINDOW_SYSTEM_VAR, "wayland")]);
+    if windows == WindowSystem::Wayland && is_set("DISPLAY") {
+        log_error(&format!("Could not open the window through Wayland, trying X11: {e}"));
+        relaunch(&[("WAYLAND_DISPLAY", ""), ("WAYLAND_SOCKET", "")]);
     }
     let first = format!("Could not open the window with the {} renderer: {e}", renderer_name(renderer));
     log_error(&first);
@@ -112,24 +115,37 @@ const RENDERER_VAR: &str = "FFX2SE_RENDERER";
 /// Set on the relaunched copy so a second failure is reported instead of retried forever.
 const FALLBACK_VAR: &str = "FFX2SE_RENDERER_FALLBACK";
 
-/// Environment variable naming the window system on Linux: `x11` or `wayland`.
-const WINDOW_SYSTEM_VAR: &str = "FFX2SE_WINDOW_SYSTEM";
-
-/// Whether to open the window through X11 although the desktop runs Wayland. winit 0.30 doesn't report files
-/// dropped on a Wayland window. Nearly every Wayland desktop also runs X11 apps (through Xwayland), and there it does.
-fn prefer_x11() -> bool {
-    let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    cfg!(target_os = "linux")
-        && choose_x11(
-            std::env::var(WINDOW_SYSTEM_VAR).ok().as_deref(),
-            set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"),
-            set("DISPLAY"),
-        )
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum WindowSystem {
+    Wayland,
+    /// X11, because `WAYLAND_DISPLAY` is set but empty. That is how the user asks for it, or this app after Wayland failed.
+    WaylandSkipped,
+    /// What there is: Windows, macOS or X11.
+    Other,
 }
 
-/// Without Wayland there is nothing to choose: winit takes X11 by itself.
-fn choose_x11(asked: Option<&str>, wayland: bool, x11: bool) -> bool {
-    wayland && x11 && asked != Some("wayland")
+fn is_set(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| !v.is_empty())
+}
+
+fn window_system() -> WindowSystem {
+    if !cfg!(target_os = "linux") {
+        return WindowSystem::Other;
+    }
+    choose(is_set("WAYLAND_DISPLAY") || is_set("WAYLAND_SOCKET"), std::env::var_os("WAYLAND_DISPLAY").is_some())
+}
+
+fn choose(wayland: bool, named: bool) -> WindowSystem {
+    match (wayland, named) {
+        (true, _) => WindowSystem::Wayland,
+        (false, true) => WindowSystem::WaylandSkipped,
+        (false, false) => WindowSystem::Other,
+    }
+}
+
+/// Whether a file can be dropped on the window to open it. winit 0.30 doesn't report that on Wayland.
+pub fn takes_drops() -> bool {
+    window_system() != WindowSystem::Wayland
 }
 
 /// Set once the window is up, so a later crash is reported rather than retried with another renderer.
@@ -180,14 +196,13 @@ fn show_error(msg: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::choose_x11;
+    use super::*;
 
     #[test]
-    fn x11_is_chosen_only_where_both_are_available() {
-        assert!(choose_x11(None, true, true));
-        assert!(choose_x11(Some("x11"), true, true));
-        assert!(!choose_x11(Some("wayland"), true, true));
-        assert!(!choose_x11(None, true, false));
-        assert!(!choose_x11(None, false, true));
+    fn wayland_comes_first_and_an_empty_display_skips_it() {
+        assert_eq!(choose(true, true), WindowSystem::Wayland);
+        assert_eq!(choose(true, false), WindowSystem::Wayland);
+        assert_eq!(choose(false, true), WindowSystem::WaylandSkipped);
+        assert_eq!(choose(false, false), WindowSystem::Other);
     }
 }

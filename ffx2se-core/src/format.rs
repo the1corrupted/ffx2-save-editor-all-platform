@@ -27,6 +27,14 @@ impl Platform {
         }
     }
 
+    /// For a button.
+    pub fn short(self) -> &'static str {
+        match self {
+            Platform::Pc => "Steam",
+            Platform::Switch => "Switch",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<Platform> {
         match s.to_ascii_lowercase().as_str() {
             "pc" | "steam" => Some(Platform::Pc),

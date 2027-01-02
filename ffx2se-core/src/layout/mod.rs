@@ -61,6 +61,8 @@ pub struct Notes {
     pub each: Option<fn(usize) -> String>,
     /// What the names of the fields in a row of structs start with.
     pub owners: &'static [&'static str],
+    /// Each bit is a switch of its own. Otherwise the bits belong together as a number.
+    pub bits: bool,
 }
 
 impl Notes {
@@ -77,6 +79,7 @@ impl Notes {
         place: "",
         each: None,
         owners: &[],
+        bits: false,
     };
 }
 
@@ -281,6 +284,16 @@ pub struct Place {
     pub size: usize,
     /// Empty if nobody knows.
     pub name: String,
+}
+
+/// The bytes that only make sense together with byte `at`, because they are one number. None if its bits are switches, or if
+/// nobody knows what they are.
+pub fn number_at(at: usize) -> Option<std::ops::Range<usize>> {
+    let all = entries();
+    let e = &all[all.partition_point(|e| e.end() <= at)];
+    let size = e.kind.size();
+    let start = at - (at - e.offset) % size;
+    (!e.gap && !e.notes.bits).then_some(start..start + size)
 }
 
 /// The value that byte `at` of the save belongs to.

@@ -47,7 +47,7 @@ Each file says at its top what it is for. `format.rs` opens and writes a file, a
 | `auto_build`, `new_save` | catching a party up, and saves made from nothing |
 | `blitzball`, `chocobos`, `experiment`, `tales`, `bestiary` | the minigames and the lists of Shinra's computer |
 | `checks`, `received` | warnings with their fixes, and the flags for things the game gives once |
-| `changes`, `compare`, `copying`, `unmapped` | what differs between two saves, and the values without a field |
+| `changes`, `compare`, `copying`, `unmapped`, `raw` | what differs between two saves, the values without a field, and the bytes behind each screen |
 | `names`, `saves_folder` | the game's names by number, and where the game keeps its saves |
 
 | `ffx2se-gui/src/` | What it holds |
@@ -58,13 +58,15 @@ Each file says at its top what it is for. `format.rs` opens and writes a file, a
 | `characters`, `items`, `dresspheres`, `story_tab`, `misc_tab` | the tabs |
 | `chains_view`, `records_view`, `side_views` | pages of the Story, Items and Misc tabs |
 | `pop_out` | the windows beside the main one. Their contents are in `grid_window`, `blitzball_window`, `creatures_window`, `chapter_window`, `compare_window`, `unmapped_window`, `help` and `about` |
-| `history` | undo and redo |
+| `raw_bytes` | the fold at the bottom of each screen |
+| `history` | undo, redo and Discard |
 | `widgets` | small parts used everywhere |
 
-### Windows, X11 and renderers
+### Windows, Wayland and renderers
 
-* **Window system:** on Linux, `startup.rs` opens the window through X11 if there is an X server, because winit 0.30 doesn't
-  report files that are dropped on a Wayland window. If that fails, it tries Wayland.
+* **Window system:** on Linux, `startup.rs` opens a Wayland window if the desktop has Wayland, and an X11 one if not or if that
+  fails. `WAYLAND_DISPLAY= ./ffx2se-gui` chooses X11. winit 0.30 doesn't report files that are dropped on a Wayland window, so
+  the first screen only offers dropping where it works.
 * **Renderer:** Windows starts with Direct3D 12 through wgpu, everything else with OpenGL through glow. If one fails, the app
   starts over with the other. `FFX2SE_RENDERER=glow` or `FFX2SE_RENDERER=wgpu` chooses.
 * If both fail, a message says so. It is also in `ffx2se-gui-error.log` in the temp folder.
@@ -96,7 +98,16 @@ Where the FFX editor has the same thing, this one calls and places it the same w
 
 The main window has a row for files, one for the open save, and one for the tabs. Dresspheres' garment grids, blitzball,
 creatures, Chapter Skip, file details, unmapped values, Help and About are windows of their own. Point at a value to see its
-address.
+address, or open **Raw bytes** at the bottom of a screen for all of them.
+
+* **Windows:** each belongs to one value of `pop_out::Window`, whose name is also its title and its topic in Help.
+  `App::save_window` draws the row of buttons at the top and the message bar at the bottom. `pop_out::button` and
+  `pop_out::link` open it from anywhere.
+* **Colors:** headings are lavender (`HEADING`), and what opens a window is blue (`window_text`). Yellow is for warnings and
+  unsaved changes, grey for what needs no attention. Color never says something alone.
+* **Lists** get `widgets::search` at the top, and `widgets::nothing_matches` if it finds nothing.
+* **What can't be seen again at a glance** asks first, through `widgets::confirm`: clearing a bag, going back in the story.
+* Nothing may overlap in the smallest window, 900 x 600. A test draws every tab and looks.
 
 ### Text sizes and emphasis
 
@@ -137,6 +148,11 @@ the list, so a new row is in them by itself.
 
 `history.rs` keeps only the bytes that each step changed, never a copy of the save. Undoing swaps them with what is in the
 save, and the same step then serves to redo. One action is one step, and the history has no limit.
+
+Each step knows the window it was made in. **Discard** takes back the steps of one window since the last save, newest first. A
+step has all that the edit changed, such as an ability in both places where the save has it, so all of that goes back together.
+If a later step of another window changed some of the same bytes, the earlier one stays, and the message says so. A skip changes
+nearly everything, so Chapter Skip's Discard only takes back the latest step. Discard is itself a step that Undo takes back.
 
 ### Lookup tables and generators
 

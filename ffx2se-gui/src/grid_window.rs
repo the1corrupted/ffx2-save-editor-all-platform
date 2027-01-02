@@ -1,15 +1,17 @@
 //! The Garment Grid window, named and divided like the game's menus: the grids with their dresspheres, and the abilities of each
 //! dressphere. Flat drawings, without anything of the game's own art.
 
-use crate::pop_out::Look;
-use crate::widgets::{self, ACCENT, MUTED, OK, WARN};
+use crate::pop_out::{Look, Window};
+use crate::widgets::{self, ACCENT, HEADING, MUTED, OK, WARN};
 use crate::App;
+use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui};
 use ffx2se_core::abilities::{self, Spot};
 use ffx2se_core::fields::CHARACTERS;
 use ffx2se_core::garment_grids::{self, EFFECTS};
 use ffx2se_core::inventory;
 use ffx2se_core::names::{self, worn_dressphere, DRESSPHERES, GARMENT_GRIDS};
+use ffx2se_core::raw;
 use ffx2se_core::save::Save;
 
 const LOOK: Look =
@@ -35,11 +37,12 @@ pub struct State {
     /// By its number from 0x5000.
     pub sphere: usize,
     only_owned: bool,
+    search: String,
 }
 
 impl Default for State {
     fn default() -> State {
-        State { open: false, page: Page::Grids, who: 0, grid: 0, sphere: 1, only_owned: true }
+        State { open: false, page: Page::Grids, who: 0, grid: 0, sphere: 1, only_owned: true, search: String::new() }
     }
 }
 
@@ -64,40 +67,33 @@ pub fn waiting(saved: &Save, now: &Save) -> usize {
     grids + owned + worn + learned
 }
 
-/// The button that opens the window, with the number of its unsaved changes.
-pub fn button(ui: &mut Ui, st: &mut State, waiting: usize) {
-    let text = if waiting == 0 { "Garment Grid…".to_string() } else { format!("Garment Grid… ({waiting})") };
-    let r = ui
-        .button(text)
-        .on_hover_text("Opens a window of its own. The number is how many changes there wait to be saved.");
-    if r.clicked() {
-        st.open = !st.open;
+impl State {
+    pub fn show_grid(&mut self, grid: usize) {
+        (self.page, self.grid) = (Page::Grids, grid.min(GARMENT_GRIDS.len() - 1));
+    }
+
+    pub fn show_sphere(&mut self, who: usize, sphere: usize) {
+        (self.page, self.who, self.sphere) = (Page::Abilities, who, sphere);
+    }
+
+    fn raw(&self) -> Vec<std::ops::Range<usize>> {
+        match self.page {
+            Page::Grids => raw::garment_grid(self.grid),
+            Page::Abilities => raw::learned(self.who, self.sphere),
+        }
     }
 }
 
 impl App {
     pub fn grid_window(&mut self, ctx: &egui::Context) {
-        if !self.grids.open {
-            return;
-        }
-        if self.session.is_none() {
-            self.grids.open = false;
-            return;
-        }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            let waiting = app.session.as_ref().map_or(0, |s| waiting(&s.saved, &s.file.save));
-            egui::Panel::bottom("grid_actions").show(ui, |ui| {
-                ui.add_space(6.0);
-                app.save_row(ui, waiting);
-            });
-            egui::CentralPanel::default().show(ui, |ui| {
-                let Some(s) = app.session.as_mut() else { return };
-                if let Err(e) = show(ui, &mut app.grids, &mut s.file.save) {
-                    app.status = format!("That didn't work: {e}");
-                }
-            });
+        let waiting = |app: &App| app.session.as_ref().map_or(0, |s| waiting(&s.saved, &s.file.save));
+        self.save_window(ctx, Window::Grids, &LOOK, waiting, |app, ui| {
+            let ui = &mut app.raw_bytes(ui, &app.grids.raw());
+            match app.session.as_mut() {
+                Some(s) => show(ui, &mut app.grids, &mut s.file.save),
+                None => Ok(()),
+            }
         });
-        self.grids.open &= open;
     }
 }
 
@@ -134,7 +130,7 @@ fn row(ui: &mut Ui, picked: bool, text: &str, dim: bool, end: impl FnOnce(&egui:
     }
     let color = match (picked, dim) {
         (true, _) => Color32::WHITE,
-        (_, true) => Color32::from_gray(105),
+        (_, true) => Color32::from_gray(150),
         _ => ui.visuals().text_color(),
     };
     paint.text(
@@ -167,16 +163,19 @@ fn crown(paint: &egui::Painter, at: Pos2) {
 fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
     let owned = |save: &Save, g| inventory::garment_grid(save, g) == Ok(true);
     egui::Panel::left("grid_list").resizable(false).exact_size(LIST_W).show(ui, |ui| {
+        widgets::search(ui, &mut st.search, "grids");
         let n = (0..GARMENT_GRIDS.len()).filter(|&g| owned(save, g)).count();
-        ui.label(RichText::new(format!("{n} of {} owned", GARMENT_GRIDS.len())).small().color(MUTED));
+        ui.label(RichText::new(format!("{n} of {}", GARMENT_GRIDS.len())).small().color(MUTED));
         ui.checkbox(&mut st.only_owned, "Only those the party has");
         ui.separator();
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+            let mut none = true;
             for (g, name) in GARMENT_GRIDS.iter().enumerate() {
                 let has = owned(save, g);
-                if st.only_owned && !has && st.grid != g {
+                if !widgets::found(&st.search, &[name]) || (st.only_owned && !has && st.grid != g) {
                     continue;
                 }
+                none = false;
                 let clicked = row(ui, st.grid == g, name, !has, |paint, rect| {
                     let wearing = (0..CHARACTERS.len()).filter(|&w| garment_grids::worn_grid(save, w) == Some(g));
                     for (i, w) in wearing.enumerate() {
@@ -187,12 +186,15 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
                     st.grid = g;
                 }
             }
+            if none {
+                widgets::nothing_matches(ui, &mut st.search);
+            }
         });
     });
     let g = st.grid;
     let inner = egui::CentralPanel::default().show(ui, |ui| -> Result<(), String> {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(GARMENT_GRIDS[g]).heading().strong());
+            ui.label(RichText::new(GARMENT_GRIDS[g]).heading().color(HEADING));
             ui.add_space(12.0);
             let mut has = owned(save, g);
             let worn = (0..CHARACTERS.len()).any(|w| garment_grids::worn_grid(save, w) == Some(g));
@@ -207,8 +209,13 @@ fn grids(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> {
             ui.label("Worn by");
             for (w, name) in CHARACTERS.iter().enumerate() {
                 let on = garment_grids::worn_grid(save, w) == Some(g);
-                let text = RichText::new(*name).color(if on { Color32::BLACK } else { GIRLS[w] });
-                let b = egui::Button::new(text).fill(if on { GIRLS[w] } else { Color32::from_rgb(38, 42, 52) });
+                // The dot has her color, as on the grids. The name is white, as on every button that does something.
+                let mut text = LayoutJob::default();
+                for (part, color) in [("●  ", GIRLS[w]), (*name, Color32::WHITE)] {
+                    text.append(part, 0.0, TextFormat::simple(FontId::proportional(widgets::NORMAL), color));
+                }
+                let fill = if on { ACCENT.linear_multiply(0.55) } else { Color32::from_rgb(38, 42, 52) };
+                let b = egui::Button::new(text).fill(fill);
                 let tip =
                     "She keeps her dressphere if it is on this grid, or takes the first one there that she can wear. \
                            Several girls can wear the same grid.";
@@ -302,9 +309,7 @@ fn plate(ui: &mut Ui, save: &mut Save, grid: usize) -> Result<(), String> {
             "Click to choose a dressphere that the party has. One that is on this grid already trades places.",
         );
     }
-    ui.label(
-        RichText::new("The letters show who wears what. The shape isn't the one in the game.").small().color(MUTED),
-    );
+    ui.label(RichText::new("The letters show who wears what. The shape isn't the one in the game.").color(MUTED));
     match set {
         Some((place, sphere)) => garment_grids::set_sphere(save, grid, place, sphere),
         None => Ok(()),
@@ -393,11 +398,11 @@ fn ability_page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), Stri
     let sphere = st.sphere;
     let inner = egui::CentralPanel::default().show(ui, |ui| -> Result<(), String> {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(name_of(sphere)).heading().strong());
+            ui.label(RichText::new(name_of(sphere)).heading().color(HEADING));
             let (known, all) = abilities::progress(save, who, sphere);
             ui.label(RichText::new(format!("{known} of {all} learned")).color(MUTED));
             widgets::divider(ui);
-            if ui.add_enabled(known < all, egui::Button::new("Learn all")).clicked() {
+            if ui.add_enabled(known < all, egui::Button::new("Learn All")).clicked() {
                 abilities::master(save, who, sphere)?;
             }
             if !has_sphere(save, sphere) {
@@ -414,7 +419,6 @@ fn ability_page(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), Stri
                 "Click to learn or forget. What an ability needs is learned with it, and what needs it is forgotten with it. \
                  Right-click for points.",
             )
-            .small()
             .color(MUTED),
         );
         ui.add_space(6.0);
@@ -486,7 +490,7 @@ fn ability_box(
         paint.rect_filled(bar, 1.0, ACCENT);
     }
     let dim = !done && !needs.is_empty();
-    let color = if dim { Color32::from_gray(120) } else { Color32::from_gray(225) };
+    let color = if dim { Color32::from_gray(150) } else { Color32::from_gray(225) };
     let clipped = paint.with_clip_rect(rect.shrink(4.0));
     clipped.text(
         rect.left_top() + vec2(8.0, 4.0),

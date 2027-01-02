@@ -2,7 +2,8 @@
 //! names here, because the game can't rename them, and saves in other languages use letters that `text` doesn't know.
 
 use crate::misc_tab::field_rows;
-use crate::widgets::{self, card, number, MUTED, REVIEW};
+use crate::pop_out;
+use crate::widgets::{self, card, grouped, number, HEADING, MUTED, REVIEW};
 use eframe::egui::{self, RichText, Ui};
 use ffx2se_core::abilities;
 use ffx2se_core::fields::{self, Field, Value, CHARACTERS};
@@ -29,50 +30,54 @@ fn int(save: &Save, name: &str) -> Result<u32, String> {
     }
 }
 
+/// Below this width, the cards go under each other.
+const TWO_COLUMNS: f32 = 940.0;
+
 pub fn show(ui: &mut Ui, picked: &mut usize, save: &mut Save) -> Result<(), String> {
+    ui.add_space(4.0);
     ui.horizontal(|ui| -> Result<(), String> {
+        let girls: Vec<_> = CHARACTERS.iter().enumerate().map(|(i, c)| (i, c.to_string())).collect();
+        widgets::chips(ui, picked, &girls);
+        widgets::divider(ui);
         party_order(ui, save)?;
         ui.add_space(12.0);
         everyone(ui, save)
     })
     .inner?;
     ui.separator();
-    egui::Panel::left("characters").resizable(false).exact_size(200.0).show(ui, |ui| {
-        ui.label(RichText::new("CHARACTERS").small().color(MUTED));
-        ui.separator();
-        for (i, who) in CHARACTERS.iter().enumerate() {
-            if widgets::list_row(ui, *picked == i, who).clicked() {
-                *picked = i;
-            }
-        }
-    });
     let who = *picked;
     let mut result = Ok(());
-    egui::CentralPanel::default().show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(CHARACTERS[who]).heading().strong());
-            ui.add_space(12.0);
-            ui.label("Dressphere");
-            result = dressphere(ui, save, who);
-        });
-        ui.add_space(6.0);
-        egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-            let mut add = |ui: &mut Ui, title: &str, f: fn(&mut Ui, &mut Save, usize) -> Result<(), String>| {
-                if let Err(e) = card(ui, title, "", |ui| f(ui, save, who)) {
-                    result = Err(e);
-                }
-                ui.add_space(10.0);
-            };
-            ui.columns(2, |ui| {
-                add(&mut ui[0], "Stats", stats_card);
-                add(&mut ui[1], "Level", level_card);
-                add(&mut ui[1], "Equipment", equipment_card);
-                add(&mut ui[1], "Battle Record", |ui, save, who| {
-                    let prefix = CHARACTERS[who].to_lowercase() + "_";
-                    let names: Vec<_> = RECORD.iter().map(|f| format!("{prefix}{f}")).collect();
-                    field_rows(ui, save, "record", &names, &prefix)
-                });
-            });
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(CHARACTERS[who]).heading().color(HEADING));
+        ui.add_space(12.0);
+        ui.label("Dressphere");
+        result = dressphere(ui, save, who);
+    });
+    ui.add_space(6.0);
+    egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+        let mut add = |ui: &mut Ui, title: &str, f: fn(&mut Ui, &mut Save, usize) -> Result<(), String>| {
+            if let Err(e) = card(ui, title, "", |ui| f(ui, save, who)) {
+                result = Err(e);
+            }
+            ui.add_space(10.0);
+        };
+        let record: fn(&mut Ui, &mut Save, usize) -> Result<(), String> = |ui, save, who| {
+            let prefix = CHARACTERS[who].to_lowercase() + "_";
+            let names: Vec<_> = RECORD.iter().map(|f| format!("{prefix}{f}")).collect();
+            field_rows(ui, save, "record", &names, &prefix)
+        };
+        if ui.available_width() < TWO_COLUMNS {
+            add(ui, "Level", level_card);
+            add(ui, "Stats", stats_card);
+            add(ui, "Equipment", equipment_card);
+            add(ui, "Battle Record", record);
+            return;
+        }
+        ui.columns(2, |ui| {
+            add(&mut ui[0], "Stats", stats_card);
+            add(&mut ui[1], "Level", level_card);
+            add(&mut ui[1], "Equipment", equipment_card);
+            add(&mut ui[1], "Battle Record", record);
         });
     });
     result
@@ -98,7 +103,7 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
                 if let Some(n) = number(ui, now, max, &tip) {
                     f.write(save, Value::Int(n))?;
                 }
-                ui.label(RichText::new(format!("/ {max}")).color(MUTED));
+                ui.label(RichText::new(format!("/ {}", grouped(max))).color(MUTED));
                 ui.end_row();
             }
             Ok::<(), String>(())
@@ -123,11 +128,15 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
         .show(ui, |ui| {
             for (i, p) in parts.iter().enumerate() {
                 widgets::cell(ui, NAME_W, STAT_NAMES[i]);
-                right(ui, RichText::new(p.level.to_string()).color(MUTED));
+                right(ui, RichText::new(grouped(p.level.unsigned_abs())).color(MUTED));
                 let adds = gear.iter().filter(|g| g.adds[i] != 0);
                 let unit = if i < 2 { "%" } else { "" };
                 let tip: Vec<_> = adds.map(|g| format!("{}: {:+}{unit}", g.name, g.adds[i])).collect();
-                let text = if p.gear == 0 { "0".into() } else { format!("{:+}", p.gear) };
+                let text = if p.gear == 0 {
+                    "0".into()
+                } else {
+                    format!("{}{}", if p.gear < 0 { "-" } else { "+" }, grouped(p.gear.unsigned_abs()))
+                };
                 let r = right(ui, RichText::new(text).color(MUTED));
                 if !tip.is_empty() {
                     r.on_hover_text(tip.join("\n"));
@@ -156,9 +165,9 @@ fn stats_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
 /// The total, and the number in the save if that is another.
 fn total(ui: &mut Ui, p: &Parts) {
     if p.total == p.stored {
-        right(ui, RichText::new(p.total.to_string())).on_hover_text(TOTAL_TIP);
+        right(ui, RichText::new(grouped(p.total))).on_hover_text(TOTAL_TIP);
     } else {
-        let text = RichText::new(p.total.to_string()).color(REVIEW);
+        let text = RichText::new(grouped(p.total)).color(REVIEW);
         right(ui, text).on_hover_text(format!("{TOTAL_TIP}\nThis save has {}.", p.stored));
     }
 }
@@ -192,7 +201,8 @@ fn level_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String> {
             let (_, next, tip) = field(save, who, "next_level_exp")?;
             ui.label("Next Level");
             let left = next.saturating_sub(experience);
-            let text = if next == 0 { "none".into() } else { format!("at {next}, {left} to go") };
+            let (next, left) = (widgets::grouped(next), widgets::grouped(left));
+            let text = if next == "0" { "none".into() } else { format!("at {next}, {left} to go") };
             ui.label(RichText::new(text).color(MUTED)).on_hover_text(tip);
             ui.end_row();
             Ok(())
@@ -208,7 +218,13 @@ fn equipment_card(ui: &mut Ui, save: &mut Save, who: usize) -> Result<(), String
             let (_, grid, tip) = field(save, who, "garment_grid")?;
             ui.label("Garment Grid");
             let name = GARMENT_GRIDS.get(grid as usize).map_or(format!("{grid:#06X}"), |n| n.to_string());
-            ui.label(name).on_hover_text(tip);
+            ui.horizontal(|ui| {
+                ui.label(name).on_hover_text(tip);
+                let change = ui.button(widgets::window_text("Change…"));
+                if change.on_hover_text("Opens the Garment Grid window at this grid").clicked() {
+                    pop_out::open(ui.ctx(), pop_out::Open::Grid(grid as usize));
+                }
+            });
             ui.end_row();
             for slot in 0..2 {
                 let (_, id, tip) = field(save, who, &format!("accessory_{}", slot + 1))?;

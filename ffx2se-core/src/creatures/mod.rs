@@ -366,7 +366,7 @@ fn blank(save: &mut Save, slot: usize) -> Result<(), String> {
 }
 
 /// All that belongs to one creature, apart from its place in the order of the party.
-fn parts(slot: usize) -> [Range<usize>; 4] {
+pub(crate) fn parts(slot: usize) -> [Range<usize>; 4] {
     let part = |start: usize, i: usize, size: usize| start + i * size..start + (i + 1) * size;
     [
         part(span!(guests).start, FIRST + slot, size_of::<Character>()),

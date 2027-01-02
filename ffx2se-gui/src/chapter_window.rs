@@ -1,12 +1,13 @@
 //! The Chapter Skip window: pick a point of the story to move the open save to. Auto-Build brings the party up to it.
 
-use crate::pop_out::Look;
-use crate::widgets::{cell, MUTED, OK, WARN};
+use crate::pop_out::{Look, Window};
+use crate::widgets::{cell, confirm, found, grouped, hint, nothing_matches, search, HEADING, MUTED, OK, WARN};
 use crate::App;
 use eframe::egui::{self, Color32, RichText, Sense, Ui};
 use ffx2se_core::auto_build::{self, Added, Goal};
 use ffx2se_core::fields::CHARACTERS;
 use ffx2se_core::names::{ACCESSORIES, DRESSPHERES, GARMENT_GRIDS, ITEMS};
+use ffx2se_core::raw;
 use ffx2se_core::save::Save;
 use ffx2se_core::stats;
 use ffx2se_core::story::points::{self, Point};
@@ -38,10 +39,18 @@ pub struct State {
     scrolled: bool,
     /// The party is behind the picked point, by this much: what to do about it?
     asking: Option<Added>,
+    /// What to say at the bottom of the window.
     done: Option<String>,
+    /// Asking whether to go back to the picked point.
+    going_back: bool,
 }
 
 impl State {
+    /// Scroll the list to where the save is.
+    pub fn scroll_to_save(&mut self) {
+        self.scrolled = false;
+    }
+
     /// Another save is open now.
     pub fn new_save(&mut self) {
         *self = State {
@@ -55,36 +64,16 @@ impl State {
 
 impl App {
     pub fn chapter_window(&mut self, ctx: &egui::Context) {
-        if !self.chapters.open {
-            return;
-        }
-        if self.session.is_none() {
-            self.chapters.open = false;
-            return;
-        }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            let waiting =
-                app.session.as_ref().map_or(0, |s| usize::from(points::closest(&s.saved) != here(&s.file.save)));
-            egui::Panel::bottom("chapter_save").show(ui, |ui| {
-                ui.add_space(6.0);
-                app.save_row(ui, waiting);
-            });
-            egui::CentralPanel::default().show(ui, |ui| {
-                let Some(s) = app.session.as_mut() else { return };
-                if let Err(e) = show(ui, &mut app.chapters, &mut s.file.save) {
-                    app.status = format!("Nothing was changed: {e}");
-                }
-            });
+        let waiting = |app: &App| app.session.as_ref().map_or(0, |s| usize::from(here(&s.saved) != here(&s.file.save)));
+        self.save_window(ctx, Window::Chapters, &LOOK, waiting, |app, ui| {
+            let ui = &mut app.raw_bytes(ui, &raw::progress());
+            let Some(s) = app.session.as_mut() else { return Ok(()) };
+            show(ui, &mut app.chapters, &mut s.file.save)?;
+            if let Some(done) = app.chapters.done.take() {
+                app.status = done;
+            }
+            Ok(())
         });
-        self.chapters.open &= open;
-    }
-}
-
-pub fn button(ui: &mut Ui, st: &mut State) {
-    let tip = "Opens a window of its own, to move the save to another point of the story. Auto-Build can bring the party up to it.";
-    if ui.button("Chapter Skip…").on_hover_text(tip).clicked() {
-        st.open = !st.open;
-        st.scrolled = false;
     }
 }
 
@@ -106,18 +95,6 @@ fn place(p: &Point, spoilers: bool) -> &'static str {
     } else {
         p.place()
     }
-}
-
-fn thousands(n: u32) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// Move the save to a point. With `build`, the party gets what it lacks there.
@@ -155,12 +132,23 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
     }
 
     let mut result = Ok(());
+    if st.going_back {
+        let text = "Going back undoes what happened after that point of the story, and closes the chests of later \
+                    chapters. The party, its items and its gil stay. Undo takes the whole skip back.";
+        if let Some(yes) = confirm(ui.ctx(), text, "Go back") {
+            st.going_back = false;
+            if yes {
+                result = st.skip_now(save);
+            }
+        }
+    }
     egui::Panel::bottom("chapter_actions").show(ui, |ui| {
         ui.add_space(6.0);
-        for text in [SETS, KEEPS] {
-            ui.label(RichText::new(text).small());
-        }
-        ui.label(RichText::new(UNTESTED).small().color(WARN));
+        ui.horizontal(|ui| {
+            ui.label("Moves the story and the place. The party, its items and its gil stay.");
+            hint(ui, &format!("{SETS}\n\n{KEEPS}"));
+        });
+        ui.label(RichText::new(UNTESTED).color(MUTED));
         ui.add_space(4.0);
         let picked = st.picked.map(|i| &points::all()[i]);
         if let Some(p) = picked.or(here.map(|i| &points::all()[i])) {
@@ -185,9 +173,6 @@ pub fn show(ui: &mut Ui, st: &mut State, save: &mut Save) -> Result<(), String> 
                 }
             }
         });
-        if let Some(done) = &st.done {
-            ui.label(RichText::new(done).color(OK));
-        }
     });
     egui::CentralPanel::default().show(ui, |ui| list(ui, st, here));
     result
@@ -206,6 +191,16 @@ impl State {
                 return Ok(());
             }
         }
+        if here.is_none_or(|h| i < h) {
+            self.going_back = true;
+            return Ok(());
+        }
+        self.skip_now(save)
+    }
+
+    fn skip_now(&mut self, save: &mut Save) -> Result<(), String> {
+        let Some(i) = self.picked else { return Ok(()) };
+        let point = &points::all()[i];
         let added = skip(save, point, false)?;
         self.moved(point, &added);
         Ok(())
@@ -220,8 +215,8 @@ impl State {
 }
 
 fn list(ui: &mut Ui, st: &mut State, here: Option<usize>) {
+    search(ui, &mut st.search, "places and chapters");
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut st.search).hint_text("Find place or chapter…").desired_width(220.0));
         ui.checkbox(&mut st.spoilers, "Show spoilers")
             .on_hover_text("Shows the names of places that give something away.");
     });
@@ -231,11 +226,15 @@ fn list(ui: &mut Ui, st: &mut State, here: Option<usize>) {
             cell(ui, width, RichText::new(title).small().color(MUTED));
         }
     });
-    let q = st.search.trim().to_lowercase();
+    let q = st.search.clone();
+    if !points::all().iter().any(|p| found(&q, &[place(p, st.spoilers), &chapter(p)])) {
+        nothing_matches(ui, &mut st.search);
+        return;
+    }
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         for (i, p) in points::all().iter().enumerate() {
             let name = place(p, st.spoilers);
-            if !name.to_lowercase().contains(&q) && !chapter(p).to_lowercase().contains(&q) {
+            if !found(&q, &[name, &chapter(p)]) {
                 continue;
             }
             let (picked, is_here) = (st.picked == Some(i), here == Some(i));
@@ -254,7 +253,7 @@ fn list(ui: &mut Ui, st: &mut State, here: Option<usize>) {
                         if is_here { format!("{name}  (you are here)") } else { name.into() },
                         p.progress.to_string(),
                         format!("{}:{:02}", goal.play_time / 60, goal.play_time % 60),
-                        thousands(goal.gil),
+                        grouped(goal.gil),
                         levels(&goal),
                     ];
                     for ((_, width), text) in COLUMNS.into_iter().zip(texts) {
@@ -300,7 +299,8 @@ fn compare(ui: &mut Ui, p: &Point, save: &Save) {
 /// The question in place of the list, for a party that is behind. None until it is answered, then whether to build, and None
 /// for not skipping at all.
 fn ask(ui: &mut Ui, point: &Point, added: &Added, spoilers: bool) -> Option<Option<bool>> {
-    ui.heading(format!("Skip to {}: {}", point.number, place(point, spoilers)));
+    let title = format!("Skip to {}: {}", point.number, place(point, spoilers));
+    ui.label(RichText::new(title).heading().color(HEADING));
     ui.add_space(4.0);
     ui.label("Your party has less than the developers had at this point. Auto-Build would add:");
     ui.add_space(6.0);
@@ -311,8 +311,7 @@ fn ask(ui: &mut Ui, point: &Point, added: &Added, spoilers: bool) -> Option<Opti
             RichText::new(
                 "Auto-Build only adds, up to what the developers had. What you have more of stays. Ability points go where \
                  guides advise: healing for Yuna, stealing and magic for Rikku, breaks and Dark Knight for Paine.",
-            )
-            .small(),
+            ),
         );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
@@ -367,7 +366,7 @@ fn lines(added: &Added) -> Vec<(String, String)> {
     };
     add("Dresspheres", added.spheres.iter().map(|&s| DRESSPHERES[s].into()).collect());
     add("Garment grids", added.grids.iter().map(|&g| GARMENT_GRIDS[g].into()).collect());
-    add("Gil", (added.gil > 0).then(|| thousands(added.gil)).into_iter().collect());
+    add("Gil", (added.gil > 0).then(|| grouped(added.gil)).into_iter().collect());
     add("Items", added.items.iter().map(|&(i, n)| format!("{n} {}", ITEMS[i])).collect());
     out
 }
@@ -384,7 +383,7 @@ fn summary(added: &Added) -> String {
         count(added.accessories.len(), "accessory", "accessories"),
         count(added.spheres.len(), "dressphere", "dresspheres"),
         count(added.grids.len(), "garment grid", "garment grids"),
-        (added.gil > 0).then(|| format!("{} gil", thousands(added.gil))),
+        (added.gil > 0).then(|| format!("{} gil", grouped(added.gil))),
         count(added.items.iter().map(|i| usize::from(i.1)).sum(), "item", "items"),
     ];
     parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
@@ -417,11 +416,13 @@ mod tests {
         assert_eq!(added.levels[0], Some((5, auto_build::goal(point).levels[0])));
         assert_eq!(here(&save), Some(60));
 
-        // Back again asks nothing and keeps the levels.
+        // Back again only asks whether to, and keeps the levels.
         let mut st = State { picked: Some(4), ..State::default() };
         let now = here(&save);
         st.start(&mut save, now).unwrap();
-        assert!(st.asking.is_none() && st.done.is_some());
+        assert!(st.asking.is_none() && st.going_back && st.done.is_none());
+        st.skip_now(&mut save).unwrap();
+        assert!(st.done.is_some());
         assert_eq!((here(&save), stats::level(&save, 0)), (Some(4), u32::from(added.levels[0].unwrap().1)));
     }
 }

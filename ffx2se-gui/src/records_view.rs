@@ -1,6 +1,7 @@
 //! Counts and what they give, the monster list, and the people whose profiles can be read.
 
-use crate::widgets::{card, cell, columns, MUTED, OK, WARN};
+use crate::chains_view::Filter;
+use crate::widgets::{blocks, card, cell, columns, MUTED, OK, WARN};
 use eframe::egui::{self, RichText, Ui};
 use ffx2se_core::bestiary::{self, Known, MONSTERS, PEOPLE};
 use ffx2se_core::fields;
@@ -9,17 +10,21 @@ use ffx2se_core::story::chests::CHESTS;
 use ffx2se_core::story::goals::{Goal, TierState, GOALS};
 use ffx2se_core::tales::{self, TALES};
 
-pub fn goals(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
+pub fn goals(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String> {
+    let Filter { search, spoilers, .. } = *filter;
     let mut result = Ok(());
     let fits = |g: &&Goal| {
         let words = [g.name, g.place].into_iter().chain(g.tiers.iter().filter(|_| spoilers).map(|t| t.reward));
         words.into_iter().any(|w| w.to_lowercase().contains(search))
     };
+    if !GOALS.iter().any(|g| fits(&g)) {
+        return Ok(true);
+    }
     egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
         let note =
             "Counts that give something once they are high enough. Changing a count gives no prize by itself: the \
                     game does that when you talk to the right person. Untested in the game.";
-        ui.label(RichText::new(note).small().color(MUTED));
+        ui.label(RichText::new(note).color(MUTED));
         ui.add_space(4.0);
         // Room for the scroll bar.
         ui.set_max_width(ui.available_width() - 12.0);
@@ -31,7 +36,7 @@ pub fn goals(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Resu
             }
         });
     });
-    result
+    result.map(|()| false)
 }
 
 fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<(), String> {
@@ -51,6 +56,7 @@ fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<(), St
                 }
             }
             ui.label(RichText::new(format!("of {}", g.top())).color(MUTED));
+            blocks(ui, now, g.top(), OK);
             if g.finished(save)? {
                 ui.label(RichText::new("done").color(OK));
             }
@@ -64,11 +70,11 @@ fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<(), St
                 TierState::Reached => (", reached", WARN),
                 TierState::Open => ("", MUTED),
             };
-            ui.label(RichText::new(format!("{}: {reward}{state}", t.need)).small().color(color));
+            ui.label(RichText::new(format!("{}: {reward}{state}", t.need)).color(color));
         }
         if g.until > 0 {
             let until = format!("It can be raised until the end of Chapter {}.", g.until);
-            ui.label(RichText::new(until).small().color(MUTED));
+            ui.label(RichText::new(until).color(MUTED));
         }
         Ok(())
     });
@@ -76,7 +82,8 @@ fn goal(ui: &mut Ui, save: &mut Save, g: &Goal, spoilers: bool) -> Result<(), St
     r
 }
 
-pub fn chests(ui: &mut Ui, save: &mut Save, chapter: u8, search: &str, spoilers: bool) -> Result<(), String> {
+pub fn chests(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String> {
+    let Filter { chapter, search, spoilers } = *filter;
     let mut result = Ok(());
     let now = fields::find("chapter")?.as_game_reads(save)?;
     let shown: Vec<_> = CHESTS
@@ -84,12 +91,15 @@ pub fn chests(ui: &mut Ui, save: &mut Save, chapter: u8, search: &str, spoilers:
         .filter(|c| [0, c.chapter].contains(&chapter) || c.chapter == 0)
         .filter(|c| c.place.to_lowercase().contains(search) || (spoilers && c.contents.to_lowercase().contains(search)))
         .collect();
+    if shown.is_empty() {
+        return Ok(true);
+    }
     let opened = shown.iter().filter(|c| c.opened(save) == Ok(true)).count();
     card(ui, "Treasure chests", &format!("{opened} of {} opened", shown.len()), |ui| {
         let note =
             "Most chests are filled again in a later chapter. Changing one here doesn't give or take what is in it: \
                     the party can open it again in the game, if its chapter isn't over. Untested in the game.";
-        ui.label(RichText::new(note).small().color(MUTED));
+        ui.label(RichText::new(note).color(MUTED));
         ui.horizontal(|ui| {
             for (name, on) in [("Mark listed as opened", true), ("Mark listed as not opened", false)] {
                 if ui.add_enabled(!shown.is_empty(), egui::Button::new(name)).clicked() {
@@ -120,15 +130,19 @@ pub fn chests(ui: &mut Ui, save: &mut Save, chapter: u8, search: &str, spoilers:
             }
         });
     });
-    result
+    result.map(|()| false)
 }
 
 const KNOWN: [(Known, &str); 3] =
     [(Known::Met, "Met"), (Known::Defeated, "Defeated"), (Known::Oversoul, "Defeated in Oversoul")];
 
-pub fn monsters(ui: &mut Ui, save: &mut Save, search: &str) -> Result<(), String> {
+pub fn monsters(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String> {
+    let Filter { search, .. } = *filter;
     let mut result = Ok(());
     let shown: Vec<_> = MONSTERS.iter().filter(|m| m.name.to_lowercase().contains(search)).collect();
+    if shown.is_empty() {
+        return Ok(true);
+    }
     let [met, defeated, oversoul] = Known::ALL.map(|k| bestiary::count(save, k));
     let note = format!("{} met, {} defeated, {} in Oversoul, of {}", met?, defeated?, oversoul?, MONSTERS.len());
     card(ui, "Monsters", &note, |ui| {
@@ -159,10 +173,11 @@ pub fn monsters(ui: &mut Ui, save: &mut Save, search: &str) -> Result<(), String
             }
         });
     });
-    result
+    result.map(|()| false)
 }
 
-pub fn people(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
+pub fn people(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String> {
+    let Filter { search, spoilers, .. } = *filter;
     let mut result = Ok(());
     let mut met = [false; PEOPLE.len()];
     for (i, m) in met.iter_mut().enumerate() {
@@ -171,9 +186,7 @@ pub fn people(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Res
     let known = met.iter().filter(|m| **m).count();
     card(ui, "People", &format!("{known} of {} profiles can be read on the airship", PEOPLE.len()), |ui| {
         if !spoilers {
-            ui.label(
-                RichText::new("Those not met yet have no name here until the spoilers are shown.").small().color(MUTED),
-            );
+            ui.label(RichText::new("Those not met yet have no name here until the spoilers are shown.").color(MUTED));
         }
         egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
             ui.columns(3, |ui| {
@@ -190,12 +203,16 @@ pub fn people(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Res
             });
         });
     });
-    result
+    result.map(|()| false)
 }
 
-pub fn tales(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Result<(), String> {
+pub fn tales(ui: &mut Ui, save: &mut Save, filter: &Filter) -> Result<bool, String> {
+    let Filter { search, spoilers, .. } = *filter;
     let mut result = Ok(());
     let shown: Vec<_> = TALES.iter().filter(|t| t.name.to_lowercase().contains(search)).collect();
+    if shown.is_empty() {
+        return Ok(true);
+    }
     let note = format!("{} of {} complete, in the Creature Creator", tales::count(save)?, TALES.len());
     card(ui, "Fiend tales", &note, |ui| {
         ui.horizontal(|ui| {
@@ -214,10 +231,10 @@ pub fn tales(ui: &mut Ui, save: &mut Save, search: &str, spoilers: bool) -> Resu
                     result = t.set_complete(save, on);
                 }
                 if let (true, Some(prize)) = (spoilers, t.prize) {
-                    ui.label(RichText::new(prize).small().color(MUTED));
+                    ui.label(RichText::new(prize).color(MUTED));
                 }
             });
         });
     });
-    result
+    result.map(|()| false)
 }

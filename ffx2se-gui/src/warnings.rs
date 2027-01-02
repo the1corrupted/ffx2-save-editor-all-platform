@@ -11,8 +11,6 @@ use ffx2se_core::checks::{self, Fix, Level, Place, Problem};
 use ffx2se_core::fields;
 use ffx2se_core::save::{CrcStatus, Save};
 
-/// The room the button takes in its row, kept free when there is nothing to warn about.
-pub const BUTTON_W: f32 = 52.0;
 /// Width of a line's text, and of the button after it.
 const TEXT_W: f32 = 450.0;
 const FIX_W: f32 = 56.0;
@@ -118,7 +116,8 @@ impl App {
     pub fn warnings(&mut self, ui: &mut Ui) {
         let list = self.warning_list();
         let Some(worst) = list.first() else { return };
-        let button = egui::Button::new(RichText::new("⚠ ⏷").color(Color32::BLACK)).fill(color(worst.level));
+        let button = egui::Button::new(RichText::new(format!("⚠ {} ⏷", list.len())).color(Color32::BLACK))
+            .fill(color(worst.level));
         let (mut go, mut fix) = (None, None);
         let stay_open =
             egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
@@ -195,7 +194,7 @@ impl App {
     }
 }
 
-fn color(level: Level) -> Color32 {
+pub fn color(level: Level) -> Color32 {
     match level {
         Level::Risk => WARN,
         Level::Review => REVIEW,

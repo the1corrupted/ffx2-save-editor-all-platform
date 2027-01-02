@@ -2,15 +2,23 @@
 //! copied from the other save, or taken back. The other one is only ever read.
 
 use crate::misc_tab::clock;
-use crate::pop_out::Look;
-use crate::widgets::{chips, file_dialog, offset_tip, ACCENT, MUTED, OK, RED, WARN};
+use crate::pop_out::{self, Look, Window};
+use crate::top_bar::place_name;
+use crate::warnings::{self, Warning};
+use crate::widgets::{card, chips, file_dialog, grouped, offset_tip, HEADING, MUTED, OK, RED, WARN};
 use crate::{App, Session};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use ffx2se_core::compare::{compare, Comparison, Group, Line, RawChange, Sign};
 use ffx2se_core::copying::What;
-use ffx2se_core::fields;
+use ffx2se_core::creatures;
+use ffx2se_core::fields::{self, CHARACTERS};
 use ffx2se_core::format::SaveFile;
+use ffx2se_core::garment_grids;
+use ffx2se_core::inventory;
+use ffx2se_core::names::{self, DRESSPHERES, GARMENT_GRIDS};
 use ffx2se_core::save::{CrcStatus, Save};
+use ffx2se_core::stats;
+use ffx2se_core::story;
 use std::path::{Path, PathBuf};
 
 /// A comparison with more lines than this starts out folded, so that it reads as an overview.
@@ -20,19 +28,20 @@ const LIST_HEIGHT: f32 = 280.0;
 
 const LOOK: Look = Look { id: "details", title: "File Details", size: [860.0, 640.0], min: [560.0, 360.0] };
 
-/// What the open save is compared with.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum With {
+pub enum Page {
     #[default]
+    Summary,
+    /// What differs from another save.
     AnotherSave,
-    /// Itself, as it is in the file.
+    /// What differs from the file: the unsaved changes.
     File,
 }
 
 #[derive(Default)]
 pub struct State {
     pub open: bool,
-    with: With,
+    page: Page,
     other: Option<(PathBuf, Save)>,
     /// Why the file last chosen couldn't be read.
     error: Option<String>,
@@ -78,45 +87,53 @@ impl App {
             self.compare = State::default();
             return;
         }
-        let open = self.pop_out(ctx, &LOOK, |app, ui| {
-            let Some(s) = app.session.as_mut() else { return };
+        let warnings = self.warning_list();
+        let waiting = |app: &App| {
+            let s = app.session.as_ref().filter(|s| s.unsaved());
+            s.map_or(0, |s| ffx2se_core::changes::between(&s.saved, &s.file.save).len())
+        };
+        self.save_window(ctx, Window::Details, &LOOK, waiting, |app, ui| {
+            let Some(s) = app.session.as_mut() else { return Ok(()) };
             let st = &mut app.compare;
             ui.horizontal(|ui| {
-                let pages = [(With::AnotherSave, "Compare".into()), (With::File, "Unsaved changes".into())];
-                chips(ui, &mut st.with, &pages);
+                let pages = [
+                    (Page::Summary, "Summary".into()),
+                    (Page::AnotherSave, "Compare".into()),
+                    (Page::File, "Unsaved changes".into()),
+                ];
+                chips(ui, &mut st.page, &pages);
             });
             ui.add_space(4.0);
-            match st.with {
-                With::AnotherSave => st.header(ui, s),
-                With::File => st.unsaved_header(ui, s),
+            match st.page {
+                Page::Summary => return summary(ui, s, &warnings),
+                Page::AnotherSave => st.header(ui, s),
+                Page::File => st.unsaved_header(ui, s),
             }
             let mut wanted = Vec::new();
             egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| st.list(ui, s, &mut wanted));
-            let from = match st.with {
-                With::AnotherSave => st.other.as_ref().map(|(_, save)| save),
-                With::File => Some(&s.saved),
+            let from = match st.page {
+                Page::AnotherSave => st.other.as_ref().map(|(_, save)| save),
+                _ => Some(&s.saved),
             };
-            if let Some(from) = from {
-                let copied = wanted.into_iter().try_for_each(|w| w.copy(from, &mut s.file.save));
-                if let Err(e) = copied {
-                    app.status = format!("That didn't work: {e}");
-                }
-            }
+            let Some(from) = from else { return Ok(()) };
+            wanted.into_iter().try_for_each(|w| w.copy(from, &mut s.file.save))
         });
-        self.compare.open &= open;
     }
 
     /// Open the window at the unsaved changes.
     pub fn show_unsaved(&mut self) {
         self.compare.open = true;
-        self.compare.with = With::File;
+        self.compare.page = Page::File;
     }
 }
 
 impl State {
     fn choose(&mut self, path: &Path) {
         match SaveFile::open(path) {
-            Ok(f) => *self = State { open: true, other: Some((path.to_path_buf(), f.save)), ..Default::default() },
+            Ok(f) => {
+                let other = Some((path.to_path_buf(), f.save));
+                *self = State { open: true, page: Page::AnotherSave, other, ..Default::default() }
+            }
             Err(e) => self.error = Some(format!("Could not open {}: {e}", path.display())),
         }
     }
@@ -151,7 +168,7 @@ impl State {
             }
             ui.horizontal_wrapped(|ui| {
                 from.label(ui);
-                ui.label(RichText::new("➡").color(ACCENT));
+                ui.label(RichText::new("➡").color(MUTED));
                 to.label(ui);
             });
             if matches!(save.crc_status(), CrcStatus::Mismatch { .. }) {
@@ -160,8 +177,11 @@ impl State {
             if s.unsaved() {
                 ui.label(RichText::new("This compares the files, so your unsaved changes aren't in it.").color(MUTED));
             }
-            let how = "Point at a line to copy it into the open save. The story can't be copied: use Chapter Skip.";
-            ui.label(RichText::new(how).color(MUTED));
+            ui.horizontal_wrapped(|ui| {
+                let how = "Point at a line to copy it into the open save. The story can't be copied: use";
+                ui.label(RichText::new(how).color(MUTED));
+                pop_out::link(ui, Window::Chapters);
+            });
         } else {
             self.made = None;
             ui.label("See what differs between the open file and another save.");
@@ -201,20 +221,20 @@ impl State {
             Some(Ok(c)) => c,
         };
         if c.is_empty() {
-            if self.with == With::AnotherSave {
+            if self.page == Page::AnotherSave {
                 ui.label("These two saves are the same.");
             }
             return;
         }
-        let from = match self.with {
-            With::AnotherSave => self.other.as_ref().map_or(&s.saved, |(_, save)| save),
-            With::File => &s.saved,
+        let from = match self.page {
+            Page::AnotherSave => self.other.as_ref().map_or(&s.saved, |(_, save)| save),
+            _ => &s.saved,
         };
         let lines: usize = c.known.iter().map(|g| g.lines.len()).sum();
         let unfolded = lines + c.unmapped.len() <= MOST_UNFOLDED;
         for g in &c.known {
             folding_list(ui, g.title, g.lines.len(), unfolded, |ui, i| {
-                wanted.extend(line(ui, &g.lines[i], self.with, |w| w.same(from, &s.file.save)));
+                wanted.extend(line(ui, &g.lines[i], self.page, |w| w.same(from, &s.file.save)));
             });
             self.copy_all(ui, g, unfolded, wanted);
         }
@@ -223,8 +243,8 @@ impl State {
         }
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Unmapped values").color(ACCENT));
-            ui.label(RichText::new("what the editor has no field for").small().color(MUTED));
+            ui.label(RichText::new("Unmapped values").color(HEADING));
+            ui.label(RichText::new("what the editor has no field for").color(MUTED));
         });
         let (named, unknown): (Vec<_>, Vec<_>) = c.unmapped.iter().partition(|r| !r.name.is_empty());
         for (title, rows) in [("Someone has an idea", named), ("Nobody knows", unknown)] {
@@ -242,10 +262,10 @@ impl State {
         if all.is_empty() || one_line || !is_unfolded(ui, g.title, unfolded) {
             return;
         }
-        let text = match (self.with, all.as_slice()) {
-            (With::AnotherSave, [What::Girl(_)]) => format!("Copy all of {}", g.title),
-            (With::AnotherSave, _) => format!("Copy these {}", all.len()),
-            (With::File, _) => "Take these back".into(),
+        let text = match (self.page, all.as_slice()) {
+            (Page::AnotherSave, [What::Girl(_)]) => format!("Copy all of {}", g.title),
+            (Page::AnotherSave, _) => format!("Copy these {}", all.len()),
+            _ => "Take these back".into(),
         };
         ui.horizontal(|ui| {
             ui.add_space(18.0);
@@ -293,7 +313,7 @@ impl State {
 
 /// Draw a line. Returns what to copy if its button is clicked. The parts of one girl only go together, so those have no
 /// button of their own.
-fn line(ui: &mut Ui, l: &Line, with: With, same: impl FnOnce(What) -> bool) -> Option<What> {
+fn line(ui: &mut Ui, l: &Line, page: Page, same: impl FnOnce(What) -> bool) -> Option<What> {
     let color = match l.sign {
         Sign::Up => OK,
         Sign::Down => RED,
@@ -305,10 +325,10 @@ fn line(ui: &mut Ui, l: &Line, with: With, same: impl FnOnce(What) -> bool) -> O
     let mut clicked = false;
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if let Some(what) = what {
-            if with == With::AnotherSave && same(what) {
+            if page == Page::AnotherSave && same(what) {
                 ui.label(RichText::new("✔").color(OK)).on_hover_text("The open save has this already.");
             } else if ui.rect_contains_pointer(row) {
-                clicked = ui.small_button(if with == With::File { "Take back" } else { "Copy" }).clicked();
+                clicked = ui.small_button(if page == Page::File { "Take back" } else { "Copy" }).clicked();
             }
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(text).truncate()));
@@ -341,6 +361,67 @@ fn folding_list(ui: &mut Ui, title: &str, count: usize, unfolded: bool, mut row:
             }
         });
     });
+}
+
+/// What is in the save, at a glance.
+fn summary(ui: &mut Ui, s: &Session, warnings: &[Warning]) -> Result<(), String> {
+    let save = &s.file.save;
+    let int = |name: &str| -> Result<u32, String> {
+        match fields::find(name)?.read(save)? {
+            fields::Value::Int(v) => Ok(v),
+            fields::Value::Float(_) => Err(format!("{name} is no whole number")),
+        }
+    };
+    let party: Vec<_> = CHARACTERS
+        .iter()
+        .enumerate()
+        .map(|(who, name)| {
+            let wears = garment_grids::worn(save, who).and_then(|s| names::worn_dressphere(0x5000 + s as u32));
+            format!("{name}, level {}, {}", stats::level(save, who), wears.unwrap_or("unknown dressphere"))
+        })
+        .collect();
+    let spheres: Vec<usize> = (1..DRESSPHERES.len()).filter(|&i| names::party_number(i) == i).collect();
+    let has_sphere = spheres.iter().filter(|&&i| inventory::dressphere(save, i).is_ok_and(|n| n > 0)).count();
+    let has_grid = (0..GARMENT_GRIDS.len()).filter(|&i| inventory::garment_grid(save, i) == Ok(true)).count();
+    let chapter = match int("chapter")? {
+        0 => "Prologue".to_string(),
+        n => format!("Chapter {n}"),
+    };
+    let creatures = (0..creatures::SLOTS).filter(|&i| creatures::taken(save, i)).count();
+    let rows = [
+        ("Story", format!("{chapter}, {}% completion", story::percent(save)?)),
+        ("Saved at", place_name(int("save_place")?).to_string()),
+        ("Play time", clock(int("play_time_seconds")?)),
+        ("Gil", grouped(int("gil")?)),
+        ("Party", party.join("\n")),
+        ("Dresspheres", format!("{has_sphere} of {}", spheres.len())),
+        ("Garment grids", format!("{has_grid} of {}", GARMENT_GRIDS.len())),
+        ("Creatures", format!("{creatures} of {}", creatures::SLOTS)),
+        ("Platform", s.file.platform().name().to_string()),
+    ];
+    egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+        card(ui, "This save", "", |ui| {
+            egui::Grid::new("summary").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
+                for (name, text) in rows {
+                    ui.label(RichText::new(name).color(MUTED));
+                    ui.label(text);
+                    ui.end_row();
+                }
+            });
+        });
+        ui.add_space(10.0);
+        card(ui, "Warnings", &format!("{}", warnings.len()), |ui| {
+            if warnings.is_empty() {
+                ui.label("Nothing looks odd in this save.");
+                return;
+            }
+            for w in warnings {
+                ui.label(RichText::new(&w.text).color(warnings::color(w.level))).on_hover_text(&w.tip);
+            }
+            ui.label(RichText::new("The ⚠ button in the main window has a Fix for each.").color(MUTED));
+        });
+    });
+    Ok(())
 }
 
 #[cfg(test)]

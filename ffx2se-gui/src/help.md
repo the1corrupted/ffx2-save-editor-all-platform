@@ -5,7 +5,7 @@
 ## Opening
 
 - **Open detected saves folder** goes straight to the game's saves. The button only shows if the editor found that folder.
-- You can also drop a file on the window.
+- You can also drop a file on the window, except on Linux with Wayland.
 - If the editor says that the **checksum is wrong**, the file may be damaged. You can still open it.
 
 ## Saving
@@ -21,6 +21,7 @@
 
 - **Undo** and **Redo** are the two arrows at the top right, or Ctrl+Z and Ctrl+Y. One action is one step.
 - **Revert** reads the file again and drops what you haven't saved. Undo brings it back.
+- **Discard** in the other windows takes back the unsaved changes that were made in that window, with all that came along with them. Nothing from elsewhere.
 - **Unsaved** at the bottom sums up what Save would write. Click it for the full list, where you can take back single changes.
 
 # New saves
@@ -28,7 +29,7 @@
 **New** at the top makes a new file and never replaces one.
 
 - **New game** is a Steam save at the first place where the game lets you save. It is put together from known values, not copied from anyone's save.
-- **New Game Plus from this save** makes a copy that is back at the start. Changes you haven't saved aren't in it.
+- **New Game+** asks for a save and makes a copy of it that is back at the start. That save stays as it is.
 
 ## New Game Plus
 
@@ -64,7 +65,12 @@ Point at a line to see how the editor knows.
 
 # Dresspheres
 
-The Dresspheres tab has how many of each you own. **Garment Grid Editor** opens a window with two pages.
+- The numbers say how many of each dressphere you own, and the checkboxes which garment grids.
+- Click a name to see that dressphere or grid in the **Garment Grid** window.
+
+# Garment Grid
+
+A window with two pages. **Garment Grid…** at the right of the tabs opens it.
 
 ## Garment grids
 
@@ -80,7 +86,8 @@ The Dresspheres tab has how many of each you own. **Garment Grid Editor** opens 
 
 # Story
 
-- **Seen** and **Not seen** list the scenes that count towards completion. Ticking a scene changes the percentage at once.
+- Pick a page on the left. The search box looks through that page only.
+- **Scenes** has those that count towards completion. Ticking a scene changes the percentage at once.
 - **Story paths** has the choices that decide how each place ends, and the last chapter for each.
 - **Side content** lists what can be missed. **Goals** has the counts that give a prize.
 - **Chests**: marking one as opened doesn't give you what is in it.
@@ -107,6 +114,9 @@ Use **Save As** afterwards, so that your original stays.
 
 # File Details
 
+**Details…** above the tabs opens this window.
+
+- **Summary** shows what is in the save at a glance.
 - **Compare** shows what differs between the open file and another save, from the one with less play time to the one with more. **+** went up, **−** went down, **~** is simply different.
 - **Copy** takes one thing over from the other save. Point at a line to see the button. **✔** marks what the open save has already.
 - Level, stats and equipment of a character only go together, with the button below them.
@@ -117,7 +127,7 @@ This is also how to find out what an unknown value does: save in the game, do on
 
 # Blitzball
 
-**Blitzball…** on the Misc tab opens a window for your team. It is empty until you have opened the blitzball menu in the game once.
+**Blitzball…** at the right of the tabs opens a window for your team. It is empty until you have opened the blitzball menu in the game once.
 
 - **Attributes** stop at the limit of each player. Right-click one for intensive training, which doubles that limit.
 - **FTG** is fatigue, **OUT** the matches until an injury has healed, and **CNT** the matches left in the contract.
@@ -126,16 +136,16 @@ This is also how to find out what an unknown value does: save in the game, do on
 
 # Creatures
 
-**Creatures…** on the Misc tab opens a window for the creatures that you caught.
+**Creatures…** at the right of the tabs opens a window for the creatures that you caught.
 
 - **Level** and **Experience** go together, and the stats follow, as the game's tables say.
 - **Added** is what a stat has gained for good. In the game that comes from feeding.
 - **In use** has the four commands and four auto-abilities that a creature fights with. It has to know them first.
 - **Add** puts a new creature in an empty place, like one that was just caught. There is room for eight.
 
-# Unmapped values
+# Unmapped Values
 
-For experiments. **Show Them…** on the Misc tab lists the parts of the save that have no field of their own.
+For experiments. **Show Them…** on the Advanced page of the Misc tab lists the parts of the save that have no field of their own.
 
 - **Someone has an idea:** the name is a lead that nobody has confirmed yet.
 - **Nobody knows:** not even that.

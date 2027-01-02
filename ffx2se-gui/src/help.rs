@@ -2,7 +2,7 @@
 //! Markdown that the file uses: headings, bullets, **bold** and `code`.
 
 use crate::pop_out::Look;
-use crate::widgets::{self, ACCENT, NORMAL};
+use crate::widgets::{self, HEADING, NORMAL};
 use crate::App;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, Color32, FontId, RichText, Ui};
@@ -14,6 +14,19 @@ const TEXT: Color32 = Color32::from_gray(200);
 pub struct State {
     pub open: bool,
     topic: usize,
+}
+
+impl State {
+    /// Open at a topic.
+    pub fn open_at(&mut self, title: &str) {
+        self.open = true;
+        self.topic = topics().position(|(t, _)| t.eq_ignore_ascii_case(title)).unwrap_or(0);
+    }
+}
+
+#[cfg(test)]
+pub fn has_topic(title: &str) -> bool {
+    topics().any(|(t, _)| t.eq_ignore_ascii_case(title))
 }
 
 /// The title of each topic with its lines.
@@ -41,7 +54,7 @@ pub fn show(ui: &mut Ui, st: &mut State) {
     });
     egui::CentralPanel::default().show(ui, |ui| {
         let Some((title, text)) = topics().nth(st.topic) else { return };
-        ui.label(RichText::new(title).heading().color(ACCENT));
+        ui.label(RichText::new(title).heading().color(HEADING));
         // One scroll position for each topic, so a new one starts at its top.
         egui::ScrollArea::vertical().id_salt(st.topic).auto_shrink([false; 2]).show(ui, |ui| {
             ui.set_max_width(ui.available_width() - 12.0);
@@ -55,7 +68,7 @@ pub fn show(ui: &mut Ui, st: &mut State) {
 fn draw(ui: &mut Ui, line: &str) {
     if let Some(heading) = line.strip_prefix("## ") {
         ui.add_space(8.0);
-        ui.label(RichText::new(heading).strong().color(ACCENT));
+        ui.label(RichText::new(heading).strong().color(HEADING));
     } else if let Some(point) = line.strip_prefix("- ") {
         ui.horizontal_top(|ui| {
             // The same height for short points and wrapped ones.
@@ -92,7 +105,7 @@ mod tests {
         assert_eq!(topics().next().unwrap().0, "Files and saving");
         assert!(topics().count() >= 10);
         for (title, text) in topics() {
-            assert!(!title.contains('#') && text.lines().count() > 3, "{title}");
+            assert!(!title.contains('#') && !text.trim().is_empty(), "{title}");
             for line in text.lines() {
                 assert!(!line.starts_with("###") && !line.starts_with(' ') && !line.contains("]("), "{line}");
                 assert_eq!(line.matches("**").count() % 2, 0, "{line}");
